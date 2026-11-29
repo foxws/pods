@@ -7,8 +7,8 @@ namespace Modules\Web\Applications\Requests;
 use Domain\Applications\DataObjects\SuspendIdleCommandData;
 use Domain\Applications\DataObjects\SuspendSettingsData;
 use Domain\Applications\Rules\IsSuspendTimeSpan;
-use Domain\Quadlets\DataObjects\ManifestData;
 use Domain\Quadlets\DataObjects\ManifestSuspendData;
+use Domain\Shared\Enums\HostResource;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -31,9 +31,9 @@ class UpdateApplicationSuspendRequest extends FormRequest
     {
         return [
             'containers' => ['required', 'array', 'list', 'min:1', 'max:'.ManifestSuspendData::MaximumContainers],
-            'containers.*' => ['string', 'distinct', 'regex:'.ManifestData::ContainerPattern],
+            'containers.*' => ['string', 'distinct', 'regex:'.HostResource::Container->regex()],
             'after' => ['required', 'string', new IsSuspendTimeSpan],
-            'idle_container' => ['nullable', 'string', 'required_with:idle_command', 'regex:'.ManifestData::ContainerPattern],
+            'idle_container' => ['nullable', 'string', 'required_with:idle_command', 'regex:'.HostResource::Container->regex()],
             'idle_command' => ['nullable', 'string', 'required_with:idle_container', 'max:'.SuspendIdleCommandData::MaximumLength, 'not_regex:/[\r\n\x00]/'],
         ];
     }
