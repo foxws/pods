@@ -6,11 +6,11 @@ use Illuminate\Support\Facades\Route;
 use Modules\Web\Applications\Controllers\ApplicationController;
 use Modules\Web\Applications\Controllers\ApplicationDropInController;
 use Modules\Web\Applications\Controllers\ApplicationInstallationController;
-use Modules\Web\Applications\Controllers\ApplicationOnDemandController;
 use Modules\Web\Applications\Controllers\ApplicationOperationController;
 use Modules\Web\Applications\Controllers\ApplicationRoutesController;
 use Modules\Web\Applications\Controllers\ApplicationSetupController;
 use Modules\Web\Applications\Controllers\ApplicationSourceController;
+use Modules\Web\Applications\Controllers\ApplicationSuspendController;
 use Modules\Web\Applications\Controllers\ApplicationTimerController;
 use Modules\Web\Applications\Controllers\ApplicationUpdateController;
 use Modules\Web\Containers\Controllers\ContainerOperationController;
@@ -69,7 +69,7 @@ Route::prefix('/environments/{environment}')->name('environments.')->group(funct
     // Applications
     Route::resource('applications', ApplicationController::class)->only(['destroy']);
     Route::singleton('applications.installation', ApplicationInstallationController::class)->only(['update']);
-    Route::singleton('applications.ondemand', ApplicationOnDemandController::class)->destroyable()->only(['update', 'destroy']);
+    Route::singleton('applications.suspend', ApplicationSuspendController::class)->destroyable()->only(['update', 'destroy']);
     Route::singleton('applications.source', ApplicationSourceController::class)->only(['update']);
     Route::singleton('applications.routes', ApplicationRoutesController::class)->only(['update']);
     Route::singleton('applications.drop-ins', ApplicationDropInController::class)->destroyable()->only(['update', 'destroy']);

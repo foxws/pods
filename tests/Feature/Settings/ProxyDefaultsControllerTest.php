@@ -23,6 +23,7 @@ it('shows the proxy defaults to a super-admin', function () {
             'http_port' => 80,
             'https_port' => 443,
             'image' => null,
+            'visits_directory' => '.local/state/pods/visits',
         ]);
 });
 
@@ -51,6 +52,7 @@ it('saves the proxy defaults, without a DNS token', function () {
         'http_port' => 28080,
         'https_port' => 28443,
         'image' => null,
+        'visits_directory' => '.local/state/pods/visits',
     ])->and(json_encode(DB::table('settings')->where('group', 'proxy')->pluck('payload')))->not->toContain('secret-token');
 });
 

@@ -25,7 +25,7 @@ Upgrades within Pods 1.x keep your data: `pods-update` migrates the database and
 
 - **Your applications are plain Quadlet files.** A `.container`, `.volume` or `.network` file is a systemd unit that Podman ships with. Pods installs them, starts them and shows what they're doing, but it never adds a format of its own on top. Delete Pods and every application keeps running, managed by systemd as before. You can always edit, install or debug them with `podman quadlet`, `systemctl` and `journalctl`.
 - **systemd does the work.** Starting at boot, restarting on failure, logs, timers, dependencies and `podman auto-update` all come from systemd and Podman. Pods adds no daemon or agent of its own on the host. [lpod](https://github.com/foxws/lpod) is a shell script that Pods runs over SSH.
-- **Nothing has to keep running.** Applications can sleep until a request comes in, through systemd socket activation (see [On-demand applications](ondemand.md)). Pods itself does the same: it's a container that starts when you open it and stops when you leave.
+- **Nothing has to keep running.** Background work, such as a queue worker, pauses while nobody visits an application, and starts again on the next visit (see [Pausing background work](suspend.md)). Pods itself does the same: it's a container that starts when you open it and stops when you leave.
 - **One UI for several hosts.** Every host is an SSH target, the one Pods runs on too.
 
 ### Compared with
@@ -47,16 +47,16 @@ Upgrades within Pods 1.x keep your data: `pods-update` migrates the database and
 
 ## Guides
 
-| Guide                                 | What it covers                                                 |
-| ------------------------------------- | -------------------------------------------------------------- |
-| [Application Manifest](manifest.md)   | `pods.yml`: secrets, setup steps, routes, on-demand and timers |
-| [Proxy](proxy.md)                     | Hostnames and certificates for applications, with Caddy        |
-| [On-demand Applications](ondemand.md) | Letting applications sleep until a request comes in            |
-| [Backups](backups.md)                 | Volume sizes, exporting volumes and restoring them by hand     |
-| [Health Checks](health-checks.md)     | Checking that Pods itself is up                                |
-| [Development](development.md)         | Working on Pods: setup, commands and tests                     |
-| [Architecture](architecture.md)       | How Pods talks to hosts through lpod and SSH                   |
-| [Roadmap](roadmap.md)                 | What's planned next                                            |
+| Guide                                 | What it covers                                               |
+| ------------------------------------- | ------------------------------------------------------------ |
+| [Application Manifest](manifest.md)   | `pods.yml`: secrets, setup steps, routes, suspend and timers |
+| [Proxy](proxy.md)                     | Hostnames and certificates for applications, with Caddy      |
+| [Pausing Background Work](suspend.md) | Pausing a quiet application's queue worker, Horizon or Vite  |
+| [Backups](backups.md)                 | Volume sizes, exporting volumes and restoring them by hand   |
+| [Health Checks](health-checks.md)     | Checking that Pods itself is up                              |
+| [Development](development.md)         | Working on Pods: setup, commands and tests                   |
+| [Architecture](architecture.md)       | How Pods talks to hosts through lpod and SSH                 |
+| [Roadmap](roadmap.md)                 | What's planned next                                          |
 
 ## How it works
 

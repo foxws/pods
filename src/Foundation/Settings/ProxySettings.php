@@ -33,6 +33,12 @@ class ProxySettings extends Settings
 
     public ?string $image = null;
 
+    /**
+     * Where the proxy writes a file per application for each visit, which wakes what suspend
+     * paused: relative to the home directory of each host's user, since that differs per host.
+     */
+    public string $visits_directory = '.local/state/pods/visits';
+
     public static function group(): string
     {
         return 'proxy';

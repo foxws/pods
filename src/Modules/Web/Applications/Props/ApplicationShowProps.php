@@ -6,8 +6,9 @@ namespace Modules\Web\Applications\Props;
 
 use Domain\Applications\Actions\ListApplicationUpdates;
 use Domain\Applications\Actions\ListReachableUpstreams;
-use Domain\Applications\Actions\SuggestOnDemandSettings;
+use Domain\Applications\Actions\ResolveVisitsFile;
 use Domain\Applications\Actions\SuggestRoutes;
+use Domain\Applications\Actions\SuggestSuspendSettings;
 use Domain\Applications\Actions\SyncInstallation;
 use Domain\Applications\DataObjects\InstallationData;
 use Domain\Applications\DataObjects\QuadletFileData;
@@ -47,7 +48,8 @@ class ApplicationShowProps implements ProvidesInertiaProperties
 
     public function __construct(
         protected LpodClient $lpod,
-        protected SuggestOnDemandSettings $suggestOnDemandSettings,
+        protected SuggestSuspendSettings $suggestSuspendSettings,
+        protected ResolveVisitsFile $resolveVisitsFile,
         protected SyncInstallation $syncInstallation,
         protected ListApplicationUpdates $listApplicationUpdates,
         protected SuggestRoutes $suggestRoutes,
@@ -73,11 +75,12 @@ class ApplicationShowProps implements ProvidesInertiaProperties
             'pinned' => $this->pin($context),
             'upstreamReaches' => UpstreamReach::options(),
             'application' => $this->deferFromHost(fn () => $this->lpod->application($this->environment, $this->application), live: $this->changesTo($this->environment, $this->key())),
-            'ondemand' => $this->deferFromHost(fn () => $this->lpod->onDemand($this->environment, $this->application), live: $this->changesTo($this->environment, $this->key('ondemand'))),
-            'ondemandSuggestion' => $this->deferFromHost(fn () => ($this->suggestOnDemandSettings)(
+            'suspend' => $this->deferFromHost(fn () => $this->lpod->suspend($this->environment, $this->application), live: $this->changesTo($this->environment, $this->key('suspend'))),
+            'suspendSuggestion' => $this->deferFromHost(fn () => ($this->suggestSuspendSettings)(
                 $this->lpod->application($this->environment, $this->application)->application,
                 $this->files(),
-                $this->lpod->applications($this->environment),
+                $this->installation()?->manifest(),
+                ($this->resolveVisitsFile)($this->environment, $this->application),
             ), 'details'),
             'files' => $this->deferFromHost(fn (): array => $this->files(), 'details', live: $this->changesTo($this->environment, $this->key())),
             'installation' => $this->deferFromHost(fn (): ?InstallationData => $this->installationData(), 'details', live: $this->changesTo($this->environment, $this->key())),
@@ -95,7 +98,7 @@ class ApplicationShowProps implements ProvidesInertiaProperties
     }
 
     /**
-     * The `LpodClient` cache key of the application's status, or of a part of it (`ondemand`, `timers`).
+     * The `LpodClient` cache key of the application's status, or of a part of it (`suspend`, `timers`).
      * Every write to its files forgets the status too, so the files and the installation reload on it.
      */
     protected function key(?string $part = null): string
