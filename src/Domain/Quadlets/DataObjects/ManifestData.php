@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Domain\Quadlets\DataObjects;
 
-use Domain\Applications\DataObjects\OnDemandSettingsData;
 use Domain\Applications\DataObjects\RouteData;
 use Domain\Applications\DataObjects\SuspendIdleCommandData;
 use Domain\Applications\Rules\IsSuspendTimeSpan;
 use Domain\Quadlets\Exceptions\InvalidManifestException;
 use Domain\Secrets\DataObjects\SecretData;
+use Domain\Shared\Enums\HostResource;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Data;
@@ -205,7 +205,7 @@ class ManifestData extends Data
             "{$key}.*" => ['array'],
             "{$key}.*.label" => ['nullable', 'string', 'max:100'],
             "{$key}.*.description" => ['nullable', 'string', 'max:500'],
-            "{$key}.*.container" => ['required', 'string', 'regex:/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/'],
+            "{$key}.*.container" => ['required', 'string', 'regex:'.HostResource::Container->regex()],
             "{$key}.*.user" => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9_][A-Za-z0-9_.:-]*$/'],
             "{$key}.*.workdir" => ['nullable', 'string', 'max:255', 'regex:#^/[^\r\n]*$#'],
             "{$key}.*.command" => ['required', 'string', 'max:500', 'not_regex:/[\r\n]/'],
@@ -272,18 +272,18 @@ class ManifestData extends Data
             'timers' => ['nullable', 'array', 'max:20'],
             'timers.*' => ['array'],
             'timers.*.description' => ['nullable', 'string', 'max:500'],
-            'timers.*.container' => ['required', 'string', 'distinct', 'regex:'.OnDemandSettingsData::ContainerPattern],
+            'timers.*.container' => ['required', 'string', 'distinct', 'regex:'.HostResource::Container->regex()],
             'timers.*.on_calendar' => ['required'],
             'timers.*.on_calendar.*' => ['string', 'max:128', 'not_regex:/[\r\n]/'],
             'timers.*.persistent' => ['nullable', 'boolean'],
-            'timers.*.randomized_delay_sec' => ['nullable', 'string', 'max:32', 'regex:'.OnDemandSettingsData::TimeSpanPattern],
+            'timers.*.randomized_delay_sec' => ['nullable', 'string', 'max:32', 'regex:'.ManifestTimerData::TimeSpanPattern],
             'timers.*.timeout_start_sec' => ['nullable', 'string', 'max:32', 'regex:/^(infinity|(\d+(us|ms|s|sec|m|min|h|hr|d|w)?){1,4})$/'],
             'suspend' => ['nullable', 'array'],
             'suspend.containers' => [Rule::requiredIf(is_array($manifest['suspend'] ?? null)), 'array', 'list', 'min:1', 'max:'.ManifestSuspendData::MaximumContainers],
-            'suspend.containers.*' => ['string', 'distinct', 'regex:'.OnDemandSettingsData::ContainerPattern],
+            'suspend.containers.*' => ['string', 'distinct', 'regex:'.HostResource::Container->regex()],
             'suspend.after' => ['nullable', new IsSuspendTimeSpan],
             'suspend.idle_command' => ['nullable', 'array'],
-            'suspend.idle_command.container' => [Rule::requiredIf(is_array($manifest['suspend']['idle_command'] ?? null)), 'string', 'regex:'.OnDemandSettingsData::ContainerPattern],
+            'suspend.idle_command.container' => [Rule::requiredIf(is_array($manifest['suspend']['idle_command'] ?? null)), 'string', 'regex:'.HostResource::Container->regex()],
             'suspend.idle_command.command' => [Rule::requiredIf(is_array($manifest['suspend']['idle_command'] ?? null)), 'string', 'max:'.SuspendIdleCommandData::MaximumLength, 'not_regex:/[\r\n\x00]/'],
         ]);
 

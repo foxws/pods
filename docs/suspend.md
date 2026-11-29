@@ -1,0 +1,38 @@
+---
+title: Pausing Background Work
+section: Configuration
+order: 3
+tags:
+    - suspend
+    - idle
+    - systemd
+---
+
+# Pausing background work
+
+An application's website has to answer when someone visits it, but its background work doesn't have to run while nobody does. Turn on **Pause background work when quiet** on its page, pick the containers that are background work, such as a queue worker, Horizon or Vite, and they stop once the application has been quiet for a while. The website, its database and cache keep running, so a visitor never waits for anything to start, and a visit starts what was paused again within seconds.
+
+This is lpod's suspend, run by systemd's own units, so nothing of Pods' needs to run for it, and it keeps working when Pods itself is off:
+
+| Unit                                           | What it does                                                                                              |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `APP-suspend.timer`, `APP-suspend.service`     | Every minute, checks whether the application is quiet, and pauses the containers once it is               |
+| `APP-suspend.path`, `APP-suspend-wake.service` | Only while something is paused: a visit changes the visits file, which starts the paused containers again |
+
+**Quiet** is no visit for the time you pick (15 minutes by default, from 1min to 30d, such as `1h 30min`), counted from when the application started when that's later. With an **idle command**, it also has to exit 0: lpod runs it with `sh -c` in the container you pick, and anything else keeps the containers running. For a Laravel application, laravel-podman's `php artisan podman:idle` checks the queue, Horizon's supervisors and the database for work left. The first line the command prints is the reason the page shows.
+
+**Visits** are a file per application, `~/.local/state/pods/visits/APP.log` on the host, which the proxy writes a line to for each visit. Health checks such as `/up` and uptime monitors are left out of it, so they don't keep an application awake. Only the file's modification time counts. The directory is relative to the home of each host's user, `visits_directory` in Pods' proxy settings, and Pods learns that home from lpod when it checks the host. Until it does, the switch stays off, with a note to update lpod.
+
+> The Pods proxy doesn't write the visits file yet (see the [roadmap](roadmap.md)). Until it does, paused containers only start again when the application restarts, or when something changes the file, such as `touch ~/.local/state/pods/visits/APP.log`.
+
+**What it pauses, and what not:**
+
+- Only the containers you picked, never the application's main container. Leave the scheduler out: it barely uses anything, and a paused one skips its tasks.
+- It only starts what it paused itself, never a container you stopped, and nothing while the application is stopped. **Stop** (`APP down`) forgets what it paused, so a visit doesn't start what you stopped, and so does turning it off, which starts what's paused first.
+- A restart of the application, such as for an update, starts what was paused again.
+
+The page shows what's paused and since when, the settings, and the last check with its reason, such as `no visit for 15m0s`. Pods suggests the containers from the application's [`pods.yml`](manifest.md#suspend), or else from its Quadlet files: the ones that run Laravel's queue, Horizon or a Vite dev server.
+
+The same units work without Pods, from a terminal: `lpod APP suspend enable --stdin` (see "Suspend" in lpod's `docs/commands.md`).
+
+**From Pods 1.x:** suspend replaces on-demand, which slept the whole application behind a systemd socket. On a rootless host with SELinux, the proxy's container can't reach such a socket without opening a port, so a visit through the proxy couldn't wake the application. Pods no longer turns on-demand on or off; moving an on-demand application over is planned (see the [roadmap](roadmap.md)).

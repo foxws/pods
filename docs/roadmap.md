@@ -30,7 +30,14 @@ Open questions:
 Still open for the optional per-host proxy (see [Proxy](proxy.md)):
 
 - **More DNS providers** for the wildcard mode, each a `--with` line in `containers/runtimes/proxy/Containerfile`, a name in `ProxySettingsData::DnsProviders` and its token variable in lpod.
-- **Routes to sleeping services that aren't `via: main`.** These still get a 502, such as Mailpit or the RustFS console opened on their own. Caddy could start the app's socket service on a 502 and retry.
+- **Visits for suspend** (foxws/pods#135): one file per application in `visits_directory`, written by the proxy without health checks, which wakes the containers [suspend](suspend.md) paused.
+
+## Pods 2.0
+
+Suspend replaces on-demand (foxws/pods#135). Still open:
+
+- **Moving an on-demand application over:** suspend with its `workers` as the containers, once lpod's `suspend enable` removes on-demand's units first (foxws/lpod#102).
+- **Pods itself:** `install.sh` still puts Pods on demand through `lpod pods ondemand`, which lpod 5.0.0 removes.
 
 ## More of pods.yml
 
@@ -43,7 +50,7 @@ Still open for the optional per-host proxy (see [Proxy](proxy.md)):
 The application page adds, edits and removes drop-ins (see [Getting started](getting-started.md#changing-an-application-with-drop-ins)). Next:
 
 1. **Check before saving.** The Quadlet editor shows the generator's check as you type, but the drop-in dialog can't: `lpod quadlet check` only takes plain file names. It should also take `QUADLET.d/FILE.conf` and check it against the installed Quadlet, so a wrong section or a typo shows up before the restart.
-2. **On-demand suggestions.** `SuggestOnDemandSettings` leaves every drop-in out, so a port moved in a local drop-in isn't seen. It should read `*.local.conf` and only leave out lpod's own.
+2. **Suspend suggestions.** `SuggestSuspendSettings` leaves every drop-in out, so a queue worker started from a local drop-in isn't suggested. It should read `*.local.conf` and only leave out lpod's own.
 3. **Drop-ins from a source.** Fetching from Git only takes plain Quadlet file names, so a repository's `x.container.d/*.conf` isn't installed. Open question: whether `podman quadlet install` takes `.d` directories, or lpod should write them after the install.
 
 ## Installing applications from a checkout
