@@ -7,11 +7,15 @@ namespace Domain\Environments\Models;
 use Database\Factories\EnvironmentFactory;
 use Domain\Applications\Models\ApplicationRoute;
 use Domain\Applications\Models\Installation;
+use Domain\Environments\Collections\EnvironmentCollection;
+use Domain\Environments\QueryBuilders\EnvironmentQueryBuilder;
 use Domain\Users\Concerns\HasPins;
 use Domain\Volumes\Models\VolumeExport;
 use Foxws\Essentials\Casts\AsDateTime;
 use Foxws\Essentials\Concerns\HasUlid;
+use Illuminate\Database\Eloquent\Attributes\CollectedBy;
 use Illuminate\Database\Eloquent\Attributes\RouteKey;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,7 +23,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property array{contract: int, lpod: string, podman: string, systemd: string, scope: string, user: string, hostname: string, home?: string}|null $facts
  */
+#[CollectedBy(EnvironmentCollection::class)]
 #[RouteKey('ulid')]
+#[UseEloquentBuilder(EnvironmentQueryBuilder::class)]
 class Environment extends Model
 {
     /** @use HasFactory<EnvironmentFactory> */

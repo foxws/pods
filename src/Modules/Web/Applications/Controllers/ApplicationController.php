@@ -96,7 +96,7 @@ class ApplicationController implements HasMiddleware
 
         $environment->installations()->where('application', $application)->delete();
         $environment->pins()->ofType(PinType::Application)->where('name', $application)->delete();
-        $environment->applicationRoutes()->where('application', $application)->delete();
+        $environment->applicationRoutes()->of($application)->delete();
 
         return to_action([self::class, 'index'], $environment);
     }

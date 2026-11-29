@@ -33,7 +33,7 @@ class SetApplicationRoutes
         $this->lpod->setRoutes($environment, $application, $routes);
 
         DB::transaction(function () use ($environment, $application, $routes): void {
-            $environment->applicationRoutes()->where('application', $application)->delete();
+            $environment->applicationRoutes()->of($application)->delete();
 
             foreach ($routes as $position => $route) {
                 $environment->applicationRoutes()->create([...$route, 'application' => $application, 'position' => $position]);

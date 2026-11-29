@@ -31,7 +31,7 @@ class HomeController implements HasMiddleware
         $user = $request->user();
 
         $environment = $user->can('viewAny', Environment::class)
-            ? Environment::query()->orderByDesc('is_local')->orderBy('name')->first()
+            ? Environment::query()->ordered()->first()
             : null;
 
         if ($environment === null) {

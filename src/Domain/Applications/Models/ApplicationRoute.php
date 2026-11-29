@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Domain\Applications\Models;
 
 use Database\Factories\ApplicationRouteFactory;
+use Domain\Applications\Collections\ApplicationRouteCollection;
+use Domain\Applications\QueryBuilders\ApplicationRouteQueryBuilder;
 use Domain\Environments\Models\Environment;
 use Foxws\Essentials\Casts\AsDateTime;
+use Illuminate\Database\Eloquent\Attributes\CollectedBy;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $position
  * @property-read Environment $environment
  */
+#[CollectedBy(ApplicationRouteCollection::class)]
+#[UseEloquentBuilder(ApplicationRouteQueryBuilder::class)]
 class ApplicationRoute extends Model
 {
     /** @use HasFactory<ApplicationRouteFactory> */

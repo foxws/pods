@@ -170,10 +170,7 @@ class ApplicationShowProps implements ProvidesInertiaProperties
     {
         $this->importRoutes->once($this->environment);
 
-        return RouteData::fromModels($this->environment->applicationRoutes()
-            ->where('application', $this->application)
-            ->orderBy('position')
-            ->get());
+        return $this->environment->applicationRoutes()->of($this->application)->ordered()->get()->toRouteData();
     }
 
     /**

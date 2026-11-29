@@ -44,7 +44,7 @@ class HostIsFree
         }
 
         $taken = $this->environment->applicationRoutes()
-            ->where('application', '!=', $this->application)
+            ->notOf($this->application)
             ->whereIn('host', $hosts->all())
             ->pluck('application', 'host');
 

@@ -48,7 +48,7 @@ class SyncCommand extends Command
                 info("{$environment->name}: {$unpinned} pins of removed applications forgotten.");
             }
 
-            $unrouted = $environment->applicationRoutes()->whereNotIn('application', $applications)->delete();
+            $unrouted = $environment->applicationRoutes()->notOfAny($applications)->delete();
 
             if ($unrouted > 0) {
                 info("{$environment->name}: {$unrouted} routes of removed applications forgotten.");
@@ -98,10 +98,10 @@ class SyncCommand extends Command
         $search = $this->argument('environment');
 
         return Environment::query()
-            ->where(fn ($query) => $query->has('installations')->orHas('pins')->orHas('applicationRoutes'))
-            ->when($search, fn ($query) => $query->where(fn ($query) => $query->where('name', $search)->orWhere('ulid', $search)))
+            ->withApplicationRecords()
+            ->searchBy($search)
             ->with('installations')
-            ->orderBy('name')
+            ->ordered()
             ->get();
     }
 }

@@ -47,7 +47,7 @@ class InstallCommand extends Command implements Isolatable
             return self::SUCCESS;
         }
 
-        $local = Environment::query()->where('is_local', true)->first();
+        $local = Environment::query()->local()->first();
 
         if ($local !== null) {
             info('The local environment is already registered.');

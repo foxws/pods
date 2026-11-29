@@ -37,7 +37,7 @@ class HandleInertiaRequests extends Middleware
             'locale' => fn (): string => $request->getLocale(),
             'auth' => fn (): UserDataProperty => new UserDataProperty($user),
             'environments' => fn (): array => $user?->can('viewAny', Environment::class)
-                ? EnvironmentData::collect(Environment::query()->orderByDesc('is_local')->orderBy('name')->get())->all()
+                ? EnvironmentData::collect(Environment::query()->ordered()->get())->all()
                 : [],
             'notifications' => fn (): int => $user?->unreadNotifications()->count() ?? 0,
             'refresher' => fn (): int => app(GeneralSettings::class)->host_refresh,
