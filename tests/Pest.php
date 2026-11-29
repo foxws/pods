@@ -117,7 +117,6 @@ function fakeLpod(): FakeHostRunner
         'proxy settings --json' => $fixture('proxy-settings'),
         'proxy settings set --stdin --json' => $fixture('proxy-settings-saved'),
         'proxy certificate --json' => $fixture('proxy-certificate'),
-        '* routes set --stdin --json' => $fixture('ok'),
         '* timers --json' => $fixture('app-timers'),
         '* timers set --stdin --json' => $fixture('ok'),
         '* timers run * --json' => $fixture('ok'),
@@ -163,7 +162,7 @@ function lpodFixtureFiles(): array
 }
 
 /**
- * The routes Pods keeps for an application, in order, as lpod's "APP routes set" took them.
+ * The routes Pods keeps for an application, in order, in the shape RouteData::forLpod() gives them.
  *
  * @return list<array{role: string, host: string, upstream: string, main: bool, via: ?string}>
  */

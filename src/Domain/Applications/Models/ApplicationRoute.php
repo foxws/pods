@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * A hostname the proxy sends to a container of an application: what the user decided, kept by
- * Pods. Until Pods renders the proxy's config itself, lpod's "APP routes set" delivers it.
+ * Pods, which delivers it to the proxy (DeliverRoutes).
  *
  * @property string $application
  * @property string $role
