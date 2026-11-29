@@ -15,6 +15,11 @@ class InstallProxy
      */
     public const string Application = 'pods-proxy';
 
+    /**
+     * The Podman container of its Quadlet, which Pods writes the routes into.
+     */
+    public const string Container = 'systemd-pods-proxy';
+
     public function __construct(
         protected LpodClient $lpod,
         protected InstallQuadlets $installQuadlets,

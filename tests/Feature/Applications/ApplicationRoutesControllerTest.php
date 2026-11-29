@@ -7,7 +7,6 @@ use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
 use Foundation\Settings\ProxySettings;
 use Integrations\Ssh\HostResult;
-use Integrations\Ssh\Testing\FakeHostRunner;
 use Modules\Web\Applications\Controllers\ApplicationController;
 use Modules\Web\Applications\Controllers\ApplicationRoutesController;
 use Modules\Web\Quadlets\Controllers\QuadletController;
@@ -17,18 +16,6 @@ beforeEach(function () {
     $this->owner = User::factory()->create()->assignRole('super-admin');
     $this->environment = Environment::factory()->create();
 });
-
-/**
- * The routes lpod was given on stdin by "APP routes set".
- *
- * @return list<array<string, mixed>>|null
- */
-function routesSentTo(FakeHostRunner $lpod, string $application): ?array
-{
-    $call = collect($lpod->recorded())->first(fn (array $call): bool => $call['arguments'] === [$application, 'routes', 'set', '--stdin', '--json']);
-
-    return $call !== null ? json_decode((string) $call['input'], true)['routes'] : null;
-}
 
 it('shows the routes of an application, then the ones its pods.yml names with a suggested hostname', function () {
     fakeLpod();
@@ -200,7 +187,8 @@ it('saves the routes with lowercase hostnames and one main route', function (arr
         ->assertRedirect()
         ->assertInertiaFlash('type', 'success');
 
-    expect(routesSentTo($lpod, 'hello'))->toBe($sent);
+    expect(routesKeptFor($this->environment, 'hello'))->toBe($sent)
+        ->and(siteWrittenFor($lpod, 'hello')['file'])->toBe($sent === [] ? 'none' : 'hello.Caddyfile');
 })->with([
     'the first is the main one' => [
         [['role' => 'app', 'host' => 'Hello.Home.Arpa', 'upstream' => 'systemd-hello:8000'], ['role' => 'websockets', 'host' => 'ws.hello.home.arpa', 'upstream' => 'systemd-hello-reverb:6001']],
@@ -272,7 +260,7 @@ it('sends a route through the main one, but never the main route itself', functi
         ]])
         ->assertInertiaFlash('type', 'success');
 
-    expect(array_column(routesSentTo($lpod, 'hello'), 'via', 'role'))->toBe(['app' => null, 'ws' => 'main']);
+    expect(array_column(routesKeptFor($this->environment, 'hello'), 'via', 'role'))->toBe(['app' => null, 'ws' => 'main']);
 });
 
 it('refuses routes lpod would refuse', function (array $route, string $field) {
@@ -294,15 +282,15 @@ it('refuses routes lpod would refuse', function (array $route, string $field) {
     'via anything but main' => [['role' => 'web', 'host' => 'www.hello.home.arpa', 'upstream' => 'systemd-hello:8000', 'via' => 'ws'], 'routes.1.via'],
 ]);
 
-it('shows the error when lpod cannot save the routes', function () {
-    fakeLpod()->respond('* routes set --stdin --json', new HostResult(1, '', 'Each host can only have one route.'));
+it('shows the error when the proxy cannot take the routes', function () {
+    fakeLpod()->respond('* reload --json', new HostResult(1, '', 'Job for pods-proxy.service failed.'));
 
     $this->actingAs($this->owner)
         ->put(action([ApplicationRoutesController::class, 'update'], [$this->environment, 'hello']), ['routes' => [
             ['role' => 'app', 'host' => 'hello.home.arpa', 'upstream' => 'systemd-hello:8000'],
         ]])
         ->assertInertiaFlash('type', 'error')
-        ->assertInertiaFlash('description', 'lpod hello routes set --stdin --json failed: Each host can only have one route.');
+        ->assertInertiaFlash('description', 'lpod pods-proxy reload --json failed: Job for pods-proxy.service failed.');
 });
 
 it('forbids users who are not the owner to change routes', function () {
@@ -328,13 +316,14 @@ it('routes the hostnames entered when installing, after the install', function (
         ->assertInertiaFlash('type', 'success');
 
     $commands = collect($lpod->recorded())->pluck('arguments');
-    expect(routesSentTo($lpod, 'uptime-kuma'))->toBe([['role' => 'app', 'host' => 'status.home.arpa', 'upstream' => 'systemd-uptime-kuma:3001', 'main' => true, 'via' => null]])
-        ->and($commands->search(['uptime-kuma', 'routes', 'set', '--stdin', '--json']))
+    expect(routesKeptFor($this->environment, 'uptime-kuma'))->toBe([['role' => 'app', 'host' => 'status.home.arpa', 'upstream' => 'systemd-uptime-kuma:3001', 'main' => true, 'via' => null]])
+        ->and(siteWrittenFor($lpod, 'uptime-kuma')['file'])->toBe('uptime-kuma.Caddyfile')
+        ->and($commands->search(fn (array $arguments): bool => $arguments[0] === 'container' && last($arguments) === 'uptime-kuma.Caddyfile'))
         ->toBeGreaterThan($commands->search(fn (array $arguments): bool => $arguments[0] === 'quadlet' && $arguments[1] === 'install'));
 });
 
 it('still opens the installed application when its routes cannot be saved', function () {
-    fakeLpod()->respond('* routes set --stdin --json', new HostResult(1, '', 'caddy reload failed'));
+    fakeLpod()->respond('* reload --json', new HostResult(1, '', 'caddy reload failed'));
 
     $this->actingAs($this->owner)
         ->post(action([QuadletController::class, 'store'], $this->environment), [
@@ -436,8 +425,8 @@ it('keeps the saved routes in place of the application\'s old ones, and the host
     ])->and($this->environment->applicationRoutes()->where('application', 'immich')->pluck('host')->all())->toBe(['photos.home.arpa']);
 });
 
-it('keeps the old routes when lpod cannot save the new ones', function () {
-    fakeLpod()->respond('* routes set --stdin --json', new HostResult(1, '', 'caddy reload failed'));
+it('keeps the old routes when the proxy cannot take the new ones', function () {
+    fakeLpod()->respond('* reload --json', new HostResult(1, '', 'caddy reload failed'));
 
     $this->actingAs($this->owner)
         ->put(action([ApplicationRoutesController::class, 'update'], [$this->environment, 'hello']), ['routes' => []])
@@ -455,7 +444,7 @@ it('refuses a hostname another application of the host has', function () {
         ]])
         ->assertInvalid(['routes.0.host' => 'immich has this hostname already.']);
 
-    expect(routesSentTo($lpod, 'hello'))->toBeNull()
+    expect(siteWrittenFor($lpod, 'hello'))->toBeNull()
         ->and($this->environment->applicationRoutes()->where('application', 'hello')->count())->toBe(3);
 });
 

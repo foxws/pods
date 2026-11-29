@@ -63,6 +63,18 @@ it('does not count the drop-ins lpod writes itself as changes', function () {
     expect($installation->refresh()->changes)->toBeNull();
 });
 
+it('does not count the drop-ins Pods writes for the proxy\'s routes as changes', function () {
+    $installation = Installation::factory()->for($this->environment)->withFiles(lpodFixtureFiles())->create(['application' => 'immich']);
+    fakeLpod()->respond('immich files --json', lpodFiles([
+        ...lpodFixtureFiles(),
+        'immich.pod.d/pods-routes-hello.conf' => "[Pod]\nNetwork=hello.network\n",
+    ]));
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    expect($installation->refresh()->changes)->toBeNull();
+});
+
 it('forgets an application that was removed outside Pods', function () {
     $installation = Installation::factory()->for($this->environment)->create(['application' => 'nextcloud']);
     $lpod = fakeLpod();

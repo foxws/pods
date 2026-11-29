@@ -92,7 +92,7 @@ it('saves the settings of the proxy, with the DNS token only on stdin', function
         ])
         ->assertRedirect()
         ->assertInertiaFlash('type', 'success')
-        ->assertInertiaFlash('description', 'lpod rewrote the Caddyfile and the routes, and restarted the proxy. Your own Caddyfile is kept as /home/blue/.config/pods-proxy/Caddyfile.20261117152546.backup.');
+        ->assertInertiaFlash('description', 'lpod rewrote the Caddyfile and restarted the proxy. Your own Caddyfile is kept as /home/blue/.config/pods-proxy/Caddyfile.20261117152546.backup.');
 
     expect(proxySettingsSent($lpod))->toBe([
         'mode' => 'wildcard',
@@ -124,7 +124,7 @@ it('leaves out what the mode does not use, and keeps the DNS token on the host w
             'https_port' => 28080,
         ])
         ->assertSessionHasNoErrors()
-        ->assertInertiaFlash('description', 'lpod rewrote the Caddyfile and the routes, and restarted the proxy.');
+        ->assertInertiaFlash('description', 'lpod rewrote the Caddyfile and restarted the proxy.');
 
     expect(proxySettingsSent($lpod))->toBe([
         'mode' => 'http',

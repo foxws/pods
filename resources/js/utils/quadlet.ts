@@ -215,10 +215,18 @@ export function dropInQuadlet(name: string): string | null {
 }
 
 /**
- * Drop-ins lpod writes itself (lpod-ondemand.conf), which only its own settings change.
+ * Drop-ins lpod writes itself (lpod-ondemand.conf), and the ones Pods writes for the proxy's routes
+ * (pods-routes-hello.conf), which only their own settings change.
  */
 export function isLpodDropIn(name: string): boolean {
-  return /\.d\/lpod-[^/]+\.conf$/.test(name)
+  return /\.d\/(lpod|pods-routes)-[^/]+\.conf$/.test(name)
+}
+
+/**
+ * The proxy's drop-ins for the networks of an application's routes (pods-proxy.container.d/pods-routes-hello.conf).
+ */
+export function isRoutesDropIn(name: string): boolean {
+  return /\.d\/pods-routes-[^/]+\.conf$/.test(name)
 }
 
 /**

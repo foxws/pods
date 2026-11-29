@@ -1,4 +1,5 @@
 import {
+  isRoutesDropIn,
   describeQuadlet,
   dropInQuadlet,
   dropInTemplate,
@@ -152,4 +153,10 @@ test('names a new drop-in as a local one, and starts it with the section of its 
   expect(localDropInName('hello.container', 'memory')).toBe('hello.container.d/memory.local.conf')
   expect(localDropInName('hello.container', 'memory.local.conf')).toBe('hello.container.d/memory.local.conf')
   expect(dropInTemplate('hello.pod')).toBe('[Pod]\n')
+})
+
+test("counts the drop-ins Pods writes for the proxy's routes as managed, and tells them from lpod's", () => {
+  expect(isLpodDropIn('pods-proxy.container.d/pods-routes-hello.conf')).toBe(true)
+  expect(isRoutesDropIn('pods-proxy.container.d/pods-routes-hello.conf')).toBe(true)
+  expect(isRoutesDropIn('hello.container.d/lpod-ondemand.conf')).toBe(false)
 })

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Modules\Web\Environments\Controllers;
 
+use Domain\Applications\Actions\DeliverRoutes;
+use Domain\Applications\Actions\ImportRoutes;
 use Domain\Applications\Actions\InstallProxy;
+use Domain\Applications\Actions\RenderProxySite;
 use Domain\Environments\Models\Environment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
@@ -28,8 +31,9 @@ class EnvironmentProxyController implements HasMiddleware
 
     /**
      * Installs the Pods proxy, saves its settings, then starts it, so it comes up on the right ports.
+     * Then it gets the routes Pods keeps for the host's applications.
      */
-    public function store(ProxySettingsRequest $request, Environment $environment, InstallProxy $installProxy, LpodClient $lpod): RedirectResponse
+    public function store(ProxySettingsRequest $request, Environment $environment, InstallProxy $installProxy, LpodClient $lpod, ImportRoutes $importRoutes, DeliverRoutes $deliverRoutes): RedirectResponse
     {
         Gate::authorize('operate', $environment);
 
@@ -64,24 +68,56 @@ class EnvironmentProxyController implements HasMiddleware
             return back();
         }
 
-        toast(title: __('Proxy installed'), description: $this->saved($backup, __('systemd is starting pods-proxy.')));
+        try {
+            $importRoutes->once($environment);
+            $deliverRoutes->all($environment);
+        } catch (LpodException $exception) {
+            toast(title: __('Proxy installed, but it didn\'t get the routes'), description: $exception->getMessage(), type: 'error');
+
+            return back();
+        }
+
+        toast(title: __('Proxy installed'), description: $this->saved($backup, __('pods-proxy runs, with the routes of the applications.')));
 
         return back();
     }
 
-    public function update(ProxySettingsRequest $request, Environment $environment, LpodClient $lpod): RedirectResponse
+    /**
+     * Saves the proxy's settings, which lpod writes into its Caddyfile before restarting it. When they
+     * move the routes into or out of a wildcard site, the routes are written in that layout first; a
+     * failure there doesn't stop the settings, which may be what keeps the proxy from starting.
+     */
+    public function update(ProxySettingsRequest $request, Environment $environment, LpodClient $lpod, DeliverRoutes $deliverRoutes): RedirectResponse
     {
         Gate::authorize('operate', $environment);
 
+        $settings = $request->settings();
+        $layout = $settings['mode'] === 'wildcard' ? RenderProxySite::HandlersLayout : RenderProxySite::SitesLayout;
+        $routesFailure = null;
+
         try {
-            $backup = $lpod->updateProxySettings($environment, $request->settings(), $request->dnsToken());
+            if ($lpod->proxyRoutes($environment)->layout !== $layout) {
+                $deliverRoutes->all($environment, $layout, reload: false);
+            }
+        } catch (LpodException $exception) {
+            $routesFailure = $exception->getMessage();
+        }
+
+        try {
+            $backup = $lpod->updateProxySettings($environment, $settings, $request->dnsToken());
         } catch (LpodException $exception) {
             toast(title: __('Proxy settings not saved'), description: $exception->getMessage(), type: 'error');
 
             return back();
         }
 
-        toast(title: __('Proxy settings saved'), description: $this->saved($backup, __('lpod rewrote the Caddyfile and the routes, and restarted the proxy.')));
+        if ($routesFailure !== null) {
+            toast(title: __('Proxy settings saved, but the routes weren\'t moved'), description: __('Save each application\'s routes again. :error', ['error' => $routesFailure]), type: 'error');
+
+            return back();
+        }
+
+        toast(title: __('Proxy settings saved'), description: $this->saved($backup, __('lpod rewrote the Caddyfile and restarted the proxy.')));
 
         return back();
     }

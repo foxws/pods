@@ -5,7 +5,7 @@ import HostError from '@/components/Environments/HostError.vue'
 import QuadletEditModal from '@/components/Quadlets/QuadletEditModal.vue'
 import ConfirmModal from '@/components/Ui/ConfirmModal.vue'
 import type { EnvironmentData, HostProperty, QuadletFileData } from '@/types'
-import { dropInQuadlet, isLocalDropIn, isLpodDropIn, takesDropIns } from '@/utils/quadlet'
+import { dropInQuadlet, isLocalDropIn, isLpodDropIn, isRoutesDropIn, takesDropIns } from '@/utils/quadlet'
 import { useLiveVisit } from '@/composables/hostActions'
 import { router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
@@ -115,7 +115,7 @@ const onRemoveDropIn = (close: () => void): void => {
               <span class="truncate font-mono text-sm font-medium text-highlighted">{{ file.name }}</span>
               <UBadge
                 v-if="isLpodDropIn(file.name)"
-                label="lpod"
+                :label="isRoutesDropIn(file.name) ? 'Pods' : 'lpod'"
                 color="neutral"
                 variant="subtle"
                 size="sm"
@@ -133,7 +133,11 @@ const onRemoveDropIn = (close: () => void): void => {
           <span
             v-if="isLpodDropIn(file.name)"
             class="text-xs text-muted"
-            >Written by lpod from this page's settings</span
+            >{{
+              isRoutesDropIn(file.name)
+                ? "Written by Pods from an application's routes"
+                : "Written by lpod from this page's settings"
+            }}</span
           >
           <div
             v-else
