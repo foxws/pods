@@ -23,17 +23,19 @@ class SuggestRoutes
     public function __construct(protected ProxySettings $settings) {}
 
     /**
-     * The routes an application has, followed by the ones its pods.yml names that it doesn't
+     * The routes Pods keeps for an application, followed by the ones its pods.yml names that it doesn't
      * have yet. Each gets a suggested hostname: the application's name for the main route
      * (hello.home.arpa), and the role in front of it for the others (ws.hello.home.arpa), under the
      * domain of the proxy defaults when they have one. Behind a wildcard site, names stay one label
      * under its domain (hello-ws.home.example.com).
      *
+     * @param  ProxyRoutesData  $proxy  whether the proxy is there, and how it takes routes
+     * @param  list<RouteData>  $routes  the routes Pods keeps for the application
      * @param  list<ReachableUpstreamData>  $reachable  where the proxy can reach the application's containers
      */
-    public function __invoke(string $application, ProxyRoutesData $proxy, ?ManifestData $manifest = null, array $reachable = []): ApplicationRoutesData
+    public function __invoke(string $application, ProxyRoutesData $proxy, array $routes, ?ManifestData $manifest = null, array $reachable = []): ApplicationRoutesData
     {
-        $current = collect($proxy->of($application))->keyBy('role');
+        $current = collect($routes)->keyBy('role');
         $named = collect($manifest->routes ?? [])->keyBy('role');
         $domain = $this->settings->domain;
 

@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Modules\Web\Applications\Controllers;
 
+use Domain\Applications\Actions\SetApplicationRoutes;
 use Domain\Environments\Models\Environment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
-use Illuminate\Support\Facades\Gate;
-use Integrations\Lpod\LpodClient;
 use Modules\Web\Applications\Requests\UpdateApplicationRoutesRequest;
 use Modules\Web\Environments\Concerns\WritesToHost;
 
@@ -28,14 +27,12 @@ class ApplicationRoutesController implements HasMiddleware
     /**
      * Replaces the hostnames the Pods proxy sends to the application. No routes removes them.
      */
-    public function update(UpdateApplicationRoutesRequest $request, Environment $environment, string $application, LpodClient $lpod): RedirectResponse
+    public function update(UpdateApplicationRoutesRequest $request, Environment $environment, string $application, SetApplicationRoutes $setApplicationRoutes): RedirectResponse
     {
-        Gate::authorize('operate', $environment);
-
         $routes = $request->routes();
 
         $this->toHost(
-            fn () => $lpod->setRoutes($environment, $application, $routes),
+            fn () => $setApplicationRoutes($environment, $application, $routes),
             success: $routes === []
                 ? __(':application has no routes', ['application' => $application])
                 : __('Routes of :application saved', ['application' => $application]),

@@ -72,8 +72,8 @@ class VerifyCommand extends Command
         $search = $this->argument('environment');
 
         return Environment::query()
-            ->when($search, fn ($query) => $query->where('name', $search)->orWhere('ulid', $search))
-            ->orderBy('name')
+            ->searchBy($search)
+            ->ordered()
             ->get();
     }
 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Domain\Applications\Models\ApplicationRoute;
 use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\Pin;
@@ -82,6 +83,19 @@ it('forgets the pins of applications removed outside Pods, on a host without ins
 
     $this->artisan('pods:sync')
         ->expectsOutputToContain('podman-01: 1 pins of removed applications forgotten.')
+        ->assertSuccessful();
+
+    $this->assertModelMissing($removed);
+    $this->assertModelExists($kept);
+});
+
+it('forgets the routes of applications removed outside Pods, on a host with only routes', function () {
+    $removed = ApplicationRoute::factory()->for($this->environment)->create(['application' => 'nextcloud']);
+    $kept = ApplicationRoute::factory()->for($this->environment)->create(['application' => 'immich']);
+    fakeLpod();
+
+    $this->artisan('pods:sync')
+        ->expectsOutputToContain('podman-01: 1 routes of removed applications forgotten.')
         ->assertSuccessful();
 
     $this->assertModelMissing($removed);

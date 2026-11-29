@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Web\Quadlets\Controllers;
 
 use Domain\Applications\Actions\ApplyManifestTimers;
+use Domain\Applications\Actions\SetApplicationRoutes;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\Actions\InstallQuadlets;
 use Illuminate\Http\RedirectResponse;
@@ -34,6 +35,7 @@ class QuadletController implements HasMiddleware
         Environment $environment,
         InstallQuadlets $installQuadlets,
         ApplyManifestTimers $applyManifestTimers,
+        SetApplicationRoutes $setApplicationRoutes,
         LpodClient $lpod,
     ): RedirectResponse {
         Gate::authorize('operate', $environment);
@@ -90,7 +92,7 @@ class QuadletController implements HasMiddleware
         // The application is installed either way, so a routes failure doesn't send the owner back.
         if ($routes !== []) {
             $this->toHost(
-                fn () => $lpod->setRoutes($environment, $application, $routes),
+                fn () => $setApplicationRoutes($environment, $application, $routes),
                 success: __(':application installed', ['application' => $application]),
                 description: __('systemd is starting its units, and the proxy sends :hosts to it.', ['hosts' => implode(', ', array_column($routes, 'host'))]),
                 failure: __(':application installed, but its routes weren\'t saved', ['application' => $application]),

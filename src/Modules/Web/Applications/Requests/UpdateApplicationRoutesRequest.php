@@ -5,14 +5,21 @@ declare(strict_types=1);
 namespace Modules\Web\Applications\Requests;
 
 use Domain\Applications\DataObjects\RouteData;
+use Domain\Applications\Rules\HostIsFree;
+use Domain\Environments\Models\Environment;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Validator;
 
 class UpdateApplicationRoutesRequest extends FormRequest
 {
+    /**
+     * Before validation, which may read the host's routes.
+     */
     public function authorize(): bool
     {
-        return true;
+        return Gate::allows('operate', $this->route('environment'));
     }
 
     /**
@@ -21,6 +28,17 @@ class UpdateApplicationRoutesRequest extends FormRequest
     public function rules(): array
     {
         return RouteData::rules('routes');
+    }
+
+    /**
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        /** @var Environment $environment */
+        $environment = $this->route('environment');
+
+        return [new HostIsFree($environment, (string) $this->route('application'))];
     }
 
     /**

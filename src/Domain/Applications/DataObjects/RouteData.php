@@ -9,7 +9,8 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
  * A hostname the Pods proxy sends to a container of an application. The target is where it
- * really goes: the upstream, or the application's on-demand socket for its main route.
+ * really goes: the upstream, or, as lpod reports a Pods 1.x host, the application's on-demand
+ * socket for its main route.
  */
 #[TypeScript]
 class RouteData extends Data

@@ -35,7 +35,7 @@ class EnvironmentController implements HasMiddleware
     {
         Gate::authorize('viewAny', Environment::class);
 
-        $environments = Environment::query()->orderByDesc('is_local')->orderBy('name')->get();
+        $environments = Environment::query()->ordered()->get();
 
         return Inertia::render('Environments/EnvironmentIndex', [
             'environments' => $environments->map(fn (Environment $environment): array => [
