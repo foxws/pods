@@ -22,9 +22,11 @@ class ImportRoutes
     ) {}
 
     /**
+     * Imports the host's routes, unless Pods did already.
+     *
      * @throws LpodException
      */
-    public function __invoke(Environment $environment): void
+    public function once(Environment $environment): void
     {
         if ($environment->routes_imported_at !== null) {
             return;

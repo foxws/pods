@@ -28,7 +28,7 @@ class SetApplicationRoutes
     public function __invoke(Environment $environment, string $application, array $routes): void
     {
         // So the host's other routes are kept before this application's are, and a later import can't bring back old ones.
-        ($this->importRoutes)($environment);
+        $this->importRoutes->once($environment);
 
         $this->lpod->setRoutes($environment, $application, $routes);
 

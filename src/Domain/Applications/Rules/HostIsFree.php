@@ -38,7 +38,7 @@ class HostIsFree
         }
 
         try {
-            app(ImportRoutes::class)($this->environment);
+            app(ImportRoutes::class)->once($this->environment);
         } catch (LpodException) {
             return;
         }
