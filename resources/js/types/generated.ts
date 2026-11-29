@@ -292,7 +292,7 @@ export type ManifestData = {
   secrets: ManifestSecretData[]
   after_install: ManifestSetupStepData[]
   after_update: ManifestSetupStepData[]
-  ondemand: OnDemandSettingsData | null
+  suspend: ManifestSuspendData | null
   routes: ManifestRouteData[]
   timers: ManifestTimerData[]
 }
@@ -332,6 +332,11 @@ export type ManifestSourceData = {
   name: string
   path: string
   description: string | null
+}
+export type ManifestSuspendData = {
+  containers: string[]
+  after: string
+  idle_command: SuspendIdleCommandData | null
 }
 export type ManifestTimerData = {
   name: string
@@ -396,7 +401,6 @@ export type OnDemandSuggestionData = {
   laravel: boolean
   containers: string[]
   settings: OnDemandSettingsData
-  from_manifest: boolean
 }
 export type PaginatedDataCollection<TKey, TValue> = LengthAwarePaginator<TKey, TValue>
 export type PinData = {
@@ -511,6 +515,10 @@ export type StateData = {
   label: string
   icon: string
   color: string
+}
+export type SuspendIdleCommandData = {
+  container: string
+  command: string
 }
 export type TimerData = {
   name: string

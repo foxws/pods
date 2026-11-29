@@ -6,9 +6,12 @@ namespace Domain\Quadlets\DataObjects;
 
 use Domain\Applications\DataObjects\OnDemandSettingsData;
 use Domain\Applications\DataObjects\RouteData;
+use Domain\Applications\DataObjects\SuspendIdleCommandData;
+use Domain\Applications\Rules\IsSuspendTimeSpan;
 use Domain\Quadlets\Exceptions\InvalidManifestException;
 use Domain\Secrets\DataObjects\SecretData;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -31,7 +34,7 @@ class ManifestData extends Data
      * @param  list<ManifestSetupStepData>  $after_install  the steps to run once after installing it
      * @param  list<ManifestSetupStepData>  $after_update  the steps to run after each update, such as migrating the database
      * @param  list<ManifestRouteData>  $routes  the upstreams the Pods proxy can give a hostname; the first is the main one unless another says main
-     * @param  OnDemandSettingsData|null  $ondemand  what to fill the on-demand switch in with; its keys match lpod's ondemand status
+     * @param  ManifestSuspendData|null  $suspend  the background containers that may pause when it's quiet
      * @param  list<ManifestTimerData>  $timers  the containers systemd timers start on a schedule, set up when it's installed
      */
     public function __construct(
@@ -49,7 +52,7 @@ class ManifestData extends Data
         public array $secrets,
         public array $after_install,
         public array $after_update,
-        public ?OnDemandSettingsData $ondemand,
+        public ?ManifestSuspendData $suspend,
         public array $routes,
         public array $timers,
     ) {}
@@ -111,7 +114,7 @@ class ManifestData extends Data
             ), array_keys($secrets), $secrets),
             after_install: self::setupSteps($manifest['after_install'] ?? []),
             after_update: self::setupSteps($manifest['after_update'] ?? []),
-            ondemand: is_array($manifest['ondemand'] ?? null) ? OnDemandSettingsData::fromLpod($manifest['ondemand']) : null,
+            suspend: is_array($manifest['suspend'] ?? null) ? ManifestSuspendData::fromManifest($manifest['suspend']) : null,
             routes: self::routes($manifest['routes'] ?? []),
             timers: self::timers($manifest['timers'] ?? []),
         );
@@ -275,23 +278,13 @@ class ManifestData extends Data
             'timers.*.persistent' => ['nullable', 'boolean'],
             'timers.*.randomized_delay_sec' => ['nullable', 'string', 'max:32', 'regex:'.OnDemandSettingsData::TimeSpanPattern],
             'timers.*.timeout_start_sec' => ['nullable', 'string', 'max:32', 'regex:/^(infinity|(\d+(us|ms|s|sec|m|min|h|hr|d|w)?){1,4})$/'],
-            'ondemand' => ['nullable', 'array'],
-            'ondemand.port' => ['nullable', 'integer', 'between:1,55535'],
-            'ondemand.app_port' => ['nullable', 'integer', 'between:1,65535'],
-            'ondemand.listen' => ['nullable', 'ip'],
-            'ondemand.idle_timeout' => ['nullable', 'string', 'max:32', 'regex:'.OnDemandSettingsData::TimeSpanPattern],
-            'ondemand.workers' => ['nullable', 'array', 'list', 'max:20', 'required_with:ondemand.idle_check'],
-            'ondemand.workers.*' => ['string', 'distinct', 'regex:'.OnDemandSettingsData::ContainerPattern],
-            'ondemand.idle_check' => ['nullable', 'array'],
-            'ondemand.idle_check.container' => ['required_with:ondemand.idle_check', 'string', 'regex:'.OnDemandSettingsData::ContainerPattern],
-            'ondemand.idle_check.user' => ['nullable', 'string', 'max:64', 'regex:'.OnDemandSettingsData::UserPattern],
-            'ondemand.idle_check.command' => ['required_with:ondemand.idle_check', 'string', 'max:500', 'not_regex:/[\r\n]/'],
-            'ondemand.schedule' => ['nullable', 'array'],
-            'ondemand.schedule.container' => ['required_with:ondemand.schedule', 'string', 'regex:'.OnDemandSettingsData::ContainerPattern],
-            'ondemand.schedule.at' => ['required_with:ondemand.schedule', 'array', 'list', 'max:24'],
-            'ondemand.schedule.at.*' => ['string', 'distinct', 'regex:'.OnDemandSettingsData::ScheduleAtPattern],
-            'ondemand.schedule.environment' => ['nullable', 'array', 'max:20'],
-            'ondemand.schedule.environment.*' => ['string', 'max:500', 'not_regex:/[\r\n$]/'],
+            'suspend' => ['nullable', 'array'],
+            'suspend.containers' => [Rule::requiredIf(is_array($manifest['suspend'] ?? null)), 'array', 'list', 'min:1', 'max:'.ManifestSuspendData::MaximumContainers],
+            'suspend.containers.*' => ['string', 'distinct', 'regex:'.OnDemandSettingsData::ContainerPattern],
+            'suspend.after' => ['nullable', new IsSuspendTimeSpan],
+            'suspend.idle_command' => ['nullable', 'array'],
+            'suspend.idle_command.container' => [Rule::requiredIf(is_array($manifest['suspend']['idle_command'] ?? null)), 'string', 'regex:'.OnDemandSettingsData::ContainerPattern],
+            'suspend.idle_command.command' => [Rule::requiredIf(is_array($manifest['suspend']['idle_command'] ?? null)), 'string', 'max:'.SuspendIdleCommandData::MaximumLength, 'not_regex:/[\r\n\x00]/'],
         ]);
 
         if ($validator->fails()) {
@@ -332,8 +325,8 @@ class ManifestData extends Data
         }
 
         foreach ($manifest['timers'] ?? [] as $name => $timer) {
-            if (! preg_match(ManifestTimerData::NamePattern, (string) $name) || $name === 'idle') {
-                throw InvalidManifestException::because("\"{$name}\" isn't a valid timer name: use lowercase letters, digits, - and _ (idle is taken by on-demand).");
+            if (! preg_match(ManifestTimerData::NamePattern, (string) $name) || in_array($name, ManifestTimerData::ReservedNames, true)) {
+                throw InvalidManifestException::because("\"{$name}\" isn't a valid timer name: use lowercase letters, digits, - and _ (suspend and idle are lpod's own).");
             }
 
             $calendar = $timer['on_calendar'] ?? null;
@@ -346,12 +339,6 @@ class ManifestData extends Data
                 if (! is_string($event) || $event === '' || strlen($event) > 128 || preg_match('/[\r\n]/', $event) === 1) {
                     throw InvalidManifestException::because("timer \"{$name}\" has an on_calendar that isn't a calendar event.");
                 }
-            }
-        }
-
-        foreach (array_keys($manifest['ondemand']['schedule']['environment'] ?? []) as $key) {
-            if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string) $key)) {
-                throw InvalidManifestException::because("\"{$key}\" isn't a valid environment variable of the on-demand scheduler.");
             }
         }
 

@@ -6,7 +6,7 @@ use Domain\Quadlets\DataObjects\ManifestData;
 use Domain\Quadlets\DataObjects\ManifestSetupStepData;
 
 /**
- * The containers a manifest names, by their Quadlet's name, for its steps, on-demand and routes.
+ * The containers a manifest names, by their Quadlet's name, for its steps, suspend and routes.
  *
  * @return list<string>
  */
@@ -14,8 +14,8 @@ function containersNamedIn(ManifestData $manifest): array
 {
     return collect([...$manifest->after_install, ...$manifest->after_update])
         ->map(fn (ManifestSetupStepData $step): string => $step->container)
-        ->merge($manifest->ondemand?->workers ?? [])
-        ->push($manifest->ondemand?->idle_check?->container, $manifest->ondemand?->schedule?->container)
+        ->merge($manifest->suspend?->containers ?? [])
+        ->push($manifest->suspend?->idle_command?->container)
         ->merge(collect($manifest->routes)->map(fn ($route): string => (string) preg_replace('/^systemd-(.+):\d+$/', '$1', $route->upstream)))
         ->filter()
         ->unique()

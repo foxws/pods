@@ -573,11 +573,76 @@ it('refuses a pods.yml with timers lpod could not set up', function (string $man
 })->with([
     'invalid name' => ["timers:\n  Cron:\n    container: nextcloud-cron\n    on_calendar: hourly\n", 'isn\'t a valid timer name'],
     'the idle check' => ["timers:\n  idle:\n    container: nextcloud-cron\n    on_calendar: hourly\n", 'isn\'t a valid timer name'],
+    'suspend\'s own timer' => ["timers:\n  suspend:\n    container: nextcloud-cron\n    on_calendar: hourly\n", 'isn\'t a valid timer name'],
     'no schedule' => ["timers:\n  cron:\n    container: nextcloud-cron\n", 'timers.cron.on_calendar'],
     'empty schedule list' => ["timers:\n  cron:\n    container: nextcloud-cron\n    on_calendar: []\n", 'timers.cron.on_calendar'],
     'two lines' => ["timers:\n  cron:\n    container: nextcloud-cron\n    on_calendar: \"hourly\\nOnBootSec=1\"\n", 'isn\'t a calendar event'],
     'one container twice' => ["timers:\n  a:\n    container: nextcloud-cron\n    on_calendar: hourly\n  b:\n    container: nextcloud-cron\n    on_calendar: daily\n", 'timers.a.container'],
     'invalid timeout' => ["timers:\n  cron:\n    container: nextcloud-cron\n    on_calendar: hourly\n    timeout_start_sec: forever\n", 'timers.cron.timeout_start_sec'],
+]);
+
+it('reads the background containers a pods.yml lets pause when it is quiet', function (string $suspend, array $expected) {
+    fakeLpod()->respond('quadlet fetch *', new HostResult(0, json_encode([...json_decode(lpodFixture('quadlet-fetch'), true), 'manifest' => $suspend]), ''));
+
+    $this->actingAs($this->owner)
+        ->postJson(action(QuadletFetchController::class, $this->environment), [
+            'repository' => 'https://github.com/foxws/quadlets',
+            'reference' => 'main',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.manifest.suspend', $expected)
+        ->assertJsonPath('data.manifest_error', null);
+})->with([
+    'with an idle command' => [
+        "suspend:\n  containers: [shop-horizon, shop-vite]\n  after: 1h 30min\n  idle_command:\n    container: shop-horizon\n    command: php artisan podman:idle\n",
+        ['containers' => ['shop-horizon', 'shop-vite'], 'after' => '1h 30min', 'idle_command' => ['container' => 'shop-horizon', 'command' => 'php artisan podman:idle']],
+    ],
+    'without a quiet time' => [
+        "suspend:\n  containers: [shop-vite]\n",
+        ['containers' => ['shop-vite'], 'after' => '15min', 'idle_command' => null],
+    ],
+]);
+
+it('still reads a pods.yml from Pods 1.x, without its on-demand settings', function () {
+    $manifest = "ondemand:\n  port: 8000\n  workers: [shop-horizon]\nroutes:\n  app:\n    upstream: systemd-shop:8000\n";
+    fakeLpod()->respond('quadlet fetch *', new HostResult(0, json_encode([...json_decode(lpodFixture('quadlet-fetch'), true), 'manifest' => $manifest]), ''));
+
+    $this->actingAs($this->owner)
+        ->postJson(action(QuadletFetchController::class, $this->environment), [
+            'repository' => 'https://github.com/foxws/quadlets',
+            'reference' => 'main',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.manifest.routes.0.upstream', 'systemd-shop:8000')
+        ->assertJsonPath('data.manifest.suspend', null)
+        ->assertJsonMissingPath('data.manifest.ondemand')
+        ->assertJsonPath('data.manifest_error', null);
+});
+
+it('refuses a pods.yml with a suspend block lpod would refuse', function (string $suspend, string $error) {
+    fakeLpod()->respond('quadlet fetch *', new HostResult(0, json_encode([...json_decode(lpodFixture('quadlet-fetch'), true), 'manifest' => "suspend:\n{$suspend}"]), ''));
+
+    $this->actingAs($this->owner)
+        ->postJson(action(QuadletFetchController::class, $this->environment), [
+            'repository' => 'https://github.com/foxws/quadlets',
+            'reference' => 'main',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.manifest', null)
+        ->assertJsonPath('data.manifest_error', fn (string $message) => str_contains($message, $error));
+})->with([
+    'no containers' => ["  after: 15min\n", 'suspend.containers'],
+    'an empty list of containers' => ["  containers: []\n", 'suspend.containers'],
+    'more than 20 containers' => ['  containers: ['.implode(', ', array_map(fn (int $number): string => "worker-{$number}", range(1, 21)))."]\n", 'suspend.containers'],
+    'a container twice' => ["  containers: [shop-vite, shop-vite]\n", 'suspend.containers.0'],
+    'a container that is no Quadlet name' => ["  containers: ['-rm']\n", 'suspend.containers.0'],
+    'a quiet time under a minute' => ["  containers: [shop-vite]\n  after: 30s\n", 'suspend.after'],
+    'a quiet time over 30 days' => ["  containers: [shop-vite]\n  after: 31d\n", 'suspend.after'],
+    'a quiet time without a unit' => ["  containers: [shop-vite]\n  after: 900\n", 'suspend.after'],
+    'a quiet time written together' => ["  containers: [shop-vite]\n  after: 1h30min\n", 'suspend.after'],
+    'an idle command without a command' => ["  containers: [shop-vite]\n  idle_command:\n    container: shop-horizon\n", 'suspend.idle command.command'],
+    'an empty idle command' => ["  containers: [shop-vite]\n  idle_command: {}\n", 'suspend.idle command.container'],
+    'an idle command of two lines' => ["  containers: [shop-vite]\n  idle_command:\n    container: shop-horizon\n    command: \"true\\nreboot\"\n", 'suspend.idle command.command'],
 ]);
 
 it('refuses a repository with credentials in its URL', function (string $repository) {

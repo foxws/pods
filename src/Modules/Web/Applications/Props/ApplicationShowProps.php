@@ -77,7 +77,6 @@ class ApplicationShowProps implements ProvidesInertiaProperties
             'ondemandSuggestion' => $this->deferFromHost(fn () => ($this->suggestOnDemandSettings)(
                 $this->lpod->application($this->environment, $this->application)->application,
                 $this->files(),
-                $this->installation()?->manifest(),
                 $this->lpod->applications($this->environment),
             ), 'details'),
             'files' => $this->deferFromHost(fn (): array => $this->files(), 'details', live: $this->changesTo($this->environment, $this->key())),

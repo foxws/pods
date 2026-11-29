@@ -5,14 +5,11 @@ declare(strict_types=1);
 use Domain\Applications\Actions\SuggestOnDemandSettings;
 use Domain\Applications\DataObjects\ApplicationData;
 use Domain\Applications\DataObjects\QuadletFileData;
-use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
-use Domain\Quadlets\DataObjects\ManifestData;
 use Domain\Users\Models\User;
 use Integrations\Ssh\HostResult;
 use Modules\Web\Applications\Controllers\ApplicationController;
 use Modules\Web\Applications\Controllers\ApplicationOnDemandController;
-use Modules\Web\Quadlets\Controllers\QuadletFetchController;
 
 beforeEach(function () {
     $this->owner = User::factory()->create()->assignRole('super-admin');
@@ -80,7 +77,6 @@ it('suggests the workers and the scheduler of a Laravel application', function (
         ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
         ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
             ->where('files.data.0.name', 'hello.container')
-            ->where('ondemandSuggestion.data.from_manifest', false)
             ->where('ondemandSuggestion.data.settings.port', 8001)
             ->where('ondemandSuggestion.data.laravel', true)
             ->where('ondemandSuggestion.data.containers', ['hello-horizon', 'hello-schedule', 'hello-valkey'])
@@ -104,82 +100,6 @@ it('does not suggest a scheduler that runs schedule:work through Exec=', functio
             ->where('ondemandSuggestion.data.laravel', true)
             ->where('ondemandSuggestion.data.settings.schedule', null)));
 });
-
-it('suggests the ondemand section of the stored pods.yml over the files', function () {
-    fakeLpod()
-        ->respond('hello status --json', laravelApplicationStatus())
-        ->respond('hello files --json', laravelApplicationFiles());
-    Installation::factory()->for($this->environment)->create([
-        'application' => 'hello',
-        'manifest' => <<<'YAML'
-            ondemand:
-              port: 8000
-              app_port: 8080
-              idle_timeout: 60min
-              workers: [hello-horizon]
-              idle_check:
-                container: hello-horizon
-                user: docker
-                command: php /app/artisan app:idle
-              schedule:
-                container: hello-schedule
-                at: ["*:00", "01:00"]
-                environment:
-                  APP_COMMAND: php /app/artisan schedule:run
-            YAML,
-    ]);
-
-    $this->actingAs($this->owner)
-        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
-        ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
-            ->where('ondemandSuggestion.data.from_manifest', true)
-            ->where('ondemandSuggestion.data.containers', ['hello-horizon', 'hello-schedule', 'hello-valkey'])
-            ->where('ondemandSuggestion.data.settings.port', 8000)
-            ->where('ondemandSuggestion.data.settings.app_port', 8080)
-            ->where('ondemandSuggestion.data.settings.idle_timeout', '60min')
-            ->where('ondemandSuggestion.data.settings.idle_check', ['container' => 'hello-horizon', 'user' => 'docker', 'command' => 'php /app/artisan app:idle'])
-            ->where('ondemandSuggestion.data.settings.schedule.at', ['*:00', '01:00'])));
-});
-
-it('reads a port the pods.yml leaves out from the files, and shows the workers it names', function () {
-    fakeLpod();
-    Installation::factory()->for($this->environment)->create([
-        'application' => 'immich',
-        'manifest' => "ondemand:\n  port: 2283\n  workers: [immich-ml]\n",
-    ]);
-
-    $this->actingAs($this->owner)
-        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'immich']))
-        ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
-            ->where('ondemandSuggestion.data.from_manifest', true)
-            ->where('ondemandSuggestion.data.laravel', true)
-            ->where('ondemandSuggestion.data.settings.app_port', 2283)
-            ->where('ondemandSuggestion.data.settings.idle_timeout', '10min')
-            ->where('ondemandSuggestion.data.settings.workers', ['immich-ml'])));
-});
-
-it('refuses a pods.yml with on-demand settings lpod would refuse', function (string $ondemand, string $error) {
-    fakeLpod()->respond('quadlet fetch *', new HostResult(0, json_encode([
-        'contract' => 1,
-        'commit' => 'a41f9c2',
-        'manifest' => "ondemand:\n{$ondemand}",
-        'files' => [],
-    ]), ''));
-
-    $this->actingAs($this->owner)
-        ->postJson(action(QuadletFetchController::class, $this->environment), [
-            'repository' => 'https://codeberg.org/foxws/quadlets.git',
-            'reference' => 'main',
-        ])
-        ->assertJsonPath('data.manifest', null)
-        ->assertJsonPath('data.manifest_error', fn (string $message): bool => str_contains($message, $error));
-})->with([
-    'a port lpod cannot add 10000 to' => ["  port: 60000\n", 'ondemand.port'],
-    'an idle timeout that is no time span' => ["  idle_timeout: ten minutes\n", 'ondemand.idle timeout'],
-    'an idle check without workers' => ["  idle_check:\n    container: app\n    command: app idle\n", 'ondemand.workers'],
-    'a scheduler variable with a $' => ["  schedule:\n    container: app-schedule\n    at: ['*:00']\n    environment:\n      APP_COMMAND: echo \$HOME\n", 'ondemand.schedule.environment.APP_COMMAND'],
-    'a scheduler variable that is no name' => ["  schedule:\n    container: app-schedule\n    at: ['*:00']\n    environment:\n      1APP: x\n", 'environment variable'],
-]);
 
 it('turns on demand on for an application', function () {
     $lpod = fakeLpod();
@@ -316,7 +236,7 @@ it('refuses settings that leave the listen address out', function () {
     expect(collect($lpod->recorded())->pluck('arguments')->flatten())->not->toContain('enable');
 });
 
-it('suggests the address the main unit publishes on', function (string $published, ?string $manifest, ?string $listen) {
+it('suggests the address the main unit publishes on', function (string $published, ?string $listen) {
     $application = new ApplicationData(...[
         ...ApplicationData::fromLpod(json_decode(lpodFixture('app-status'), true)['application'])->all(),
         'kind' => 'container',
@@ -324,22 +244,20 @@ it('suggests the address the main unit publishes on', function (string $publishe
     ]);
     $files = [new QuadletFileData('hello.container', '/units/hello.container', "[Container]\n{$published}")];
 
-    $suggestion = app(SuggestOnDemandSettings::class)($application, $files, $manifest === null ? null : ManifestData::fromYaml($manifest));
+    $suggestion = app(SuggestOnDemandSettings::class)($application, $files);
 
     expect($suggestion->settings->listen)->toBe($listen);
 })->with([
-    'loopback' => ["PublishPort=127.0.0.1:8080:80\n", null, '127.0.0.1'],
-    'loopback over IPv6' => ["PublishPort=[::1]:8080:80\n", null, '::1'],
-    'loopback with a random port' => ["PublishPort=127.0.0.1::80/tcp\n", null, '127.0.0.1'],
-    'every address' => ["PublishPort=8080:80\n", null, null],
-    'every address, named' => ["PublishPort=0.0.0.0:8080:80\n", null, null],
-    'one of two on every address' => ["PublishPort=127.0.0.1:8080:80\nPublishPort=8443:443\n", null, null],
-    'nothing published' => ["ExposeHostPort=80\n", null, null],
-    'a pods.yml over the unit' => ["PublishPort=8080:80\n", "ondemand:\n  listen: 127.0.0.1\n", '127.0.0.1'],
-    'a pods.yml without an address' => ["PublishPort=127.0.0.1:8080:80\n", "ondemand:\n  port: 8080\n", '127.0.0.1'],
+    'loopback' => ["PublishPort=127.0.0.1:8080:80\n", '127.0.0.1'],
+    'loopback over IPv6' => ["PublishPort=[::1]:8080:80\n", '::1'],
+    'loopback with a random port' => ["PublishPort=127.0.0.1::80/tcp\n", '127.0.0.1'],
+    'every address' => ["PublishPort=8080:80\n", null],
+    'every address, named' => ["PublishPort=0.0.0.0:8080:80\n", null],
+    'one of two on every address' => ["PublishPort=127.0.0.1:8080:80\nPublishPort=8443:443\n", null],
+    'nothing published' => ["ExposeHostPort=80\n", null],
 ]);
 
-it('suggests the port the main unit publishes while no other application has it, or else the first free one', function (string $unit, array $otherPorts, ?string $manifest, int $port) {
+it('suggests the port the main unit publishes while no other application has it, or else the first free one', function (string $unit, array $otherPorts, int $port) {
     $application = new ApplicationData(...[
         ...ApplicationData::fromLpod(json_decode(lpodFixture('app-status'), true)['application'])->all(),
         'kind' => 'container',
@@ -348,19 +266,17 @@ it('suggests the port the main unit publishes while no other application has it,
     $other = new ApplicationData(...[...$application->all(), 'name' => 'other', 'unit' => 'other.service', 'ports' => $otherPorts]);
     $files = [new QuadletFileData('hello.container', '/units/hello.container', "[Container]\n{$unit}")];
 
-    $suggestion = app(SuggestOnDemandSettings::class)($application, $files, $manifest === null ? null : ManifestData::fromYaml($manifest), [$application, $other]);
+    $suggestion = app(SuggestOnDemandSettings::class)($application, $files, [$application, $other]);
 
     expect($suggestion->settings->port)->toBe($port);
 })->with([
-    'a published port' => ["PublishPort=127.0.0.1:9393:8000\n", [], null, 9393],
-    'a published port without an address' => ["PublishPort=9393:8000/tcp\n", [], null, 9393],
-    'nothing published' => ["ExposeHostPort=8000\n", [], null, 8000],
-    'a port Podman picks' => ["PublishPort=127.0.0.1::8000\n", [], null, 8000],
-    'a published port another application has' => ["PublishPort=9393:8000\n", ['0.0.0.0:9393->80/tcp', '0.0.0.0:8000-8001->8000-8001/tcp'], null, 8002],
-    'a port whose local port another application has' => ["ExposeHostPort=8000\n", ['127.0.0.1:18000->8000/tcp'], null, 8001],
-    'a port only taken over UDP' => ["ExposeHostPort=8000\n", ['0.0.0.0:8000->8000/udp'], null, 8000],
-    'the port of a pods.yml' => ["PublishPort=9393:8000\n", [], "ondemand:\n  port: 8080\n", 8080],
-    'a pods.yml without a port' => ["PublishPort=9393:8000\n", [], "ondemand:\n  idle_timeout: 1h\n", 9393],
+    'a published port' => ["PublishPort=127.0.0.1:9393:8000\n", [], 9393],
+    'a published port without an address' => ["PublishPort=9393:8000/tcp\n", [], 9393],
+    'nothing published' => ["ExposeHostPort=8000\n", [], 8000],
+    'a port Podman picks' => ["PublishPort=127.0.0.1::8000\n", [], 8000],
+    'a published port another application has' => ["PublishPort=9393:8000\n", ['0.0.0.0:9393->80/tcp', '0.0.0.0:8000-8001->8000-8001/tcp'], 8002],
+    'a port whose local port another application has' => ["ExposeHostPort=8000\n", ['127.0.0.1:18000->8000/tcp'], 8001],
+    'a port only taken over UDP' => ["ExposeHostPort=8000\n", ['0.0.0.0:8000->8000/udp'], 8000],
 ]);
 
 it('refuses a socket port another application has', function (int $port, string $message) {
