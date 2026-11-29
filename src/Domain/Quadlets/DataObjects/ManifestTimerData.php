@@ -18,6 +18,17 @@ class ManifestTimerData extends Data
     public const string NamePattern = '/^[a-z0-9][a-z0-9_-]{0,31}$/';
 
     /**
+     * A systemd time span without spaces, such as 10min or 1h30min, for RandomizedDelaySec=.
+     */
+    public const string TimeSpanPattern = '/^(\d+(us|ms|s|sec|m|min|h|hr|d|w)?){1,4}$/';
+
+    /**
+     * Names whose APP-NAME.timer lpod writes itself: suspend's timer, and the idle check of the
+     * on-demand that hosts from Pods 1.x may still have.
+     */
+    public const array ReservedNames = ['suspend', 'idle'];
+
+    /**
      * @param  list<string>  $on_calendar  systemd calendar events, such as hourly or *-*-* 02:00
      */
     public function __construct(

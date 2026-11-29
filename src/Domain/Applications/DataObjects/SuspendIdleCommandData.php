@@ -8,14 +8,17 @@ use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
- * The command that tells whether an on-demand application has work left, run in one of its containers.
+ * A command that exits 0 when a quiet application has no work left, such as laravel-podman's
+ * php artisan podman:idle. lpod runs it with sh -c in one of the application's running
+ * containers, as that container's own user, before suspend pauses anything.
  */
 #[TypeScript]
-class OnDemandIdleCheckData extends Data
+class SuspendIdleCommandData extends Data
 {
+    public const int MaximumLength = 1024;
+
     public function __construct(
         public string $container,
-        public ?string $user,
         public string $command,
     ) {}
 
@@ -26,7 +29,6 @@ class OnDemandIdleCheckData extends Data
     {
         return new self(
             container: (string) $payload['container'],
-            user: $payload['user'] ?? null,
             command: (string) $payload['command'],
         );
     }

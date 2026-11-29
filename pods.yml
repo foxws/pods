@@ -72,25 +72,6 @@ routes:
     upstream: systemd-pods:8000
     description: The web UI (the host in APP_URL)
 
-# Optional: start Pods on its first request, and let it sleep when idle, as
-# install.sh does unless --no-idle. The listen address comes from the unit's
-# PublishPort= (127.0.0.1), which the proxy can't reach: clear it when a
-# route should wake Pods, and block the port in the host's firewall.
-ondemand:
-  port: 9393
-  app_port: 8000
-  idle_timeout: 10min
-  # Keeps running while Pods sleeps, so a volume export finishes.
-  workers:
-    - pods-queue
-  # Succeeds when the queue has no jobs waiting or running.
-  idle_check:
-    container: pods-queue
-    user: docker
-    command: php -d variables_order=EGPCS /app/artisan pods:queue-idle
-  # Every scheduled task runs daily at 01:00 UTC (routes/console.php).
-  schedule:
-    container: pods-schedule
-    at: ['01:00']
-    environment:
-      APP_COMMAND: php -d variables_order=EGPCS /app/artisan schedule:run
+# No suspend block: pods-queue is Pods' only background container, and a
+# paused one only starts again on a visit through the proxy, which Pods on
+# 127.0.0.1:9393 never gets, so volume exports would wait forever.

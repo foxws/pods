@@ -8,11 +8,11 @@ use Domain\Applications\DataObjects\ApplicationData;
 use Domain\Applications\DataObjects\ApplicationDetailData;
 use Domain\Applications\DataObjects\HostStatsData;
 use Domain\Applications\DataObjects\JournalEntryData;
-use Domain\Applications\DataObjects\OnDemandData;
-use Domain\Applications\DataObjects\OnDemandSettingsData;
 use Domain\Applications\DataObjects\ProxyRoutesData;
 use Domain\Applications\DataObjects\ProxySettingsData;
 use Domain\Applications\DataObjects\QuadletFileData;
+use Domain\Applications\DataObjects\SuspendData;
+use Domain\Applications\DataObjects\SuspendSettingsData;
 use Domain\Applications\DataObjects\TimerData;
 use Domain\Catalog\DataObjects\CatalogData;
 use Domain\Containers\DataObjects\ContainerDetailData;
@@ -65,7 +65,7 @@ class LpodClient
      */
     public function version(Environment $environment): array
     {
-        /** @var array{contract: int, lpod: string, podman: string, systemd: string, scope: string, user: string, hostname: string} */
+        /** @var array{contract: int, lpod: string, podman: string, systemd: string, scope: string, user: string, hostname: string, home?: string} */
         return $this->json($environment, ['version', '--json']);
     }
 
@@ -281,32 +281,32 @@ class LpodClient
         $this->forget($environment, 'secrets');
     }
 
-    public function onDemand(Environment $environment, string $application): OnDemandData
+    public function suspend(Environment $environment, string $application): SuspendData
     {
-        $payload = $this->cached($environment, "apps.{$application}.ondemand", [$application, 'ondemand', 'status', '--json']);
+        $payload = $this->cached($environment, "apps.{$application}.suspend", [$application, 'suspend', 'status', '--json']);
 
-        return OnDemandData::fromLpod($payload['ondemand']);
+        return SuspendData::fromLpod($payload['suspend']);
     }
 
     /**
-     * Lets a socket start the application on its first request, and its units sleep when idle. lpod stops
-     * every unit of the application first, so the app starts on the next request with its new port.
+     * Pauses the application's background containers while it's quiet, with the settings on stdin.
+     * lpod starts what an earlier enable paused first, then writes its timer and starts it.
      */
-    public function enableOnDemand(Environment $environment, string $application, OnDemandSettingsData $settings): void
+    public function enableSuspend(Environment $environment, string $application, SuspendSettingsData $settings): void
     {
-        $this->json($environment, [$application, 'ondemand', 'enable', ...$settings->toLpodArguments(), '--json'], timeout: 120);
+        $this->json($environment, [$application, 'suspend', 'enable', '--stdin', '--json'], (string) json_encode($settings->forLpod(), JSON_UNESCAPED_SLASHES), timeout: 120);
 
-        $this->forget($environment, 'apps', "apps.{$application}", "apps.{$application}.ondemand", 'pods', 'host');
+        $this->forget($environment, 'apps', "apps.{$application}", "apps.{$application}.suspend", 'containers', 'pods', 'host');
     }
 
     /**
-     * Removes the on-demand units, and starts the application again, now at boot too.
+     * Starts what suspend paused, and removes its units and state.
      */
-    public function disableOnDemand(Environment $environment, string $application): void
+    public function disableSuspend(Environment $environment, string $application): void
     {
-        $this->json($environment, [$application, 'ondemand', 'disable', '--json'], timeout: 120);
+        $this->json($environment, [$application, 'suspend', 'disable', '--json'], timeout: 120);
 
-        $this->forget($environment, 'apps', "apps.{$application}", "apps.{$application}.ondemand", 'pods', 'host');
+        $this->forget($environment, 'apps', "apps.{$application}", "apps.{$application}.suspend", 'containers', 'pods', 'host');
     }
 
     /**
@@ -730,7 +730,7 @@ class LpodClient
     {
         $this->json($environment, [$application, 'down', '--json'], timeout: 180);
 
-        $this->forget($environment, 'apps', "apps.{$application}", "apps.{$application}.ondemand", 'pods', 'host');
+        $this->forget($environment, 'apps', "apps.{$application}", "apps.{$application}.suspend", 'pods', 'host');
     }
 
     /**
@@ -741,14 +741,14 @@ class LpodClient
     {
         $this->json($environment, [$application, 'down', '--force', '--json']);
 
-        $this->forget($environment, 'apps', "apps.{$application}", "apps.{$application}.ondemand", 'pods', 'host');
+        $this->forget($environment, 'apps', "apps.{$application}", "apps.{$application}.suspend", 'pods', 'host');
     }
 
     protected function lifecycle(Environment $environment, string $application, string $operation): void
     {
         $this->json($environment, [$application, $operation, '--no-block', '--json']);
 
-        $this->forget($environment, 'apps', "apps.{$application}", "apps.{$application}.ondemand", 'pods', 'host');
+        $this->forget($environment, 'apps', "apps.{$application}", "apps.{$application}.suspend", 'pods', 'host');
     }
 
     /**

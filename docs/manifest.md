@@ -8,6 +8,7 @@ tags:
     - catalog
     - secrets
     - timers
+    - suspend
 ---
 
 # Application manifest (pods.yml)
@@ -75,20 +76,12 @@ routes: # upstreams the Pods proxy can give a hostname; Pods asks for the hostna
         upstream: systemd-hello-reverb:6001
         via: main # optional: go where the main route goes, for an app that routes its own hostnames
 
-ondemand: # fills in the on-demand switch; the keys match lpod's ondemand status
-    port: 8000 # the socket on the host
-    app_port: 8000 # inside the app container, read from its unit when left out
-    idle_timeout: 10min
-    workers: [hello-horizon] # keep running until the idle check says there's no work
-    idle_check:
-        container: hello-horizon
-        user: docker
-        command: php /app/artisan app:idle
-    schedule: # runs schedule:run only at these minutes, in UTC
-        container: hello-schedule
-        at: ['*:00', '01:00']
-        environment:
-            APP_COMMAND: php /app/artisan schedule:run
+suspend: # background containers that may pause when the application is quiet
+    containers: [hello-horizon, hello-vite] # container Quadlets of the app, without .container; never its main one
+    after: 15min # without a visit; from 1min to 30d, such as 1h 30min (the default is 15min)
+    idle_command: # optional: exits 0 when there's no work left
+        container: hello-horizon # runs there, as that container's user
+        command: php artisan podman:idle
 
 timers: # containers a systemd timer starts on a schedule; the keys are the directives they become
     backup: # lpod writes APP-NAME.timer, here hello-backup.timer
@@ -102,7 +95,17 @@ timers: # containers a systemd timer starts on a schedule; the keys are the dire
 
 Every key is optional. When you fetch a directory, Pods reads the nearest `pods.yml`: the one in that directory, or else in a directory above it. Secret values stay in the browser until you install, and go to the host on stdin like any other secret. After an update, the application page asks for the new release's `after_update` steps, which take inputs like setup steps, and only counts a step as done once it ran since that update. A step's inputs aren't stored; at most one input goes on stdin, and a password always does, so it never shows in the arguments. A manifest Pods can't read is shown as a warning and ignored, so the files can still be installed.
 
-Pods sets up the `timers` after installing and after each update, so they follow the release: a timer the new `pods.yml` no longer names is removed. The application page has a Timers card with each timer's schedule, next and last run, and **Run now**. A timer starts what its container `Requires=`, so it also wakes an on-demand application, which sleeps again after its idle timeout. `timers` are for jobs that live on the host; a Laravel scheduler stays in `ondemand.schedule`, since it only runs from a timer while the application is on demand.
+Pods sets up the `timers` after installing and after each update, so they follow the release: a timer the new `pods.yml` no longer names is removed. The application page has a Timers card with each timer's schedule, next and last run, and **Run now**. A timer starts what its container `Requires=`. `timers` are for jobs that live on the host; a Laravel scheduler keeps its own container running `schedule:work`. `suspend` and `idle` aren't timer names, since lpod writes `APP-suspend.timer` itself, and `APP-idle.timer` on hosts that had on-demand.
+
+## Suspend
+
+`suspend` names the containers that are background work, such as a queue worker, Horizon or Vite, which pause while nobody visits the application. Its website, database and cache keep running, so a visitor never waits for it to start, and a visit through the Pods proxy starts what was paused again within seconds. Leave the scheduler out: it barely uses anything, and a paused one would skip scheduled tasks.
+
+The application is quiet once nobody has visited it for `after`, counted from its start when that's later, and, with an `idle_command`, once that command exits 0. lpod runs it with `sh -c` in its `container` while that runs, so for a Laravel application it can be laravel-podman's `php artisan podman:idle`, which checks the queue, Horizon's supervisors and the database for work. Anything else keeps the containers running, and the first line it prints is the reason the application page shows.
+
+The block is what Pods suggests when you turn on **Pause background work when quiet** on the application page (see [Pausing background work](suspend.md)), where you can pick other containers, change the quiet time or turn it off. Pods checks it as lpod does: up to 20 containers, each once, and an idle command of one line. Whether a container is the application's own, and not its main one, lpod checks when it's turned on.
+
+`suspend` replaces the `ondemand` block of Pods 1.x, which Pods 2.0 ignores, along with the rest of on-demand: sleeping the whole application needs a socket that the proxy's container can't reach on a rootless host with SELinux, without opening a port.
 
 The applications in [foxws/quadlets](https://github.com/foxws/quadlets) each have a `pods.yml` to start from. Backup hints are planned; see the [roadmap](roadmap.md).
 

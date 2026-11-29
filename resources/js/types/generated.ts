@@ -292,7 +292,7 @@ export type ManifestData = {
   secrets: ManifestSecretData[]
   after_install: ManifestSetupStepData[]
   after_update: ManifestSetupStepData[]
-  ondemand: OnDemandSettingsData | null
+  suspend: ManifestSuspendData | null
   routes: ManifestRouteData[]
   timers: ManifestTimerData[]
 }
@@ -333,6 +333,11 @@ export type ManifestSourceData = {
   path: string
   description: string | null
 }
+export type ManifestSuspendData = {
+  containers: string[]
+  after: string
+  idle_command: SuspendIdleCommandData | null
+}
 export type ManifestTimerData = {
   name: string
   description: string | null
@@ -367,37 +372,6 @@ export type NotificationData = {
   created_at: string | null
 }
 export type NotificationLevel = 'success' | 'error' | 'warning' | 'info'
-export type OnDemandData = {
-  enabled: boolean
-  listening: boolean
-  awake: boolean
-  settings: OnDemandSettingsData | null
-}
-export type OnDemandIdleCheckData = {
-  container: string
-  user: string | null
-  command: string
-}
-export type OnDemandScheduleData = {
-  container: string
-  at: string[]
-  environment: Record<string, string>
-}
-export type OnDemandSettingsData = {
-  port: number | null
-  app_port: number | null
-  listen: string | null
-  idle_timeout: string
-  workers: string[]
-  idle_check: OnDemandIdleCheckData | null
-  schedule: OnDemandScheduleData | null
-}
-export type OnDemandSuggestionData = {
-  laravel: boolean
-  containers: string[]
-  settings: OnDemandSettingsData
-  from_manifest: boolean
-}
 export type PaginatedDataCollection<TKey, TValue> = LengthAwarePaginator<TKey, TValue>
 export type PinData = {
   id: number
@@ -511,6 +485,35 @@ export type StateData = {
   label: string
   icon: string
   color: string
+}
+export type SuspendData = {
+  enabled: boolean
+  settings: SuspendSettingsData | null
+  paused: string[]
+  paused_at: string | null
+  last: SuspendDecisionData | null
+}
+export type SuspendDecisionData = {
+  action: string
+  containers: string[]
+  reason: string
+  at: string | null
+}
+export type SuspendIdleCommandData = {
+  container: string
+  command: string
+}
+export type SuspendSettingsData = {
+  containers: string[]
+  after: string
+  idle_command: SuspendIdleCommandData | null
+  visits: string
+}
+export type SuspendSuggestionData = {
+  containers: string[]
+  settings: ManifestSuspendData
+  from_manifest: boolean
+  visits: string | null
 }
 export type TimerData = {
   name: string

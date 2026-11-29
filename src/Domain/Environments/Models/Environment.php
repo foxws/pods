@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * @property array{contract: int, lpod: string, podman: string, systemd: string, scope: string, user: string, hostname: string}|null $facts
+ * @property array{contract: int, lpod: string, podman: string, systemd: string, scope: string, user: string, hostname: string, home?: string}|null $facts
  */
 #[RouteKey('ulid')]
 class Environment extends Model

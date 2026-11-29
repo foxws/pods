@@ -19,7 +19,7 @@ A self-hosted web UI for [Podman Quadlet](https://docs.podman.io/en/latest/markd
 
 - **Your applications are plain Quadlet files.** A `.container`, `.volume` or `.network` file is a systemd unit that Podman ships with. Pods installs them, starts them and shows what they're doing, but it never adds a format of its own on top. Delete Pods and every application keeps running, managed by systemd as before. You can always edit, install or debug them with `podman quadlet`, `systemctl` and `journalctl`.
 - **systemd does the work.** Starting at boot, restarting on failure, logs, timers, dependencies and `podman auto-update` all come from systemd and Podman. Pods adds no daemon or agent of its own on the host. [lpod](https://github.com/foxws/lpod) is a shell script that Pods runs over SSH.
-- **Nothing has to keep running.** Applications can sleep until a request comes in, through systemd socket activation (see [On-demand applications](docs/ondemand.md)). Pods itself does the same: it's a container that starts when you open it and stops when you leave.
+- **Nothing has to keep running.** Background work, such as a queue worker, pauses while nobody visits an application, and starts again on the next visit (see [Pausing background work](docs/suspend.md)). Pods itself does the same: it's a container that starts when you open it and stops when you leave.
 - **One UI for several hosts.** Every host is an SSH target, the one Pods runs on too.
 
 ### Compared with
@@ -58,7 +58,7 @@ See [docs/architecture.md](docs/architecture.md) for the details.
 - **Volumes** and **networks**: list, remove and prune, and export volumes as tar archives to download
 - **Secrets**: create, update and delete, and add them to the applications that need them
 - **Journal**: the host's journal, filtered by priority and time
-- **On demand**: let an application sleep until its first request, through a systemd socket (see [On-demand applications](docs/ondemand.md))
+- **Pause background work when quiet**: stop an application's queue worker, Horizon or Vite while nobody visits it, and start them again on the next visit (see [Pausing background work](docs/suspend.md))
 - **Timers**: start an application's jobs on a schedule with systemd timers, from its `pods.yml`, and run them by hand
 - **Proxy**: an optional Caddy per host that gives applications hostnames and certificates (see [Proxy](docs/proxy.md))
 - **Settings per host**: `podman auto-update` (schedule and rollback), lingering, and updating lpod to the release Pods needs
@@ -96,9 +96,9 @@ See [Installation](docs/installation.md) for running Pods only while you use it,
 | [Installation](docs/installation.md)       | Requirements, `install.sh` and its options, Pods on demand, a hostname for Pods |
 | [Getting Started](docs/getting-started.md) | The owner, the catalog, and making your own repository installable              |
 | [Compared with lerd](docs/comparison.md)   | What each is for, and one PostgreSQL shared by several applications             |
-| [Application Manifest](docs/manifest.md)   | `pods.yml`: secrets, setup steps, routes, on-demand, timers and the catalog     |
+| [Application Manifest](docs/manifest.md)   | `pods.yml`: secrets, setup steps, routes, suspend, timers and the catalog       |
 | [Proxy](docs/proxy.md)                     | Hostnames and certificates for applications, with Caddy                         |
-| [On-demand Applications](docs/ondemand.md) | Letting applications sleep until a request comes in                             |
+| [Pausing Background Work](docs/suspend.md) | Pausing a quiet application's queue worker, Horizon or Vite                     |
 | [Backups](docs/backups.md)                 | Volume sizes, exporting volumes and restoring them by hand                      |
 | [Health Checks](docs/health-checks.md)     | Checking that Pods itself is up                                                 |
 | [Development](docs/development.md)         | Working on Pods: setup, running it under Podman, commands and tests             |

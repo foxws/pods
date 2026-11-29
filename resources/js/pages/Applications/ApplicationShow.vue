@@ -2,15 +2,15 @@
 import CardHeader from '@/components/Ui/CardHeader.vue'
 import { index as applicationsIndex } from '@/actions/Modules/Web/Applications/Controllers/ApplicationController'
 import { show as containerShow } from '@/actions/Modules/Web/Containers/Controllers/ContainerController'
-import { destroy as disableOnDemand } from '@/actions/Modules/Web/Applications/Controllers/ApplicationOnDemandController'
+import { destroy as disableSuspend } from '@/actions/Modules/Web/Applications/Controllers/ApplicationSuspendController'
 import ApplicationFilesTab from '@/components/Applications/ApplicationFilesTab.vue'
 import ApplicationRoutesCard from '@/components/Applications/ApplicationRoutesCard.vue'
 import ApplicationSetupCard from '@/components/Applications/ApplicationSetupCard.vue'
 import ApplicationSourceCard from '@/components/Applications/ApplicationSourceCard.vue'
 import ApplicationTimersCard from '@/components/Applications/ApplicationTimersCard.vue'
 import ApplicationForceStopModal from '@/components/Applications/ApplicationForceStopModal.vue'
-import ApplicationOnDemandModal from '@/components/Applications/ApplicationOnDemandModal.vue'
 import ApplicationRemoveModal from '@/components/Applications/ApplicationRemoveModal.vue'
+import ApplicationSuspendModal from '@/components/Applications/ApplicationSuspendModal.vue'
 import { index as secretsIndex } from '@/actions/Modules/Web/Secrets/Controllers/SecretController'
 import JournalLog from '@/components/Applications/JournalLog.vue'
 import UnitStatusBadge from '@/components/Applications/UnitStatusBadge.vue'
@@ -30,12 +30,12 @@ import type {
   HostProperty,
   InstallationData,
   JournalEntryData,
-  OnDemandData,
-  OnDemandSuggestionData,
   PinData,
   UpstreamReachOption,
   QuadletFileData,
   SecretData,
+  SuspendData,
+  SuspendSuggestionData,
   TimerData,
 } from '@/types'
 import { containerState, shortImage } from '@/utils/containers'
@@ -52,8 +52,8 @@ const props = defineProps<{
   pinned: PinData | null
   upstreamReaches: UpstreamReachOption[]
   application?: HostProperty<ApplicationDetailData>
-  ondemand?: HostProperty<OnDemandData>
-  ondemandSuggestion?: HostProperty<OnDemandSuggestionData>
+  suspend?: HostProperty<SuspendData>
+  suspendSuggestion?: HostProperty<SuspendSuggestionData>
   files?: HostProperty<QuadletFileData[]>
   installation?: HostProperty<InstallationData | null>
   updates?: HostProperty<GitTagData[]>
@@ -140,38 +140,36 @@ const subtitle = computed(() =>
     .join(' · '),
 )
 
-useHostPolling(['application', 'ondemand'], () => !!summary.value && isTransitioning(summary.value.status), ['logs'])
+useHostPolling(['application', 'suspend'], () => !!summary.value && isTransitioning(summary.value.status), ['logs'])
 
-const onDemand = computed(() => props.ondemand?.data ?? null)
+const suspension = computed(() => props.suspend?.data ?? null)
 
 /**
- * An on-demand application that isn't running sleeps until the next request reaches its socket.
+ * Turning it on needs the file the proxy writes visits to, which Pods can only name once it knows the host user's home.
  */
-const isAsleep = computed(
-  () => !!onDemand.value?.enabled && !onDemand.value.awake && summary.value?.status !== 'running',
-)
+const canSuspend = computed(() => !!props.suspendSuggestion?.data?.visits)
 
-const isConfiguringOnDemand = ref(false)
+const isConfiguringSuspend = ref(false)
 
-const isDisablingOnDemand = ref(false)
+const isDisablingSuspend = ref(false)
 
-const isTurningOffOnDemand = ref(false)
+const isTurningOffSuspend = ref(false)
 
-const onToggleOnDemand = (enabled: boolean): void => {
+const onToggleSuspend = (enabled: boolean): void => {
   if (enabled) {
-    isConfiguringOnDemand.value = true
+    isConfiguringSuspend.value = true
   } else {
-    isDisablingOnDemand.value = true
+    isDisablingSuspend.value = true
   }
 }
 
 const liveVisit = useLiveVisit()
 
-const onDisableOnDemand = (close: () => void): void => {
-  router.delete(disableOnDemand.url([props.environment.id, props.name]), {
+const onDisableSuspend = (close: () => void): void => {
+  router.delete(disableSuspend.url([props.environment.id, props.name]), {
     ...liveVisit(),
-    onStart: () => (isTurningOffOnDemand.value = true),
-    onFinish: () => (isTurningOffOnDemand.value = false),
+    onStart: () => (isTurningOffSuspend.value = true),
+    onFinish: () => (isTurningOffSuspend.value = false),
     onSuccess: () => close(),
   })
 }
@@ -234,13 +232,8 @@ const isRemoving = ref(false)
               class="font-mono text-sm text-muted"
               >{{ name }}</span
             >
-            <StateBadge
-              v-if="isAsleep"
-              label="Asleep"
-              color="info"
-            />
             <UnitStatusBadge
-              v-else-if="summary"
+              v-if="summary"
               :status="summary.status"
             />
           </div>
@@ -278,17 +271,12 @@ const isRemoving = ref(false)
           />
           <UButton
             v-else
-            :label="isAsleep ? 'Wake' : 'Start'"
+            label="Start"
             class="justify-center"
-            :icon="isAsleep ? 'i-lucide-sunrise' : 'i-lucide-play'"
+            icon="i-lucide-play"
             color="neutral"
             variant="outline"
             :disabled="!summary"
-            :title="
-              isAsleep
-                ? 'Starts it as a request would. It sleeps again after the idle timeout without requests.'
-                : undefined
-            "
             @click="run(name, 'up')"
           />
           <UButton
@@ -503,50 +491,60 @@ const isRemoving = ref(false)
 
           <UCard>
             <template #header>
-              <CardHeader title="On demand">
+              <CardHeader title="Pause background work when quiet">
                 <template #actions>
                   <USwitch
-                    v-if="onDemand"
-                    :model-value="onDemand.enabled"
-                    aria-label="Run on demand"
-                    :disabled="!ondemandSuggestion"
-                    @update:model-value="onToggleOnDemand"
+                    v-if="suspension"
+                    :model-value="suspension.enabled"
+                    aria-label="Pause background work when quiet"
+                    :disabled="!canSuspend && !suspension.enabled"
+                    @update:model-value="onToggleSuspend"
                   />
                 </template>
               </CardHeader>
             </template>
 
             <HostError
-              v-if="ondemand?.error"
-              :error="ondemand.error"
+              v-if="suspend?.error"
+              :error="suspend.error"
             />
             <div
-              v-else-if="onDemand?.enabled && onDemand.settings"
+              v-else-if="suspension?.enabled && suspension.settings"
               class="flex flex-col gap-3 text-sm"
             >
               <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-                <dt class="text-muted">Socket</dt>
-                <dd class="font-mono text-xs">
-                  {{ onDemand.settings.listen ?? '*' }}:{{ onDemand.settings.port }}
-                  <span
-                    v-if="!onDemand.listening"
-                    class="text-error"
-                    >(not listening)</span
-                  >
+                <dt class="text-muted">Now</dt>
+                <dd>
+                  <template v-if="suspension.paused.length">
+                    <span class="font-mono text-xs break-all">{{ suspension.paused.join(', ') }}</span>
+                    paused
+                    <span v-if="suspension.paused_at">{{ formatRelative(suspension.paused_at) }}</span>
+                  </template>
+                  <template v-else>Running</template>
                 </dd>
 
-                <dt class="text-muted">Idle timeout</dt>
-                <dd class="font-mono text-xs">{{ onDemand.settings.idle_timeout }}</dd>
+                <dt class="text-muted">Containers</dt>
+                <dd class="font-mono text-xs break-all">{{ suspension.settings.containers.join(', ') }}</dd>
 
-                <template v-if="onDemand.settings.workers.length">
-                  <dt class="text-muted">Workers</dt>
-                  <dd class="font-mono text-xs break-all">{{ onDemand.settings.workers.join(', ') }}</dd>
+                <dt class="text-muted">Quiet for</dt>
+                <dd class="font-mono text-xs">{{ suspension.settings.after }}</dd>
+
+                <template v-if="suspension.settings.idle_command">
+                  <dt class="text-muted">Idle command</dt>
+                  <dd class="font-mono text-xs break-all">
+                    {{ suspension.settings.idle_command.command }} in {{ suspension.settings.idle_command.container }}
+                  </dd>
                 </template>
 
-                <template v-if="onDemand.settings.schedule">
-                  <dt class="text-muted">Scheduler</dt>
-                  <dd class="font-mono text-xs break-all">
-                    {{ onDemand.settings.schedule.container }} at {{ onDemand.settings.schedule.at.join(', ') }} UTC
+                <template v-if="suspension.last">
+                  <dt class="text-muted">Last check</dt>
+                  <dd>
+                    {{ suspension.last.reason }}
+                    <span
+                      v-if="suspension.last.at"
+                      class="text-muted"
+                      >· {{ formatRelative(suspension.last.at) }}</span
+                    >
                   </dd>
                 </template>
               </dl>
@@ -558,15 +556,23 @@ const isRemoving = ref(false)
                 variant="outline"
                 size="sm"
                 class="self-start"
-                :disabled="!ondemandSuggestion"
-                @click="isConfiguringOnDemand = true"
+                :disabled="!canSuspend"
+                @click="isConfiguringSuspend = true"
               />
             </div>
             <p
-              v-else-if="onDemand"
+              v-else-if="suspension && suspendSuggestion?.data && !canSuspend"
               class="text-sm text-muted"
             >
-              Runs all the time. Turn this on to start it on its first request and let it sleep when idle.
+              Pods doesn't know this host user's home directory yet, where the proxy writes the visits that wake paused
+              containers. Update lpod in the host's settings, then Check again.
+            </p>
+            <p
+              v-else-if="suspension"
+              class="text-sm text-muted"
+            >
+              Everything runs all the time. Turn this on to stop its background containers, such as a queue worker,
+              while nobody visits it.
             </p>
             <USkeleton
               v-else
@@ -762,21 +768,21 @@ const isRemoving = ref(false)
         :prefill="{ name: creatingSecret, application: name }"
       />
 
-      <ApplicationOnDemandModal
-        v-model:open="isConfiguringOnDemand"
+      <ApplicationSuspendModal
+        v-model:open="isConfiguringSuspend"
         :environment="environment"
         :application="name"
-        :suggestion="ondemandSuggestion?.data ?? null"
-        :current="onDemand?.settings ?? null"
+        :suggestion="suspendSuggestion?.data ?? null"
+        :current="suspension?.settings ?? null"
       />
 
       <ConfirmModal
-        v-model:open="isDisablingOnDemand"
-        :title="`Run ${name} all the time?`"
-        description="Removes its socket and idle units, and starts it again, at boot too."
-        confirm-label="Turn off on demand"
-        :processing="isTurningOffOnDemand"
-        @confirm="onDisableOnDemand"
+        v-model:open="isDisablingSuspend"
+        :title="`Keep ${name}'s background work running?`"
+        description="Starts what's paused now, and removes suspend's timer and units."
+        confirm-label="Stop pausing"
+        :processing="isTurningOffSuspend"
+        @confirm="onDisableSuspend"
       />
 
       <ApplicationForceStopModal
