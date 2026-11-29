@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Web\Applications\Controllers;
 
+use Domain\Applications\Actions\DeliverRoutes;
+use Domain\Applications\Actions\InstallProxy;
 use Domain\Catalog\Actions\ListCatalog;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
@@ -18,6 +20,7 @@ use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Integrations\Lpod\Exceptions\LpodException;
 use Integrations\Lpod\LpodClient;
 use Modules\Web\Applications\Props\ApplicationShowProps;
 use Modules\Web\Applications\Requests\DestroyApplicationRequest;
@@ -73,9 +76,23 @@ class ApplicationController implements HasMiddleware
         ]);
     }
 
-    public function destroy(DestroyApplicationRequest $request, Environment $environment, string $application, LpodClient $lpod): RedirectResponse
+    /**
+     * Removes the application. Its routes come off the proxy first: a proxy drop-in that names the
+     * application's network, which goes with it, would keep the proxy from starting.
+     */
+    public function destroy(DestroyApplicationRequest $request, Environment $environment, string $application, LpodClient $lpod, DeliverRoutes $deliverRoutes): RedirectResponse
     {
         Gate::authorize('operate', $environment);
+
+        $routesFailure = null;
+
+        if ($application !== InstallProxy::Application && $environment->applicationRoutes()->of($application)->exists()) {
+            try {
+                $deliverRoutes($environment, [$application => []]);
+            } catch (LpodException $exception) {
+                $routesFailure = $exception->getMessage();
+            }
+        }
 
         $removed = $this->toHost(
             fn () => $lpod->removeApplication(
@@ -97,6 +114,14 @@ class ApplicationController implements HasMiddleware
         $environment->installations()->where('application', $application)->delete();
         $environment->pins()->ofType(PinType::Application)->where('name', $application)->delete();
         $environment->applicationRoutes()->of($application)->delete();
+
+        if ($routesFailure !== null) {
+            toast(
+                title: __(':application removed, but its routes are still on the proxy', ['application' => $application]),
+                description: __('Remove pods-proxy.container.d/:file on the proxy\'s page if it doesn\'t start. :error', ['file' => basename(DeliverRoutes::networksDropIn($application)), 'error' => $routesFailure]),
+                type: 'error',
+            );
+        }
 
         return to_action([self::class, 'index'], $environment);
     }

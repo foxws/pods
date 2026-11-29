@@ -57,6 +57,14 @@ class LpodException extends RuntimeException
     }
 
     /**
+     * The proxy's container ran the command that writes a site file, and the command failed.
+     */
+    public static function siteNotWritten(string $file, string $error): self
+    {
+        return new self("The proxy couldn't write sites/{$file}: ".(trim($error) ?: 'the command failed').'.');
+    }
+
+    /**
      * The application has no container from that Quadlet on the host, so there's nothing to run a command in.
      */
     public static function containerMissing(string $application, string $quadlet): self

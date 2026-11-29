@@ -9,12 +9,30 @@ use Domain\Applications\Models\ApplicationRoute;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * The routes of one application, in order.
+ * Routes, in order: one application's, or a host's.
  *
  * @extends Collection<int, ApplicationRoute>
  */
 class ApplicationRouteCollection extends Collection
 {
+    /**
+     * Each application's routes as data, by its name, for a host's routes.
+     *
+     * @return array<string, list<RouteData>>
+     */
+    public function toRouteDataByApplication(): array
+    {
+        /** @var array<string, self> $applications */
+        $applications = [];
+
+        foreach ($this->items as $route) {
+            $applications[$route->application] ??= new self;
+            $applications[$route->application]->push($route);
+        }
+
+        return array_map(fn (self $routes): array => $routes->toRouteData(), $applications);
+    }
+
     public function main(): ?ApplicationRoute
     {
         return $this->first(fn (ApplicationRoute $route): bool => $route->main);

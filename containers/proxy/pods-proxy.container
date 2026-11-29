@@ -2,10 +2,12 @@
 Description=Pods proxy (Caddy)
 # Routes hostnames to the containers of the applications on this host. It
 # reaches them by container name, so it joins each application's network
-# through a drop-in, for example pods-proxy.container.d/hello.conf with
-# Network=hello.network, and loads the application's routes from
-# ~/.config/pods-proxy/sites/*.Caddyfile. Applications themselves only use
-# ExposeHostPort= and keep working without the proxy.
+# through a drop-in, for example pods-proxy.container.d/pods-routes-hello.conf
+# with Network=hello.network, and loads the application's routes from
+# ~/.config/pods-proxy/sites/hello.Caddyfile. Pods writes both from the routes
+# on the application's page, and reloads Caddy with "lpod pods-proxy reload".
+# Applications themselves only use ExposeHostPort= and keep working without
+# the proxy.
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
@@ -36,6 +38,9 @@ HealthCmd=test -S /config/admin.sock || wget -q -O /dev/null http://127.0.0.1:20
 HealthInterval=1m
 HealthTimeout=5s
 HealthRetries=3
+# "lpod pods-proxy reload" (systemctl reload) loads the sites again without
+# dropping connections. Caddy reads its admin address from the Caddyfile.
+ReloadCmd=caddy reload --config /etc/caddy/Caddyfile
 
 [Service]
 ExecStartPre=/usr/bin/mkdir -p %h/.config/pods-proxy/sites

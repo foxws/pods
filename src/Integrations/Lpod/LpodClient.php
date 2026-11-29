@@ -148,19 +148,6 @@ class LpodClient
     }
 
     /**
-     * Replaces the hostnames the Pods proxy sends to the application, and applies them: lpod reloads
-     * Caddy, or restarts the proxy when the networks it joins change. No routes removes them.
-     *
-     * @param  list<array{role: string, host: string, upstream: string, main: bool, via: ?string}>  $routes
-     */
-    public function setRoutes(Environment $environment, string $application, array $routes): void
-    {
-        $this->json($environment, [$application, 'routes', 'set', '--stdin', '--json'], input: (string) json_encode(['routes' => $routes], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), timeout: 120);
-
-        $this->forget($environment, 'proxy.routes');
-    }
-
-    /**
      * The systemd timers that start containers of the application on a schedule.
      *
      * @return list<TimerData>
@@ -742,6 +729,45 @@ class LpodClient
         $this->json($environment, [$application, 'down', '--force', '--json']);
 
         $this->forget($environment, 'apps', "apps.{$application}", "apps.{$application}.suspend", 'pods', 'host');
+    }
+
+    /**
+     * Starts the application's main unit and waits for systemd, so its containers run when this returns.
+     */
+    public function startAndWait(Environment $environment, string $application): void
+    {
+        $this->json($environment, [$application, 'up', '--json'], timeout: 180);
+
+        $this->forget($environment, 'apps', "apps.{$application}", 'containers', 'pods', 'host', 'proxy.routes');
+    }
+
+    /**
+     * Restarts the application's main unit and waits for systemd, such as after its drop-ins changed.
+     */
+    public function restartAndWait(Environment $environment, string $application): void
+    {
+        $this->json($environment, [$application, 'restart', '--json'], timeout: 180);
+
+        $this->forget($environment, 'apps', "apps.{$application}", 'containers', 'pods', 'host', 'proxy.routes');
+    }
+
+    /**
+     * Reloads the application's main unit, which runs its Quadlet's ReloadCmd=, such as caddy reload.
+     */
+    public function reload(Environment $environment, string $application): void
+    {
+        $this->json($environment, [$application, 'reload', '--json'], timeout: 60);
+    }
+
+    /**
+     * Removes the routes lpod kept itself for the application: its site file and network drop-in, from
+     * before Pods wrote them. lpod reloads Caddy, or restarts the proxy without waiting.
+     */
+    public function removeRoutes(Environment $environment, string $application): void
+    {
+        $this->json($environment, [$application, 'routes', 'remove', '--json'], timeout: 120);
+
+        $this->forget($environment, 'proxy.routes');
     }
 
     protected function lifecycle(Environment $environment, string $application, string $operation): void

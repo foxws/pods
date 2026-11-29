@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Domain\Environments\Models\Environment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase;
@@ -73,6 +74,9 @@ function fakeLpod(): FakeHostRunner
         '* down --force --json' => $fixture('ok'),
         '* restart --no-block --json' => $fixture('ok'),
         '* redeploy --no-block --json' => $fixture('ok'),
+        '* up --json' => $fixture('ok'),
+        '* restart --json' => $fixture('ok'),
+        '* reload --json' => $fixture('ok'),
         'secret create *' => $fixture('ok'),
         '* secret add *' => $fixture('ok'),
         'secret rm *' => $fixture('ok'),
@@ -113,7 +117,6 @@ function fakeLpod(): FakeHostRunner
         'proxy settings --json' => $fixture('proxy-settings'),
         'proxy settings set --stdin --json' => $fixture('proxy-settings-saved'),
         'proxy certificate --json' => $fixture('proxy-certificate'),
-        '* routes set --stdin --json' => $fixture('ok'),
         '* timers --json' => $fixture('app-timers'),
         '* timers set --stdin --json' => $fixture('ok'),
         '* timers run * --json' => $fixture('ok'),
@@ -156,4 +159,28 @@ function lpodFiles(array $files): string
 function lpodFixtureFiles(): array
 {
     return array_column(json_decode(lpodFixture('app-files'), true)['files'], 'content', 'name');
+}
+
+/**
+ * The routes Pods keeps for an application, in order, in the shape RouteData::forLpod() gives them.
+ *
+ * @return list<array{role: string, host: string, upstream: string, main: bool, via: ?string}>
+ */
+function routesKeptFor(Environment $environment, string $application): array
+{
+    return $environment->applicationRoutes()->of($application)->ordered()->get()->map->only(['role', 'host', 'upstream', 'main', 'via'])->values()->all();
+}
+
+/**
+ * The site file Pods last wrote into the proxy's sites folder for an application, and what it wrote:
+ * the exec that writes it ends with the application and the file, or "none" when it removes them.
+ *
+ * @return array{file: string, content: ?string}|null
+ */
+function siteWrittenFor(FakeHostRunner $lpod, string $application): ?array
+{
+    $call = collect($lpod->recorded())->last(fn (array $call): bool => array_slice($call['arguments'], 0, 3) === ['container', 'systemd-pods-proxy', 'exec']
+        && array_slice($call['arguments'], -2, 1) === [$application]);
+
+    return $call !== null ? ['file' => (string) last($call['arguments']), 'content' => $call['input']] : null;
 }
