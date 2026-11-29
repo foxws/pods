@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Web\Applications\Props;
 
+use Domain\Applications\Actions\ImportRoutes;
 use Domain\Applications\Actions\ListApplicationUpdates;
 use Domain\Applications\Actions\ListReachableUpstreams;
 use Domain\Applications\Actions\ResolveVisitsFile;
@@ -13,6 +14,7 @@ use Domain\Applications\Actions\SyncInstallation;
 use Domain\Applications\DataObjects\InstallationData;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Applications\DataObjects\ReachableUpstreamData;
+use Domain\Applications\DataObjects\RouteData;
 use Domain\Applications\DataObjects\TimerData;
 use Domain\Applications\Enums\UpstreamReach;
 use Domain\Applications\Models\Installation;
@@ -54,6 +56,7 @@ class ApplicationShowProps implements ProvidesInertiaProperties
         protected ListApplicationUpdates $listApplicationUpdates,
         protected SuggestRoutes $suggestRoutes,
         protected ListReachableUpstreams $listReachableUpstreams,
+        protected ImportRoutes $importRoutes,
     ) {}
 
     public function for(Environment $environment, string $application): self
@@ -87,6 +90,7 @@ class ApplicationShowProps implements ProvidesInertiaProperties
             'routes' => $this->deferFromHost(fn () => ($this->suggestRoutes)(
                 $this->application,
                 $this->lpod->proxyRoutes($this->environment),
+                $this->routes(),
                 $this->installation()?->manifest(),
                 $this->reachable(),
             ), 'routes', live: $this->changesTo($this->environment, 'proxy.routes', 'containers', 'networks')),
@@ -155,6 +159,21 @@ class ApplicationShowProps implements ProvidesInertiaProperties
         }
 
         return $this->lpod->timers($this->environment, $this->application);
+    }
+
+    /**
+     * The routes Pods keeps for the application, after taking the host's in once.
+     *
+     * @return list<RouteData>
+     */
+    protected function routes(): array
+    {
+        ($this->importRoutes)($this->environment);
+
+        return RouteData::fromModels($this->environment->applicationRoutes()
+            ->where('application', $this->application)
+            ->orderBy('position')
+            ->get());
     }
 
     /**

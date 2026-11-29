@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Domain\Applications\Models\ApplicationRoute;
 use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\Pin;
@@ -340,6 +341,19 @@ it('forgets the pins of a removed application', function () {
         ->assertRedirect(action([ApplicationController::class, 'index'], $this->environment));
 
     $this->assertModelMissing($pin);
+    $this->assertModelExists($other);
+});
+
+it('forgets the routes of a removed application', function () {
+    $route = ApplicationRoute::factory()->for($this->environment)->create(['application' => 'immich']);
+    $other = ApplicationRoute::factory()->for($this->environment)->create(['application' => 'jellyfin']);
+    fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->delete(action([ApplicationController::class, 'destroy'], [$this->environment, 'immich']), ['confirmation' => 'immich'])
+        ->assertRedirect(action([ApplicationController::class, 'index'], $this->environment));
+
+    $this->assertModelMissing($route);
     $this->assertModelExists($other);
 });
 

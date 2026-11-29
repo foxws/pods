@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Modules\Web\Quadlets\Requests;
 
 use Domain\Applications\DataObjects\RouteData;
+use Domain\Applications\Rules\HostIsFree;
+use Domain\Environments\Models\Environment;
 use Domain\Quadlets\DataObjects\ManifestData;
 use Domain\Quadlets\Exceptions\InvalidManifestException;
 use Dotenv\Dotenv;
 use Dotenv\Exception\InvalidFileException;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Validator;
 use Modules\Web\Secrets\Requests\StoreSecretRequest;
 
@@ -19,6 +22,14 @@ class InstallQuadletsRequest extends QuadletFilesRequest
      * @var array<string, array<string, string|null>>
      */
     protected array $dotenvs = [];
+
+    /**
+     * Before validation, which may read the host's routes.
+     */
+    public function authorize(): bool
+    {
+        return Gate::allows('operate', $this->route('environment'));
+    }
 
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -64,12 +75,16 @@ class InstallQuadletsRequest extends QuadletFilesRequest
 
     /**
      * A derived secret takes its value from a key of another submitted secret, read as a .env file
-     * the way Laravel reads one. Errors name the key and the secret, never a value.
+     * the way Laravel reads one. Errors name the key and the secret, never a value. Then no route can
+     * take a hostname another application of the host has.
      *
      * @return array<int, callable(Validator): void>
      */
     public function after(): array
     {
+        /** @var Environment $environment */
+        $environment = $this->route('environment');
+
         return [
             function (Validator $validator): void {
                 if ($validator->errors()->isNotEmpty()) {
@@ -112,6 +127,7 @@ class InstallQuadletsRequest extends QuadletFilesRequest
                     }
                 }
             },
+            new HostIsFree($environment, $this->string('application')->toString()),
         ];
     }
 

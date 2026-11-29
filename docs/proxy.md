@@ -26,7 +26,9 @@ Pods installs `containers/proxy` from this repository as the application `pods-p
 
 **Proxy defaults.** Under Settings, Proxy, the owner sets what an environment's Proxy section starts from before its proxy is installed (the mode, email, ports, image), so installing it in another environment is one click. The domain there is the one Pods suggests hostnames under (`hello.example.com`, `ws.hello.example.com`) instead of `home.arpa`, except behind a wildcard site, whose own domain wins. Environments with a proxy keep their own settings, and the DNS token is never part of the defaults: it's asked for per environment, and only kept there.
 
-Once the proxy is installed, Pods manages the routes: the install page asks for a hostname for each route an application's `pods.yml` names, and the Routes card on the application page adds, changes and removes them. lpod writes them to `~/.config/pods-proxy/sites/`, with a drop-in that joins the application's networks, then reloads Caddy, or restarts the proxy when it joins a new network. The main route of an on-demand application goes to its socket, so a request wakes it.
+Once the proxy is installed, Pods manages the routes: the install page asks for a hostname for each route an application's `pods.yml` names, and the Routes card on the application page adds, changes and removes them. Pods keeps them in its database, and a hostname can only go to one application of a host. lpod applies each change: it writes them to `~/.config/pods-proxy/sites/`, with a drop-in that joins the application's networks, then reloads Caddy, or restarts the proxy when it joins a new network. A change lpod can't apply isn't kept.
+
+The first time Pods needs a host's routes, it takes in the ones lpod already has, such as those of Pods 1.x and the one `install.sh --host` sets for Pods itself. After that, routes set with `lpod APP routes set` in a terminal don't show in Pods, and the next save from Pods replaces them.
 
 **Upstreams.** A route's upstream is a name or address and a port:
 

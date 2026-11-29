@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Domain\Applications\DataObjects;
 
+use Domain\Applications\Models\ApplicationRoute;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
  * A hostname the Pods proxy sends to a container of an application. The target is where it
- * really goes: the upstream, or the application's on-demand socket for its main route.
+ * really goes: the upstream, or, as lpod reports a Pods 1.x host, the application's on-demand
+ * socket for its main route.
  */
 #[TypeScript]
 class RouteData extends Data
@@ -54,6 +56,29 @@ class RouteData extends Data
             via: $payload['via'] ?? null,
             target: (string) ($payload['target'] ?? $payload['upstream']),
         );
+    }
+
+    /**
+     * The routes Pods keeps for one application, in order. Each goes to its upstream, and one via the
+     * main route to the main route's: on-demand's socket, which lpod's own targets could name, is gone.
+     *
+     * @param  iterable<ApplicationRoute>  $routes
+     * @return list<self>
+     */
+    public static function fromModels(iterable $routes): array
+    {
+        $routes = [...$routes];
+        $main = array_find($routes, fn (ApplicationRoute $route): bool => $route->main);
+
+        return array_values(array_map(fn (ApplicationRoute $route): self => new self(
+            application: $route->application,
+            role: $route->role,
+            host: $route->host,
+            upstream: $route->upstream,
+            main: $route->main,
+            via: $route->via,
+            target: $route->via === 'main' && $main !== null ? $main->upstream : $route->upstream,
+        ), $routes));
     }
 
     /**

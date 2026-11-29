@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Domain\Environments\Models;
 
 use Database\Factories\EnvironmentFactory;
+use Domain\Applications\Models\ApplicationRoute;
 use Domain\Applications\Models\Installation;
 use Domain\Users\Concerns\HasPins;
 use Domain\Volumes\Models\VolumeExport;
@@ -39,6 +40,7 @@ class Environment extends Model
         'is_local',
         'facts',
         'last_seen_at',
+        'routes_imported_at',
     ];
 
     /**
@@ -55,6 +57,7 @@ class Environment extends Model
             'is_local' => 'boolean',
             'facts' => 'array',
             'last_seen_at' => AsDateTime::class,
+            'routes_imported_at' => AsDateTime::class,
             'created_at' => AsDateTime::class,
             'updated_at' => AsDateTime::class,
         ];
@@ -63,6 +66,16 @@ class Environment extends Model
     protected static function newFactory(): EnvironmentFactory
     {
         return EnvironmentFactory::new();
+    }
+
+    /**
+     * The routes of its applications, kept by Pods.
+     *
+     * @return HasMany<ApplicationRoute, $this>
+     */
+    public function applicationRoutes(): HasMany
+    {
+        return $this->hasMany(ApplicationRoute::class)->chaperone();
     }
 
     /**

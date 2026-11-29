@@ -14,11 +14,7 @@ const props = defineProps<{
 }>()
 
 const data = computed(() => props.routes?.data ?? null)
-const active = computed(() =>
-  (data.value?.routes ?? [])
-    .filter((route) => route.host !== null)
-    .map((route) => ({ ...route, viaSocket: route.target !== null && route.target !== route.upstream })),
-)
+const active = computed(() => (data.value?.routes ?? []).filter((route) => route.host !== null))
 const offered = computed(() => (data.value?.routes ?? []).filter((route) => route.host === null))
 
 const isEditing = ref(false)
@@ -82,11 +78,6 @@ const isEditing = ref(false)
               >{{ item.host }}</a
             >
             <span class="font-mono text-xs text-muted">&rarr; {{ item.target }}</span>
-            <span
-              v-if="item.viaSocket"
-              class="text-xs text-muted"
-              >through its on-demand socket, so a request wakes it</span
-            >
           </li>
         </ul>
         <p

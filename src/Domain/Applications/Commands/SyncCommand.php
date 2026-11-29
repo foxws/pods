@@ -28,7 +28,7 @@ class SyncCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Check the applications Pods installed for files changed or removed outside Pods, and forget pins of removed applications';
+    protected $description = 'Check the applications Pods installed for files changed or removed outside Pods, and forget pins and routes of removed applications';
 
     public function handle(LpodClient $lpod, SyncInstallation $syncInstallation): int
     {
@@ -46,6 +46,12 @@ class SyncCommand extends Command
 
             if ($unpinned > 0) {
                 info("{$environment->name}: {$unpinned} pins of removed applications forgotten.");
+            }
+
+            $unrouted = $environment->applicationRoutes()->whereNotIn('application', $applications)->delete();
+
+            if ($unrouted > 0) {
+                info("{$environment->name}: {$unrouted} routes of removed applications forgotten.");
             }
 
             $checked = 0;
@@ -92,7 +98,7 @@ class SyncCommand extends Command
         $search = $this->argument('environment');
 
         return Environment::query()
-            ->where(fn ($query) => $query->has('installations')->orHas('pins'))
+            ->where(fn ($query) => $query->has('installations')->orHas('pins')->orHas('applicationRoutes'))
             ->when($search, fn ($query) => $query->where(fn ($query) => $query->where('name', $search)->orWhere('ulid', $search)))
             ->with('installations')
             ->orderBy('name')

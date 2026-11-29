@@ -253,7 +253,7 @@ const onSubmit = (close: () => void): void => {
             v-model="row.viaMain"
             :disabled="row.fromManifest"
             label="Through the main route"
-            description="For an application that routes its own hostnames. It wakes a sleeping application too."
+            description="For an application that routes its own hostnames."
           />
         </div>
 

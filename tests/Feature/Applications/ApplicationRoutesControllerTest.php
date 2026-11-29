@@ -58,9 +58,9 @@ it('shows the routes of an application, then the ones its pods.yml names with a 
             ->where('routes.data.proxy_running', true)
             ->where('routes.data.layout', 'sites')
             ->where('routes.data.routes', fn ($routes): bool => collect($routes)->map(fn ($route): array => collect($route)->only(['role', 'host', 'suggested_host', 'target', 'main', 'via', 'from_manifest', 'description'])->all())->all() === [
-                ['role' => 'app', 'description' => 'The web app', 'main' => true, 'via' => null, 'host' => 'hello.home.arpa', 'suggested_host' => 'hello.home.arpa', 'target' => 'host.containers.internal:8000', 'from_manifest' => true],
+                ['role' => 'app', 'description' => 'The web app', 'main' => true, 'via' => null, 'host' => 'hello.home.arpa', 'suggested_host' => 'hello.home.arpa', 'target' => 'systemd-hello:8000', 'from_manifest' => true],
                 ['role' => 'websockets', 'description' => null, 'main' => false, 'via' => null, 'host' => 'ws.hello.home.arpa', 'suggested_host' => 'websockets.hello.home.arpa', 'target' => 'systemd-hello-reverb:6001', 'from_manifest' => true],
-                ['role' => 's3', 'description' => 'Object storage', 'main' => false, 'via' => 'main', 'host' => 's3.hello.home.arpa', 'suggested_host' => 's3.hello.home.arpa', 'target' => 'host.containers.internal:8000', 'from_manifest' => true],
+                ['role' => 's3', 'description' => 'Object storage', 'main' => false, 'via' => 'main', 'host' => 's3.hello.home.arpa', 'suggested_host' => 's3.hello.home.arpa', 'target' => 'systemd-hello:8000', 'from_manifest' => true],
                 ['role' => 'mail', 'description' => 'Mailpit', 'main' => false, 'via' => null, 'host' => null, 'suggested_host' => 'mail.hello.home.arpa', 'target' => null, 'from_manifest' => true],
             ])));
 });
@@ -372,3 +372,103 @@ it('refuses a pods.yml with routes lpod would refuse', function (string $routes,
     'an upstream without a port' => ["  app:\n    upstream: app\n", 'routes.app.upstream'],
     'via anything but main' => ["  app:\n    upstream: app:8000\n  ws:\n    upstream: app-ws:6001\n    via: app\n", 'routes.ws.via'],
 ]);
+
+it('takes the host\'s routes in once, and shows the ones Pods keeps after that', function () {
+    $lpod = fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('routes', fn ($reload) => $reload->has('routes.data.routes', 3)));
+
+    $lpod->respond('proxy routes --json', json_encode([...json_decode(lpodFixture('proxy-routes'), true), 'routes' => []]));
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('routes', fn ($reload) => $reload
+            ->where('routes.data.routes.0.host', 'hello.home.arpa')
+            ->where('routes.data.routes.2.role', 's3')));
+
+    expect($this->environment->refresh()->routes_imported_at)->not->toBeNull()
+        ->and($this->environment->applicationRoutes()->orderBy('application')->orderBy('position')->get()->map->only(['application', 'role', 'host', 'upstream', 'main', 'via', 'position'])->all())->toBe([
+            ['application' => 'hello', 'role' => 'app', 'host' => 'hello.home.arpa', 'upstream' => 'systemd-hello:8000', 'main' => true, 'via' => null, 'position' => 0],
+            ['application' => 'hello', 'role' => 'websockets', 'host' => 'ws.hello.home.arpa', 'upstream' => 'systemd-hello-reverb:6001', 'main' => false, 'via' => null, 'position' => 1],
+            ['application' => 'hello', 'role' => 's3', 'host' => 's3.hello.home.arpa', 'upstream' => 'systemd-hello-rustfs:9000', 'main' => false, 'via' => 'main', 'position' => 2],
+            ['application' => 'immich', 'role' => 'app', 'host' => 'photos.home.arpa', 'upstream' => 'immich-server:2283', 'main' => true, 'via' => null, 'position' => 0],
+        ]);
+});
+
+it('leaves out an imported route whose hostname another application has', function () {
+    $proxy = json_decode(lpodFixture('proxy-routes'), true);
+    $proxy['routes'][] = ['application' => 'other', 'role' => 'app', 'host' => 'Photos.home.arpa', 'upstream' => 'systemd-other:80', 'main' => true, 'via' => null, 'target' => 'systemd-other:80'];
+    fakeLpod()->respond('proxy routes --json', json_encode($proxy));
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'other']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('routes', fn ($reload) => $reload->has('routes.data.routes', 0)));
+
+    expect($this->environment->applicationRoutes()->where('host', 'photos.home.arpa')->value('application'))->toBe('immich');
+});
+
+it('tries to take the host\'s routes in again when the host could not be read', function () {
+    fakeLpod()->respond('proxy routes --json', new HostResult(255, '', 'ssh: connect to host'));
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('routes', fn ($reload) => $reload->where('routes.data', null)));
+
+    expect($this->environment->refresh()->routes_imported_at)->toBeNull()
+        ->and($this->environment->applicationRoutes()->count())->toBe(0);
+});
+
+it('keeps the saved routes in place of the application\'s old ones, and the host\'s others', function () {
+    fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->put(action([ApplicationRoutesController::class, 'update'], [$this->environment, 'hello']), ['routes' => [
+            ['role' => 'websockets', 'host' => 'WS.hello.example.com', 'upstream' => 'systemd-hello-reverb:6001'],
+            ['role' => 'app', 'host' => 'hello.example.com', 'upstream' => 'systemd-hello:8000', 'main' => true],
+        ]])
+        ->assertInertiaFlash('type', 'success');
+
+    expect($this->environment->applicationRoutes()->where('application', 'hello')->orderBy('position')->get()->map->only(['role', 'host', 'main', 'position'])->all())->toBe([
+        ['role' => 'websockets', 'host' => 'ws.hello.example.com', 'main' => false, 'position' => 0],
+        ['role' => 'app', 'host' => 'hello.example.com', 'main' => true, 'position' => 1],
+    ])->and($this->environment->applicationRoutes()->where('application', 'immich')->pluck('host')->all())->toBe(['photos.home.arpa']);
+});
+
+it('keeps the old routes when lpod cannot save the new ones', function () {
+    fakeLpod()->respond('* routes set --stdin --json', new HostResult(1, '', 'caddy reload failed'));
+
+    $this->actingAs($this->owner)
+        ->put(action([ApplicationRoutesController::class, 'update'], [$this->environment, 'hello']), ['routes' => []])
+        ->assertInertiaFlash('type', 'error');
+
+    expect($this->environment->applicationRoutes()->where('application', 'hello')->count())->toBe(3);
+});
+
+it('refuses a hostname another application of the host has', function () {
+    $lpod = fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->put(action([ApplicationRoutesController::class, 'update'], [$this->environment, 'hello']), ['routes' => [
+            ['role' => 'app', 'host' => 'Photos.Home.Arpa', 'upstream' => 'systemd-hello:8000'],
+        ]])
+        ->assertInvalid(['routes.0.host' => 'immich has this hostname already.']);
+
+    expect(routesSentTo($lpod, 'hello'))->toBeNull()
+        ->and($this->environment->applicationRoutes()->where('application', 'hello')->count())->toBe(3);
+});
+
+it('refuses to install with a hostname another application of the host has', function () {
+    $lpod = fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->post(action([QuadletController::class, 'store'], $this->environment), [
+            'application' => 'uptime-kuma',
+            'files' => [['name' => 'uptime-kuma.container', 'content' => "[Container]\nImage=docker.io/louislam/uptime-kuma:2\n"]],
+            'routes' => [['role' => 'app', 'host' => 'hello.home.arpa', 'upstream' => 'systemd-uptime-kuma:3001']],
+        ])
+        ->assertInvalid(['routes.0.host' => 'hello has this hostname already.']);
+
+    expect(collect($lpod->recorded())->pluck('arguments')->pluck(0))->not->toContain('quadlet');
+});
