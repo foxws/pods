@@ -30,7 +30,7 @@ Open questions:
 Still open for the optional per-host proxy (see [Proxy](proxy.md)):
 
 - **More DNS providers** for the wildcard mode, each a `--with` line in `containers/runtimes/proxy/Containerfile`, a name in `ProxySettingsData::DnsProviders` and its token variable in lpod.
-- **Visits for suspend** (foxws/pods#135): one file per application in `visits_directory`, written by the proxy without health checks, which wakes the containers [suspend](suspend.md) paused.
+- **An application's own health checks** for suspend's visits: the proxy leaves out a fixed list of health paths and uptime monitors. A `pods.yml` could name more, such as `suspend.health_paths`, for an application whose checks are elsewhere.
 
 ## Pods 2.0
 

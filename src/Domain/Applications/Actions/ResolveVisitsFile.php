@@ -28,12 +28,29 @@ class ResolveVisitsFile
             return null;
         }
 
+        return rtrim($home, '/').'/'.$this->directory().'/'.self::fileName($application);
+    }
+
+    /**
+     * The visits folder, relative to the home directory, without empty, ., .. or % parts: the proxy's
+     * drop-in mounts it with %h in front, so it can't hold a specifier of its own.
+     */
+    public function directory(): string
+    {
         $segments = array_filter(
-            explode('/', "{$home}/{$this->settings->visits_directory}"),
-            fn (string $segment): bool => ! in_array($segment, ['', '.', '..'], true),
+            explode('/', $this->settings->visits_directory),
+            fn (string $segment): bool => ! in_array($segment, ['', '.', '..'], true) && ! str_contains($segment, '%'),
         );
 
-        return '/'.implode('/', [...$segments, "{$application}.log"]);
+        return implode('/', $segments) ?: ProxySettings::DefaultVisitsDirectory;
+    }
+
+    /**
+     * The visits file of an application, in that folder.
+     */
+    public static function fileName(string $application): string
+    {
+        return "{$application}.log";
     }
 
     /**
