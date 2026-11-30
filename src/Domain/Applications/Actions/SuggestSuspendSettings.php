@@ -17,12 +17,20 @@ use Illuminate\Support\Str;
  * never suggested: it barely uses anything, and a paused one skips tasks. Nor is a Vite dev server:
  * once it stops, Laravel looks for a production build, so the first page after a pause fails.
  * The containers to choose from are the application's container Quadlets but its main one, which
- * lpod never pauses, and the ones the main unit needs (Requires=, BindsTo=), such as its database:
- * systemd would stop the application with them, so lpod refuses to pause them.
+ * lpod never pauses, and the ones the main unit needs (Requires=, BindsTo= and the like), such as
+ * its database: systemd would stop the application with them, so lpod refuses to pause them.
  */
 class SuggestSuspendSettings
 {
     protected const string WorkerPattern = '/\bartisan\s+(queue:work|queue:listen|horizon(?::listen)?)(?=[\s"\']|$)/m';
+
+    /**
+     * The [Unit] keys that name a unit the Quadlet's unit needs: systemd stops it when one of them stops.
+     * The same as lpod's, which refuses to pause such a container (foxws/lpod#110).
+     *
+     * @var list<string>
+     */
+    protected const array Needs = ['Requires', 'Requisite', 'BindsTo', 'PartOf', 'StopPropagatedFrom'];
 
     /**
      * @param  list<QuadletFileData>  $files
@@ -70,8 +78,9 @@ class SuggestSuspendSettings
     }
 
     /**
-     * The container Quadlets the main unit needs, by name: the ones its Quadlet names in Requires= or
-     * BindsTo=, and the ones those need in turn. systemd stops the main unit when one of them stops.
+     * The container Quadlets the main unit needs, by name: the ones its Quadlet names in one of Needs,
+     * such as Requires= or BindsTo=, and the ones those need in turn. systemd stops the main unit
+     * when one of them stops.
      *
      * @param  list<QuadletFileData>  $files
      * @return list<string>
@@ -103,7 +112,7 @@ class SuggestSuspendSettings
     }
 
     /**
-     * The units the Quadlet's [Unit] section names in Requires= and BindsTo=, after its drop-ins
+     * The units the Quadlet's [Unit] section names in the keys of Needs, after its drop-ins
      * (FILE.d/*.conf) in name order, where an empty value clears the list, as in systemd.
      *
      * @param  list<QuadletFileData>  $files
@@ -115,7 +124,8 @@ class SuggestSuspendSettings
             ->filter(fn (QuadletFileData $file): bool => $file->name === $fileName || (str_starts_with($file->name, "{$fileName}.d/") && str_ends_with($file->name, '.conf')))
             ->sortBy(fn (QuadletFileData $file): string => $file->name === $fileName ? '' : basename($file->name));
 
-        $units = ['Requires' => [], 'BindsTo' => []];
+        $units = array_fill_keys(self::Needs, []);
+        $key = '/^('.implode('|', self::Needs).')\s*=\s*(.*)$/';
 
         foreach ($sources as $file) {
             $section = null;
@@ -125,13 +135,13 @@ class SuggestSuspendSettings
 
                 if (preg_match('/^\[(.+)]$/', $line, $match) === 1) {
                     $section = $match[1];
-                } elseif ($section === 'Unit' && preg_match('/^(Requires|BindsTo)\s*=\s*(.*)$/', $line, $match) === 1) {
+                } elseif ($section === 'Unit' && preg_match($key, $line, $match) === 1) {
                     $units[$match[1]] = $match[2] === '' ? [] : [...$units[$match[1]], ...preg_split('/\s+/', $match[2]) ?: []];
                 }
             }
         }
 
-        return [...$units['Requires'], ...$units['BindsTo']];
+        return array_merge(...array_values($units));
     }
 
     /**

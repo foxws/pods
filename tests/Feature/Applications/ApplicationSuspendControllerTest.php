@@ -129,6 +129,26 @@ it('leaves out the containers the main unit needs, since pausing one would stop 
             ->where('suspendSuggestion.data.settings.containers', ['hello-horizon'])));
 });
 
+it('leaves out the containers the main unit is part of, or that stop it in turn', function () {
+    $files = json_decode(suspendableApplicationFiles(), true);
+    $file = fn (string $name, string $content): array => ['name' => $name, 'path' => "/home/blue/.config/containers/systemd/hello/{$name}", 'content' => $content];
+    $files['files'] = [
+        $file('hello.container', "[Unit]\nPartOf=hello-valkey.service\n\n[Container]\nExec=php artisan octane:start\n"),
+        $file('hello-horizon.container', "[Container]\nExec=php artisan horizon\n"),
+        $file('hello-mailpit.container', "[Container]\nImage=docker.io/axllent/mailpit\n"),
+        $file('hello-valkey.container', "[Unit]\nStopPropagatedFrom=hello-mailpit.container\n\n[Container]\nImage=docker.io/valkey/valkey:9\n"),
+    ];
+
+    fakeLpod()
+        ->respond('hello status --json', suspendableApplicationStatus())
+        ->respond('hello files --json', json_encode($files));
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
+            ->where('suspendSuggestion.data.containers', ['hello-horizon'])));
+});
+
 it('suggests the suspend block of the stored pods.yml over the files', function () {
     fakeLpod()
         ->respond('hello status --json', suspendableApplicationStatus())
