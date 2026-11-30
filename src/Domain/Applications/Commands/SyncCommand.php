@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Applications\Commands;
 
+use Domain\Applications\Actions\ConfigureProxy;
 use Domain\Applications\Actions\MoveOnDemandApplications;
 use Domain\Applications\Actions\SyncInstallation;
 use Domain\Applications\DataObjects\ApplicationData;
@@ -29,18 +30,22 @@ class SyncCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Check the applications Pods installed for files changed or removed outside Pods, forget pins and routes of removed applications, and move on-demand applications from Pods 1.x to suspend';
+    protected $description = 'Check the applications Pods installed for files changed or removed outside Pods, forget pins and routes of removed applications, move on-demand applications from Pods 1.x to suspend, and give a proxy from Pods 1.x its drop-in';
 
-    public function handle(LpodClient $lpod, SyncInstallation $syncInstallation, MoveOnDemandApplications $moveOnDemandApplications): int
+    public function handle(LpodClient $lpod, SyncInstallation $syncInstallation, MoveOnDemandApplications $moveOnDemandApplications, ConfigureProxy $configureProxy): int
     {
-        $failed = $this->environments()->reject(fn (Environment $environment): bool => $this->sync($lpod, $syncInstallation, $moveOnDemandApplications, $environment));
+        $failed = $this->environments()->reject(fn (Environment $environment): bool => $this->sync($lpod, $syncInstallation, $moveOnDemandApplications, $configureProxy, $environment));
 
         return $failed->isEmpty() ? self::SUCCESS : self::FAILURE;
     }
 
-    protected function sync(LpodClient $lpod, SyncInstallation $syncInstallation, MoveOnDemandApplications $moveOnDemandApplications, Environment $environment): bool
+    protected function sync(LpodClient $lpod, SyncInstallation $syncInstallation, MoveOnDemandApplications $moveOnDemandApplications, ConfigureProxy $configureProxy, Environment $environment): bool
     {
         try {
+            if ($configureProxy->ensureDropIn($environment)) {
+                info("{$environment->name}: the proxy mounts the visits folder now, so a visit wakes what suspend paused.");
+            }
+
             foreach ($moveOnDemandApplications->once($environment) as $application) {
                 info("{$environment->name}: {$application} runs all the time now, and pauses its background work when quiet instead of running on demand.");
             }

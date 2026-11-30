@@ -216,3 +216,14 @@ function failProxyReload(FakeHostRunner $lpod, string $error = 'Error: caddy rel
         'contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => $error,
     ]));
 }
+
+/**
+ * The files of a proxy from Pods 1.x, as lpod pods-proxy files prints them: lpod's drop-in, but not Pods'.
+ */
+function proxyFilesFromPods1(): string
+{
+    return lpodFiles([
+        'pods-proxy.container' => "[Container]\nImage=docker.io/library/caddy:2\n",
+        'pods-proxy.container.d/lpod-proxy.conf' => "[Container]\nPublishPort=80:80\nPublishPort=443:443\nPublishPort=443:443/udp\n",
+    ]);
+}

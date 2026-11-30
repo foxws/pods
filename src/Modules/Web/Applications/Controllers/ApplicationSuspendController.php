@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Web\Applications\Controllers;
 
+use Domain\Applications\Actions\ConfigureProxy;
 use Domain\Applications\Actions\ResolveVisitsFile;
 use Domain\Applications\Exceptions\CannotSuspendApplicationException;
 use Domain\Environments\Models\Environment;
@@ -27,7 +28,7 @@ class ApplicationSuspendController implements HasMiddleware
         ];
     }
 
-    public function update(UpdateApplicationSuspendRequest $request, Environment $environment, string $application, LpodClient $lpod, ResolveVisitsFile $resolveVisitsFile): RedirectResponse
+    public function update(UpdateApplicationSuspendRequest $request, Environment $environment, string $application, LpodClient $lpod, ResolveVisitsFile $resolveVisitsFile, ConfigureProxy $configureProxy): RedirectResponse
     {
         try {
             $settings = $request->settings($resolveVisitsFile->orFail($environment, $application));
@@ -38,7 +39,10 @@ class ApplicationSuspendController implements HasMiddleware
         }
 
         $this->toHost(
-            fn () => $lpod->enableSuspend($environment, $application, $settings),
+            function () use ($environment, $application, $settings, $lpod, $configureProxy): void {
+                $configureProxy->ensureDropIn($environment);
+                $lpod->enableSuspend($environment, $application, $settings);
+            },
             success: __(':application pauses its background work when quiet', ['application' => $application]),
             description: __(':containers pause after :after without a visit, and start again on the next one.', [
                 'containers' => implode(', ', $settings->containers),

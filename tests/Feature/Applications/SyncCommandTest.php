@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Domain\Applications\Actions\RenderProxyDropIn;
 use Domain\Applications\Models\ApplicationRoute;
 use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
+use Domain\Environments\Models\ProxyConfiguration;
 use Domain\Users\Models\Pin;
 use Integrations\Ssh\HostResult;
 use Integrations\Ssh\Testing\FakeHostRunner;
@@ -269,4 +271,16 @@ it('marks a host without on-demand applications as moved', function () {
 
     expect($this->environment->refresh()->ondemand_moved_at)->not->toBeNull()
         ->and(collect($lpod->recorded())->pluck('arguments')->pluck(1))->not->toContain('suspend');
+});
+
+it('gives a proxy from Pods 1.x the drop-in that mounts the visits folder', function () {
+    ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'local']);
+    $lpod = fakeLpod()->respond('pods-proxy files --json', proxyFilesFromPods1());
+
+    $this->artisan('pods:sync')
+        ->expectsOutputToContain('podman-01: the proxy mounts the visits folder now, so a visit wakes what suspend paused.')
+        ->assertSuccessful();
+
+    $lpod->assertRan(['pods-proxy', 'files', 'write', RenderProxyDropIn::Name, '--stdin', '--json']);
+    $lpod->assertRan(['pods-proxy', 'restart', '--json']);
 });
