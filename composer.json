@@ -16,6 +16,7 @@
         "php": "^8.5",
         "foxws/laravel-ddd": "^2.0.1",
         "foxws/laravel-essentials": "^3.3.0",
+        "foxws/laravel-podman": "^8.1",
         "foxws/laravel-pwa": "^3.0",
         "foxws/laravel-scout-builder": "^2.1",
         "inertiajs/inertia-laravel": "^3.8",
