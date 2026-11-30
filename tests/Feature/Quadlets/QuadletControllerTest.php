@@ -701,6 +701,8 @@ it('asks for the folder of each bind volume its pods.yml names', function () {
             'description' => 'Your checkout of stry',
             'folder' => '%h/projects/stry',
             'build' => 'stry-dev',
+            'current' => null,
+            'overridden_by' => null,
         ]]);
 });
 

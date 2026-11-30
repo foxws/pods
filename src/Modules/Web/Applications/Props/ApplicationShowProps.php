@@ -20,6 +20,7 @@ use Domain\Applications\Enums\UpstreamReach;
 use Domain\Applications\Models\Installation;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
+use Domain\Quadlets\DataObjects\VolumeFolderData;
 use Domain\Users\DataObjects\PinData;
 use Domain\Users\Enums\PinType;
 use Domain\Users\Models\User;
@@ -95,6 +96,7 @@ class ApplicationShowProps implements ProvidesInertiaProperties
                 $this->reachable(),
             ), 'routes', live: $this->changesTo($this->environment, 'proxy.routes', 'containers', 'networks')),
             'timers' => $this->deferFromHost(fn (): array => $this->timers(), 'details', live: $this->changesTo($this->environment, $this->key('timers'))),
+            'folders' => $this->deferFromHost(fn (): array => $this->folders(), 'details', live: $this->changesTo($this->environment, $this->key())),
             'updates' => $this->deferFromHost(fn (): array => $this->installation() !== null ? ($this->listApplicationUpdates)($this->installation()) : [], 'updates'),
             'logs' => $this->deferFromHost(fn (): array => $this->lpod->logs($this->environment, $this->application), 'details'),
             'secrets' => $this->deferFromHost(fn (): array => $this->lpod->secrets($this->environment), 'details', live: $this->changesTo($this->environment, 'secrets')),
@@ -159,6 +161,26 @@ class ApplicationShowProps implements ProvidesInertiaProperties
         }
 
         return $this->lpod->timers($this->environment, $this->application);
+    }
+
+    /**
+     * The folders of the bind volumes its stored pods.yml asks for, which the page can move. Only an
+     * application whose pods.yml names volumes reads its files for them.
+     *
+     * @return list<VolumeFolderData>
+     */
+    protected function folders(): array
+    {
+        $manifest = $this->installation()?->manifest();
+
+        if ($manifest === null || $manifest->volumes === []) {
+            return [];
+        }
+
+        return VolumeFolderData::fromFiles($manifest, array_map(
+            fn (QuadletFileData $file): array => ['name' => $file->name, 'content' => $file->content],
+            $this->files(),
+        ));
     }
 
     /**

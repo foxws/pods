@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Modules\Web\Applications\Controllers\ApplicationController;
 use Modules\Web\Applications\Controllers\ApplicationDropInController;
+use Modules\Web\Applications\Controllers\ApplicationFolderController;
 use Modules\Web\Applications\Controllers\ApplicationInstallationController;
 use Modules\Web\Applications\Controllers\ApplicationOperationController;
 use Modules\Web\Applications\Controllers\ApplicationRoutesController;
@@ -73,6 +74,7 @@ Route::prefix('/environments/{environment}')->name('environments.')->group(funct
     Route::singleton('applications.source', ApplicationSourceController::class)->only(['update']);
     Route::singleton('applications.routes', ApplicationRoutesController::class)->only(['update']);
     Route::singleton('applications.drop-ins', ApplicationDropInController::class)->destroyable()->only(['update', 'destroy']);
+    Route::singleton('applications.folder', ApplicationFolderController::class)->only(['update']);
     Route::post('/applications/{application}/update', [ApplicationUpdateController::class, 'store'])->name('applications.update.store');
     Route::post('/applications/{application}/setup/{step}', [ApplicationSetupController::class, 'store'])->name('applications.setup.store');
     Route::post('/applications/{application}/timers/{timer}/run', [ApplicationTimerController::class, 'store'])->name('applications.timers.run');

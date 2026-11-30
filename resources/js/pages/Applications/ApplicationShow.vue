@@ -7,6 +7,7 @@ import ApplicationFilesTab from '@/components/Applications/ApplicationFilesTab.v
 import ApplicationRoutesCard from '@/components/Applications/ApplicationRoutesCard.vue'
 import ApplicationSetupCard from '@/components/Applications/ApplicationSetupCard.vue'
 import ApplicationSourceCard from '@/components/Applications/ApplicationSourceCard.vue'
+import ApplicationFoldersCard from '@/components/Applications/ApplicationFoldersCard.vue'
 import ApplicationTimersCard from '@/components/Applications/ApplicationTimersCard.vue'
 import ApplicationForceStopModal from '@/components/Applications/ApplicationForceStopModal.vue'
 import ApplicationRemoveModal from '@/components/Applications/ApplicationRemoveModal.vue'
@@ -37,6 +38,7 @@ import type {
   SuspendData,
   SuspendSuggestionData,
   TimerData,
+  VolumeFolderData,
 } from '@/types'
 import { containerState, shortImage } from '@/utils/containers'
 import { formatBytes, formatPercent, formatPort, formatRelative } from '@/utils/format'
@@ -59,6 +61,7 @@ const props = defineProps<{
   updates?: HostProperty<GitTagData[]>
   routes?: HostProperty<ApplicationRoutesData>
   timers?: HostProperty<TimerData[]>
+  folders?: HostProperty<VolumeFolderData[]>
   logs?: HostProperty<JournalEntryData[]>
   secrets?: HostProperty<SecretData[]>
 }>()
@@ -447,6 +450,13 @@ const isRemoving = ref(false)
             :application="name"
             :timers="timers"
             :manifest-timers="manifest.timers"
+          />
+
+          <ApplicationFoldersCard
+            v-if="manifest?.volumes.length"
+            :environment="environment"
+            :application="name"
+            :folders="folders"
           />
 
           <UCard>

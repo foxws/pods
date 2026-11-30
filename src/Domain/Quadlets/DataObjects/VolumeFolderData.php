@@ -31,7 +31,14 @@ class VolumeFolderData extends Data
     public const string FolderPattern = '#^(/|%h/|~/)[A-Za-z0-9._@+/-]*$#';
 
     /**
+     * A . or .. segment, which a folder can't have.
+     */
+    public const string RelativeSegmentPattern = '#(^|/)\.\.?(/|$)#';
+
+    /**
      * @param  string  $folder  the volume's Device=, such as %h/projects/stry
+     * @param  string|null  $current  the Device= a drop-in gives it instead, once installed elsewhere
+     * @param  string|null  $overridden_by  a drop-in other than Pods' that sets Device= after it, so a move wouldn't count
      */
     public function __construct(
         public string $volume,
@@ -39,10 +46,21 @@ class VolumeFolderData extends Data
         public ?string $description,
         public string $folder,
         public ?string $build,
+        public ?string $current = null,
+        public ?string $overridden_by = null,
     ) {}
 
     /**
-     * The folders the manifest asks for, from the files about to be installed.
+     * The folder the volume mounts now: the one a drop-in gives it, or its Quadlet's.
+     */
+    public function currentFolder(): string
+    {
+        return $this->current ?? $this->folder;
+    }
+
+    /**
+     * The folders the manifest asks for, from the files about to be installed, or from the
+     * installed files with their drop-ins (FILE.d/*.conf, in name order, the last Device= counting).
      *
      * @param  list<array{name: string, content: string}>  $files
      * @return list<self>
@@ -67,12 +85,26 @@ class VolumeFolderData extends Data
                 continue;
             }
 
+            $current = null;
+            $setBy = null;
+
+            foreach (self::dropInsOf($files, "{$volume->name}.volume") as $dropIn) {
+                $value = self::value($dropIn['content'], 'Volume', 'Device');
+
+                if ($value !== null && $value !== '') {
+                    $current = $value;
+                    $setBy = $dropIn['name'];
+                }
+            }
+
             $folders[] = new self(
                 volume: $volume->name,
                 label: $volume->label ?? $volume->name,
                 description: $volume->description,
                 folder: $device,
                 build: $volume->build,
+                current: $current !== null && $current !== $device ? $current : null,
+                overridden_by: $setBy !== null && $setBy !== "{$volume->name}.volume.d/".self::DropIn ? $setBy : null,
             );
         }
 
@@ -132,6 +164,37 @@ class VolumeFolderData extends Data
                 'content' => $comment."[Build]\n".implode("\n", $lines)."\n",
             ];
         }
+
+        return $dropIns;
+    }
+
+    /**
+     * The names of the drop-ins Pods writes for this volume, and for its build.
+     *
+     * @return list<string>
+     */
+    public function dropInNames(): array
+    {
+        return [
+            "{$this->volume}.volume.d/".self::DropIn,
+            ...($this->build !== null ? ["{$this->build}.build.d/".self::DropIn] : []),
+        ];
+    }
+
+    /**
+     * The drop-ins of a Quadlet, in the order systemd reads them.
+     *
+     * @param  list<array{name: string, content: string}>  $files
+     * @return list<array{name: string, content: string}>
+     */
+    protected static function dropInsOf(array $files, string $quadlet): array
+    {
+        $dropIns = array_values(array_filter(
+            $files,
+            fn (array $file): bool => str_starts_with($file['name'], "{$quadlet}.d/") && str_ends_with($file['name'], '.conf'),
+        ));
+
+        usort($dropIns, fn (array $a, array $b): int => strcmp(basename($a['name']), basename($b['name'])));
 
         return $dropIns;
     }

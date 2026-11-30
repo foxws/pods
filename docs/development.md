@@ -58,7 +58,7 @@ and `~/.config/containers/systemd/pods-dev/pods-dev-source.volume.d/folder.local
 Device=%h/code/pods
 ```
 
-Then run `systemctl --user daemon-reload`. The `pods-dev-source` volume is created once, so if you move your checkout later, stop `pods-dev` and remove it (`podman volume rm pods-dev-source`) before you start it again. Removing it never deletes your checkout.
+Then run `systemctl --user daemon-reload`. The `pods-dev-source` volume is created once, so if you move your checkout later, use **Move** on the Folders card of the application page, which does this for you. Without Pods, change the drop-ins, stop `pods-dev` and remove the volume (`podman volume rm pods-dev-source`) before you start it again. Removing it never deletes your checkout.
 
 ## VS Code Dev Containers
 

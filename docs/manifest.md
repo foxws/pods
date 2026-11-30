@@ -109,7 +109,9 @@ Pods sets up the `timers` after installing and after each update, so they follow
 
 Another folder goes in a local drop-in, `VOLUME.volume.d/folder.local.conf`, with that `Device=`. With `build`, the build's `SetWorkingDirectory=`, `File=` and `IgnoreFile=` that are in the old folder move along in `BUILD.build.d/folder.local.conf`. Pods writes them after installing the files and before the units start, so the volume is created at the right folder. Like other local drop-ins, updates keep them, and they can be edited on the application's Quadlet files tab. The Quadlet files themselves never change, so they still install with plain `podman quadlet install`, at the default folder.
 
-`volumes` only points existing bind volumes at another folder: it never adds volumes, mounts or containers. Podman creates a volume once, so to move one later, edit its drop-in, then stop the application and remove the volume (`podman volume rm`) before starting it again. Removing a bind volume never deletes its folder.
+`volumes` only points existing bind volumes at another folder: it never adds volumes, mounts or containers.
+
+Once installed, the application page has a **Folders** card with each folder, and **Move** to choose another. Podman creates a volume once, so a move stops the application, replaces Pods' drop-ins (or removes them to go back to the Quadlet's folder), removes the volume, and starts the application again if it was running. Removing a bind volume never touches its folder. A drop-in of your own that sets `Device=` after Pods' (one named after `folder.local.conf`) wins, so the card shows it and doesn't offer a move until you remove it.
 
 ## Suspend
 
