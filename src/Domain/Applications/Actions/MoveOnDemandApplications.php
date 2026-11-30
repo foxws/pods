@@ -15,9 +15,10 @@ use Integrations\Lpod\LpodClient;
 
 /**
  * Moves the on-demand applications of a host from Pods 1.x to suspend, once: Pods 2.0 no longer
- * runs anything on demand, and lpod 5.0.0 removes it. An application with workers pauses them when
- * it's quiet instead, with its idle timeout as the quiet time and its idle check as the idle
- * command; one without runs all the time. Both run all the time again first (ondemand disable).
+ * runs anything on demand, and lpod 5.0.0 removes it. An application whose stored pods.yml has a
+ * suspend block gets those settings. Otherwise, one with workers pauses them when it's quiet,
+ * with its idle timeout as the quiet time and its idle check as the idle command, and one without
+ * runs all the time. All run all the time again first (ondemand disable).
  *
  * An idle check that ran as another user is left out: suspend runs the idle command as the container's
  * default user, often root, which could leave files in storage/ the application can't write. Suspend
@@ -92,15 +93,17 @@ class MoveOnDemandApplications
     }
 
     /**
-     * Keeps the suspend settings of an application with workers, then takes it off on-demand.
+     * Keeps the suspend settings of an application with workers, or with a suspend block in its
+     * stored pods.yml, then takes it off on-demand.
      *
      * @param  array<string, mixed>  $settings  as "APP ondemand status" gives them
      */
     protected function takeOffOnDemand(Environment $environment, string $application, array $settings): bool
     {
+        $manifest = $this->manifestSuspend($environment, $application);
         $workers = array_values(array_map(strval(...), $settings['workers'] ?? []));
 
-        if ($workers !== []) {
+        if ($manifest !== null || $workers !== []) {
             $visits = ($this->resolveVisitsFile)($environment, $application);
 
             if ($visits === null) {
@@ -108,9 +111,9 @@ class MoveOnDemandApplications
             }
 
             $this->keep($environment, $application, new SuspendSettingsData(
-                containers: $workers,
-                after: $this->after((string) ($settings['idle_timeout'] ?? '')),
-                idle_command: $this->idleCommand($settings['idle_check'] ?? null),
+                containers: $manifest->containers ?? $workers,
+                after: $manifest->after ?? $this->after((string) ($settings['idle_timeout'] ?? '')),
+                idle_command: $manifest !== null ? $manifest->idle_command : $this->idleCommand($settings['idle_check'] ?? null),
                 visits: $visits,
             ));
         }
@@ -173,6 +176,16 @@ class MoveOnDemandApplications
         foreach (array_diff(array_keys($environment->ondemand_moves ?? []), $applications) as $application) {
             $this->keep($environment, $application, null);
         }
+    }
+
+    /**
+     * The suspend block of the pods.yml Pods stored when it installed or last updated the application.
+     * It's what the application asks for now, where the on-demand settings are from when on-demand was
+     * turned on, and can name a command the application no longer has, such as stry's app:idle.
+     */
+    protected function manifestSuspend(Environment $environment, string $application): ?ManifestSuspendData
+    {
+        return $environment->installations->firstWhere('application', $application)?->manifest()?->suspend;
     }
 
     /**
