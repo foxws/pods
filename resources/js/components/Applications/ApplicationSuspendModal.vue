@@ -101,7 +101,7 @@ const onSubmit = (close: () => void): void => {
 
         <UFormField
           label="Containers"
-          description="Background work, such as a queue worker, Horizon or Vite. Leave the scheduler out: a paused one skips its tasks."
+          description="Background work, such as a queue worker or Horizon. Leave out the scheduler, which skips its tasks while paused, and a Vite dev server, without which the first page after a pause fails."
           required
           :error="firstError('containers')"
         >

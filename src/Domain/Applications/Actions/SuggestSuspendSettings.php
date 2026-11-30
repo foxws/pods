@@ -13,16 +13,15 @@ use Illuminate\Support\Str;
 
 /**
  * What to suggest when the user turns suspend on: the suspend block of the stored pods.yml, or else
- * the containers whose Quadlets run background work, Laravel's queue (or Horizon) and a Vite dev
- * server. A scheduler is never suggested: it barely uses anything, and a paused one skips tasks.
+ * the containers whose Quadlets run background work, Laravel's queue (or Horizon). A scheduler is
+ * never suggested: it barely uses anything, and a paused one skips tasks. Nor is a Vite dev server:
+ * once it stops, Laravel looks for a production build, so the first page after a pause fails.
  * The containers to choose from are the application's container Quadlets but its main one, which
  * lpod never pauses.
  */
 class SuggestSuspendSettings
 {
     protected const string WorkerPattern = '/\bartisan\s+(queue:work|queue:listen|horizon(?::listen)?)(?=[\s"\']|$)/m';
-
-    protected const string VitePattern = '/^\s*(Exec|Environment)\s*=.*\b(vite|(npm|pnpm|yarn|bun)\s+(run\s+)?dev)\b/m';
 
     /**
      * @param  list<QuadletFileData>  $files
@@ -52,7 +51,7 @@ class SuggestSuspendSettings
 
         $backgroundWork = array_filter(
             $containers,
-            fn (QuadletFileData $file): bool => preg_match(self::WorkerPattern, $file->content) === 1 || preg_match(self::VitePattern, $file->content) === 1,
+            fn (QuadletFileData $file): bool => preg_match(self::WorkerPattern, $file->content) === 1,
         );
 
         return new SuspendSuggestionData(

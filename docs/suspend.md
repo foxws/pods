@@ -10,7 +10,7 @@ tags:
 
 # Pausing background work
 
-An application's website has to answer when someone visits it, but its background work doesn't have to run while nobody does. Turn on **Suspend** on its page, pick the containers that are background work, such as a queue worker, Horizon or Vite, and they stop once the application has been quiet for a while. The website, its database and cache keep running, so a visitor never waits for anything to start, and a visit starts what was paused again within seconds.
+An application's website has to answer when someone visits it, but its background work doesn't have to run while nobody does. Turn on **Suspend** on its page, pick the containers that are background work, such as a queue worker or Horizon, and they stop once the application has been quiet for a while. The website, its database and cache keep running, so a visitor never waits for anything to start, and a visit starts what was paused again within seconds.
 
 This is lpod's suspend, run by systemd's own units, so nothing of Pods' needs to run for it, and it keeps working when Pods itself is off:
 
@@ -29,7 +29,7 @@ This is lpod's suspend, run by systemd's own units, so nothing of Pods' needs to
 - It only starts what it paused itself, never a container you stopped, and nothing while the application is stopped. **Stop** (`APP down`) forgets what it paused, so a visit doesn't start what you stopped, and so does turning it off, which starts what's paused first.
 - A restart of the application, such as for an update, starts what was paused again.
 
-The page shows what's paused and since when, the settings, and the last check with its reason, such as `no visit for 15m0s`. Pods suggests the containers from the application's [`pods.yml`](manifest.md#suspend), or else from its Quadlet files: the ones that run Laravel's queue, Horizon or a Vite dev server.
+The page shows what's paused and since when, the settings, and the last check with its reason, such as `no visit for 15m0s`. Pods suggests the containers from the application's [`pods.yml`](manifest.md#suspend), or else from its Quadlet files: the ones that run Laravel's queue or Horizon. A Vite dev server isn't suggested: once it stops, Laravel looks for a production build, so the first page after a pause fails.
 
 The same units work without Pods, from a terminal: `lpod APP suspend enable --stdin` (see "Suspend" in lpod's `docs/commands.md`).
 
