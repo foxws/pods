@@ -82,7 +82,7 @@ const onSubmit = (close: () => void): void => {
 <template>
   <FormModal
     v-model:open="open"
-    :title="current ? `Pausing of ${application}` : `Pause ${application}'s background work when quiet`"
+    :title="`Suspend ${application}`"
     description="The containers you pick stop while nobody visits the application, and start again within seconds of a visit through the proxy. The website, its database and cache keep running."
     :submit-label="current ? 'Save' : 'Turn on'"
     :processing="form.processing"
