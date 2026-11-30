@@ -318,7 +318,7 @@ it('routes the hostnames entered when installing, after the install', function (
     $commands = collect($lpod->recorded())->pluck('arguments');
     expect(routesKeptFor($this->environment, 'uptime-kuma'))->toBe([['role' => 'app', 'host' => 'status.home.arpa', 'upstream' => 'systemd-uptime-kuma:3001', 'main' => true, 'via' => null]])
         ->and(siteWrittenFor($lpod, 'uptime-kuma')['file'])->toBe('uptime-kuma.Caddyfile')
-        ->and($commands->search(fn (array $arguments): bool => $arguments[0] === 'container' && last($arguments) === 'uptime-kuma.Caddyfile'))
+        ->and(mountWriteAt($lpod, '/etc/caddy/sites/uptime-kuma.Caddyfile'))
         ->toBeGreaterThan($commands->search(fn (array $arguments): bool => $arguments[0] === 'quadlet' && $arguments[1] === 'install'));
 });
 

@@ -7,7 +7,6 @@ namespace Domain\Applications\Actions;
 use Domain\Applications\DataObjects\ProxyRoutesData;
 use Domain\Applications\DataObjects\ProxySettingsData;
 use Domain\Applications\DataObjects\QuadletFileData;
-use Domain\Applications\Enums\ProxyScript;
 use Domain\Applications\Exceptions\CannotConfigureProxyException;
 use Domain\Environments\Models\Environment;
 use Domain\Environments\Models\ProxyConfiguration;
@@ -21,8 +20,9 @@ use SensitiveParameter;
  *
  * - the DNS token, when one is given, goes into a Podman secret (secret create --stdin);
  * - the drop-in with the ports, image, scheme and secret (APP files write pods-proxy.container.d/pods-proxy.conf);
- * - the root Caddyfile (container exec), which caddy validate checks in the proxy's container before it
- *   replaces the old one, keeping a hand-written one next to it;
+ * - the root Caddyfile, written next to the old one on the host (APP mount write, through the proxy's
+ *   read-only /etc/caddy), checked with caddy validate in the proxy's container (the one container
+ *   exec), then moved into place (APP mount rename), after keeping a hand-written one next to it;
  * - the routes, again, when the mode moves them into or out of the wildcard site.
  *
  * The order follows the image: only the wildcard mode's has the DNS plugin, so into that mode the proxy
@@ -31,6 +31,14 @@ use SensitiveParameter;
  */
 class ConfigureProxy
 {
+    /**
+     * The proxy's root Caddyfile, as its container sees it, and where a new one is checked first: next
+     * to it, so its imports (sites/*.Caddyfile, sites/*.caddy) resolve as they will.
+     */
+    public const string Caddyfile = '/etc/caddy/Caddyfile';
+
+    public const string NewCaddyfile = '/etc/caddy/.Caddyfile.pods';
+
     public function __construct(
         protected LpodClient $lpod,
         protected ImportProxySettings $importProxySettings,
@@ -171,20 +179,29 @@ class ConfigureProxy
      */
     protected function writeCaddyfile(Environment $environment, ProxyConfiguration $configuration): ?string
     {
-        $result = $this->lpod->exec(
-            $environment,
-            InstallProxy::Container,
-            ['sh', '-c', ProxyScript::WriteCaddyfile->contents()],
-            input: ($this->renderProxyCaddyfile)($configuration),
-            timeout: 60,
-        );
+        $proxy = InstallProxy::Application;
 
-        if (! $result->successful()) {
-            throw LpodException::caddyfileInvalid($result->stderr);
+        $this->lpod->writeMountedFile($environment, $proxy, self::NewCaddyfile, ($this->renderProxyCaddyfile)($configuration));
+
+        $validation = $this->lpod->exec($environment, InstallProxy::Container, ['caddy', 'validate', '--config', self::NewCaddyfile, '--adapter', 'caddyfile'], timeout: 60);
+
+        if (! $validation->successful()) {
+            $this->lpod->removeMountedFiles($environment, $proxy, [self::NewCaddyfile]);
+
+            throw LpodException::caddyfileInvalid($validation->stderr ?: $validation->stdout);
         }
 
-        $backup = trim($result->stdout);
+        $current = $this->lpod->readMountedFile($environment, $proxy, self::Caddyfile);
+        $backup = null;
 
-        return $backup !== '' ? "~/.config/pods-proxy/{$backup}" : null;
+        // One neither Pods nor lpod wrote is kept next to it...
+        if ($current !== null && preg_match('/^# (Written by Pods|lpod-proxy:)/m', $current->content) !== 1) {
+            $backup = self::Caddyfile.'.'.now()->utc()->format('YmdHis').'.backup';
+            $this->lpod->writeMountedFile($environment, $proxy, $backup, $current->content);
+        }
+
+        $this->lpod->renameMountedFile($environment, $proxy, self::NewCaddyfile, self::Caddyfile);
+
+        return $backup !== null ? '~/.config/pods-proxy/'.basename($backup) : null;
     }
 }

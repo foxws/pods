@@ -7,7 +7,6 @@ namespace Domain\Applications\Actions;
 use Domain\Applications\DataObjects\ProxyRoutesData;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Applications\DataObjects\RouteData;
-use Domain\Applications\Enums\ProxyScript;
 use Domain\Environments\Models\Environment;
 use Integrations\Lpod\Exceptions\LpodException;
 use Integrations\Lpod\LpodClient;
@@ -18,10 +17,11 @@ use Integrations\Lpod\LpodClient;
  * 1. the routes lpod kept itself for the application, from Pods 1.x, are removed once (APP routes remove);
  * 2. a drop-in of the proxy joins the application's networks, so it reaches the containers by name
  *    (APP files write pods-proxy.container.d/pods-routes-APP.conf), or goes when there are no routes;
- * 3. a proxy that's stopped starts, and one whose networks changed restarts, once for all of them and
- *    before anything is written into it, so the write never meets a container that's restarting;
- * 4. the site file goes into its sites folder (container exec), in the layout of its Caddyfile;
- * 5. Caddy reloads once (APP reload, the proxy Quadlet's ReloadCmd=), keeping open connections up.
+ * 3. a running proxy whose networks changed restarts, once for all of them;
+ * 4. the site file goes into its sites folder (APP mount write, on the host, through the proxy's
+ *    read-only /etc/caddy), in the layout of its Caddyfile, and the other layout's file goes;
+ * 5. a running proxy reloads once (APP reload, the proxy Quadlet's ReloadCmd=), keeping open
+ *    connections up. A stopped one reads the files when it starts, so it stays stopped.
  *
  * Without a proxy on the host there's nothing to deliver: Pods keeps the routes, and installing the proxy
  * delivers them all.
@@ -58,9 +58,7 @@ class DeliverRoutes
             $restart = $this->writeNetworks($environment, (string) $application, $applicationRoutes) || $restart;
         }
 
-        if (! $proxy->running) {
-            $this->lpod->startAndWait($environment, InstallProxy::Application);
-        } elseif ($restart) {
+        if ($proxy->running && $restart) {
             $this->lpod->restartAndWait($environment, InstallProxy::Application);
         }
 
@@ -68,7 +66,7 @@ class DeliverRoutes
             $this->writeSite($environment, (string) $application, $applicationRoutes, $layout ?? $proxy->layout);
         }
 
-        if ($reload) {
+        if ($reload && $proxy->running) {
             $this->lpod->reload($environment, InstallProxy::Application);
         }
 
@@ -166,24 +164,29 @@ class DeliverRoutes
     }
 
     /**
+     * Writes the application's site file, or removes it when it has no routes. The new file is written
+     * first, through a file that replaces it, then the other layout's goes, so the routes are never gone.
+     *
      * @param  list<RouteData>  $routes
      *
      * @throws LpodException
      */
     protected function writeSite(Environment $environment, string $application, array $routes, string $layout): void
     {
-        $file = $routes === [] ? 'none' : RenderProxySite::fileName($application, $layout);
-
-        $result = $this->lpod->exec(
-            $environment,
-            InstallProxy::Container,
-            ['sh', '-c', ProxyScript::WriteSite->contents(), 'sh', $application, $file],
-            input: $routes === [] ? null : ($this->renderProxySite)($application, $layout, $routes),
-            timeout: 60,
+        $files = array_map(
+            fn (string $layout): string => self::SitesFolder.'/'.RenderProxySite::fileName($application, $layout),
+            [RenderProxySite::SitesLayout, RenderProxySite::HandlersLayout],
         );
 
-        if (! $result->successful()) {
-            throw LpodException::siteNotWritten($file === 'none' ? RenderProxySite::fileName($application, $layout) : $file, $result->stderr);
+        if ($routes === []) {
+            $this->lpod->removeMountedFiles($environment, InstallProxy::Application, $files);
+
+            return;
         }
+
+        $file = self::SitesFolder.'/'.RenderProxySite::fileName($application, $layout);
+
+        $this->lpod->writeMountedFile($environment, InstallProxy::Application, $file, ($this->renderProxySite)($application, $layout, $routes));
+        $this->lpod->removeMountedFiles($environment, InstallProxy::Application, array_values(array_diff($files, [$file])));
     }
 }

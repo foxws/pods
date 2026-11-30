@@ -19,6 +19,7 @@ use Domain\Containers\DataObjects\ContainerDetailData;
 use Domain\Containers\DataObjects\ContainerExecResultData;
 use Domain\Containers\DataObjects\ContainerStatsData;
 use Domain\Containers\DataObjects\HostContainerData;
+use Domain\Containers\DataObjects\MountedFileData;
 use Domain\Containers\Enums\ContainerOperation;
 use Domain\Environments\DataObjects\HostEventData;
 use Domain\Environments\DataObjects\HostSettingsData;
@@ -115,6 +116,44 @@ class LpodClient
     public function proxySettings(Environment $environment): ProxySettingsData
     {
         return ProxySettingsData::fromLpod($this->cached($environment, 'proxy.settings', ['proxy', 'settings', '--json']));
+    }
+
+    /**
+     * The file at path inside the application's main container, in a folder it bind-mounts from the
+     * host, or null when there's none. lpod reads it on the host, whether the container runs or not.
+     */
+    public function readMountedFile(Environment $environment, string $application, string $path): ?MountedFileData
+    {
+        $payload = $this->json($environment, [$application, 'mount', 'read', $path, '--json']);
+
+        return is_array($payload['file'] ?? null) ? MountedFileData::fromLpod($payload['file']) : null;
+    }
+
+    /**
+     * Writes the file at path inside the application's main container, in a folder it bind-mounts
+     * (read-only or not, since that's only for the container), through a file that replaces it.
+     */
+    public function writeMountedFile(Environment $environment, string $application, string $path, #[SensitiveParameter] string $content): void
+    {
+        $this->json($environment, [$application, 'mount', 'write', $path, '--stdin', '--json'], input: $content);
+    }
+
+    /**
+     * Moves a file within one of the main container's bind mounts, replacing what's at $to.
+     */
+    public function renameMountedFile(Environment $environment, string $application, string $from, string $to): void
+    {
+        $this->json($environment, [$application, 'mount', 'rename', $from, $to, '--json']);
+    }
+
+    /**
+     * Removes files in the main container's bind mounts. One that's gone already is skipped.
+     *
+     * @param  list<string>  $paths
+     */
+    public function removeMountedFiles(Environment $environment, string $application, array $paths): void
+    {
+        $this->json($environment, [$application, 'mount', 'remove', ...$paths, '--json']);
     }
 
     /**

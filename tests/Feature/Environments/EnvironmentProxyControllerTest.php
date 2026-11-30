@@ -27,12 +27,20 @@ function proxySettingsKept(Environment $environment): ?array
 }
 
 /**
- * What Pods ran in the proxy's container that reads a script from stdin, such as the new Caddyfile.
+ * The new Caddyfile Pods wrote next to the proxy's, to check it before it replaces the old one.
  */
 function caddyfileWritten(FakeHostRunner $lpod): ?string
 {
     return collect($lpod->recorded())
-        ->first(fn (array $call): bool => array_slice($call['arguments'], 0, 3) === ['container', 'systemd-pods-proxy', 'exec'] && count($call['arguments']) === 9)['input'] ?? null;
+        ->first(fn (array $call): bool => $call['arguments'] === ['pods-proxy', 'mount', 'write', '/etc/caddy/.Caddyfile.pods', '--stdin', '--json'])['input'] ?? null;
+}
+
+/**
+ * What "caddy validate" says about a Caddyfile the proxy refuses.
+ */
+function caddyRefuses(string $error): string
+{
+    return json_encode(['contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => $error]);
 }
 
 /**
@@ -113,7 +121,8 @@ it('shows the error when lpod cannot read the settings of the proxy', function (
 });
 
 it('saves the settings of the proxy, with the DNS token only on stdin', function () {
-    $lpod = fakeLpod()->respond('container systemd-pods-proxy exec --stdin --json -- sh -c *', json_encode(['contract' => 1, 'exit_code' => 0, 'stdout' => 'Caddyfile.20261117152546.backup', 'stderr' => '']));
+    $this->travelTo('2026-11-17 15:25:46');
+    $lpod = fakeLpod()->respond('pods-proxy mount read /etc/caddy/Caddyfile --json', json_encode(['contract' => 1, 'file' => ['path' => '/etc/caddy/Caddyfile', 'host' => '/home/blue/.config/pods-proxy/Caddyfile', 'content' => "example.com {\n}\n"]]));
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), [
@@ -142,6 +151,8 @@ it('saves the settings of the proxy, with the DNS token only on stdin', function
         'image' => null,
     ]);
     $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['secret', 'create', 'pods-proxy-dns-token', '--driver', 'file', '--replace', '--stdin', '--json'] && $input === 'cf-token');
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['pods-proxy', 'mount', 'write', '/etc/caddy/Caddyfile.20261117152546.backup', '--stdin', '--json'] && $input === "example.com {\n}\n");
+    $lpod->assertRan(['pods-proxy', 'mount', 'rename', '/etc/caddy/.Caddyfile.pods', '/etc/caddy/Caddyfile', '--json']);
 
     foreach ($lpod->recorded() as $call) {
         expect($call['arguments'])->not->toContain('cf-token');
@@ -223,7 +234,7 @@ it('refuses the wildcard mode without a DNS token, before changing anything', fu
 it('keeps the old Caddyfile and settings when the proxy refuses the new one', function () {
     ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'local']);
     $this->environment->update(['proxy_imported_at' => now()]);
-    fakeLpod()->respond('container systemd-pods-proxy exec --stdin --json -- sh -c *', json_encode(['contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => 'Error: adapting config using caddyfile: unrecognized global option: emial']));
+    $lpod = fakeLpod()->respond('container systemd-pods-proxy exec --json -- caddy validate *', caddyRefuses('Error: adapting config using caddyfile: unrecognized global option: emial'));
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'letsencrypt', 'http_port' => 80, 'https_port' => 443])
@@ -231,6 +242,8 @@ it('keeps the old Caddyfile and settings when the proxy refuses the new one', fu
         ->assertInertiaFlash('description', 'The proxy refused its new Caddyfile: Error: adapting config using caddyfile: unrecognized global option: emial.');
 
     expect(proxySettingsKept($this->environment)['mode'])->toBe('local');
+    $lpod->assertRan(['pods-proxy', 'mount', 'remove', '/etc/caddy/.Caddyfile.pods', '--json']);
+    expect(collect($lpod->recorded())->pluck('arguments')->pluck(2))->not->toContain('rename');
 });
 
 it('writes the Caddyfile of the mode, and the drop-in with its ports and image', function () {
@@ -268,7 +281,7 @@ it('writes the wildcard site, and restarts on the DNS image before the Caddyfile
     $commands = collect($lpod->recorded())->pluck('arguments');
     $dropIn = $commands->search(['pods-proxy', 'files', 'write', 'pods-proxy.container.d/pods-proxy.conf', '--stdin', '--json']);
     $restart = $commands->search(['pods-proxy', 'restart', '--json']);
-    $caddyfile = $commands->search(fn (array $arguments): bool => $arguments[0] === 'container' && count($arguments) === 9);
+    $caddyfile = mountWriteAt($lpod, '/etc/caddy/.Caddyfile.pods');
 
     expect($dropIn)->toBeInt()
         ->and($restart)->toBeGreaterThan($dropIn)
@@ -320,7 +333,7 @@ it('installs the proxy from Pods\' repository, then gives it its settings', func
 });
 
 it('says so, and keeps the installed proxy and the host\'s settings, when its new ones cannot be written', function () {
-    fakeLpod()->respond('container systemd-pods-proxy exec --stdin --json -- sh -c *', json_encode(['contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => 'Permission denied']));
+    fakeLpod()->respond('container systemd-pods-proxy exec --json -- caddy validate *', caddyRefuses('Error: open /etc/caddy/.Caddyfile.pods: permission denied'));
 
     $this->actingAs($this->owner)
         ->post(action([EnvironmentProxyController::class, 'store'], $this->environment), [
@@ -388,4 +401,15 @@ it('forbids users who are not the owner to change the proxy', function () {
     $this->actingAs($user)->get(action([EnvironmentProxyController::class, 'certificate'], $this->environment))->assertForbidden();
 
     $lpod->assertNothingRan();
+});
+
+it('writes the first Caddyfile of a proxy that has none, with no backup', function () {
+    $lpod = fakeLpod()->respond('pods-proxy mount read /etc/caddy/Caddyfile --json', json_encode(['contract' => 1, 'file' => null]));
+
+    $this->actingAs($this->owner)
+        ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'local', 'http_port' => 80, 'https_port' => 443])
+        ->assertInertiaFlash('description', 'Pods wrote the Caddyfile and the drop-in of the proxy, and reloaded it.');
+
+    $lpod->assertRan(['pods-proxy', 'mount', 'rename', '/etc/caddy/.Caddyfile.pods', '/etc/caddy/Caddyfile', '--json']);
+    expect(collect($lpod->recorded())->pluck('arguments')->filter(fn (array $arguments): bool => ($arguments[2] ?? null) === 'write' && str_ends_with((string) ($arguments[3] ?? ''), '.backup')))->toBeEmpty();
 });
