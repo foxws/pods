@@ -141,7 +141,7 @@ const submit = (): void => {
         variant="subtle"
         icon="i-lucide-file-pen"
         title="The Caddyfile was written by hand"
-        description="The form starts from what lpod reads in it. Saving replaces it, and keeps yours next to it as a backup, so move any sites of your own to sites/*.Caddyfile."
+        description="The form starts from what Pods read in it. Saving replaces it, and keeps yours next to it as a backup, so move any sites of your own to sites/*.Caddyfile."
       />
 
       <ProxySettingsFields

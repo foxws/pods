@@ -222,18 +222,18 @@ it('gives a newly installed proxy every route Pods keeps, and reloads it once', 
         ->and(collect($lpod->recorded())->where('arguments', ['pods-proxy', 'reload', '--json']))->toHaveCount(1);
 });
 
-it('moves the routes into the wildcard site before lpod rewrites the Caddyfile', function () {
+it('moves the routes into the wildcard site before the new Caddyfile, and reloads once', function () {
     ApplicationRoute::factory()->for($this->environment)->create(['application' => 'hello']);
     $lpod = fakeLpod()->respond('proxy routes --json', proxyWithoutLpodRoutes());
 
     $this->actingAs($this->owner)
-        ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'wildcard', 'domain' => 'home.example.com', 'dns_provider' => 'cloudflare', 'http_port' => 80, 'https_port' => 443])
+        ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'wildcard', 'domain' => 'home.example.com', 'dns_provider' => 'cloudflare', 'dns_token' => 'cf-token', 'http_port' => 80, 'https_port' => 443])
         ->assertInertiaFlash('type', 'success');
 
     expect(siteWrittenFor($lpod, 'hello')['file'])->toBe('hello.caddy')
         ->and(ranAt($lpod, fn (array $arguments): bool => $arguments[0] === 'container' && last($arguments) === 'hello.caddy'))
-        ->toBeLessThan(ranAt($lpod, fn (array $arguments): bool => $arguments === ['proxy', 'settings', 'set', '--stdin', '--json']));
-    expect(collect($lpod->recorded())->pluck('arguments'))->not->toContain(['pods-proxy', 'reload', '--json']);
+        ->toBeLessThan(ranAt($lpod, fn (array $arguments): bool => $arguments[0] === 'container' && count($arguments) === 9))
+        ->and(collect($lpod->recorded())->where('arguments', ['pods-proxy', 'reload', '--json']))->toHaveCount(1);
 });
 
 it('leaves the routes where they are when the settings keep their layout', function () {

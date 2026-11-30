@@ -65,6 +65,14 @@ class LpodException extends RuntimeException
     }
 
     /**
+     * The Caddyfile Pods rendered didn't pass caddy validate in the proxy's container, so it wasn't used.
+     */
+    public static function caddyfileInvalid(string $error): self
+    {
+        return new self('The proxy refused its new Caddyfile: '.(trim($error) ?: 'caddy validate failed').'.');
+    }
+
+    /**
      * The application has no container from that Quadlet on the host, so there's nothing to run a command in.
      */
     public static function containerMissing(string $application, string $quadlet): self

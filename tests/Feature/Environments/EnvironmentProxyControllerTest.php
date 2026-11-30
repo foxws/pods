@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Domain\Environments\Models\Environment;
+use Domain\Environments\Models\ProxyConfiguration;
 use Domain\Users\Models\User;
 use Foundation\Settings\ProxySettings;
 use Integrations\Ssh\HostResult;
@@ -16,17 +17,37 @@ beforeEach(function () {
 });
 
 /**
+ * The proxy settings Pods keeps for the host.
+ *
  * @return array<string, mixed>|null
  */
-function proxySettingsSent(FakeHostRunner $lpod): ?array
+function proxySettingsKept(Environment $environment): ?array
 {
-    $call = collect($lpod->recorded())->first(fn (array $call): bool => $call['arguments'] === ['proxy', 'settings', 'set', '--stdin', '--json']);
-
-    return $call !== null ? json_decode((string) $call['input'], true) : null;
+    return $environment->proxyConfiguration()->first()?->settings();
 }
 
-it('shows the settings of the proxy', function () {
-    $lpod = fakeLpod();
+/**
+ * What Pods ran in the proxy's container that reads a script from stdin, such as the new Caddyfile.
+ */
+function caddyfileWritten(FakeHostRunner $lpod): ?string
+{
+    return collect($lpod->recorded())
+        ->first(fn (array $call): bool => array_slice($call['arguments'], 0, 3) === ['container', 'systemd-pods-proxy', 'exec'] && count($call['arguments']) === 9)['input'] ?? null;
+}
+
+/**
+ * The secrets of the host, with the DNS token among them.
+ */
+function secretsWithDnsToken(): string
+{
+    $secrets = json_decode(lpodFixture('secrets'), true);
+    $secrets['secrets'][] = ['name' => 'pods-proxy-dns-token', 'driver' => 'file', 'updated_at' => '2026-11-17T15:25:00+00:00', 'used_by' => ['pods-proxy']];
+
+    return json_encode($secrets);
+}
+
+it('shows the settings of the proxy, as Pods took them in from the host', function () {
+    $lpod = fakeLpod()->respond('secrets --json', secretsWithDnsToken());
 
     $this->actingAs($this->owner)
         ->get(action([EnvironmentSettingsController::class, 'show'], $this->environment))
@@ -50,6 +71,22 @@ it('shows the settings of the proxy', function () {
             ])));
 
     $lpod->assertRan(['proxy', 'settings', '--json']);
+    expect($this->environment->refresh()->proxy_imported_at)->not->toBeNull()
+        ->and(proxySettingsKept($this->environment))->toMatchArray(['mode' => 'wildcard', 'domain' => 'home.example.com']);
+});
+
+it('shows the settings Pods keeps, not the host\'s, once it took them in', function () {
+    ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'http', 'http_port' => 28080, 'https_port' => null]);
+    $this->environment->update(['proxy_imported_at' => now()]);
+    fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->get(action([EnvironmentSettingsController::class, 'show'], $this->environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('proxy', fn ($reload) => $reload
+            ->where('proxy.data.mode', 'http')
+            ->where('proxy.data.http_port', 28080)
+            ->where('proxy.data.https_port', null)
+            ->where('proxy.data.dns_token', false)));
 });
 
 it('gives the settings page the proxy defaults, for a host without a proxy', function () {
@@ -76,7 +113,7 @@ it('shows the error when lpod cannot read the settings of the proxy', function (
 });
 
 it('saves the settings of the proxy, with the DNS token only on stdin', function () {
-    $lpod = fakeLpod();
+    $lpod = fakeLpod()->respond('container systemd-pods-proxy exec --stdin --json -- sh -c *', json_encode(['contract' => 1, 'exit_code' => 0, 'stdout' => 'Caddyfile.20261117152546.backup', 'stderr' => '']));
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), [
@@ -92,9 +129,9 @@ it('saves the settings of the proxy, with the DNS token only on stdin', function
         ])
         ->assertRedirect()
         ->assertInertiaFlash('type', 'success')
-        ->assertInertiaFlash('description', 'lpod rewrote the Caddyfile and restarted the proxy. Your own Caddyfile is kept as /home/blue/.config/pods-proxy/Caddyfile.20261117152546.backup.');
+        ->assertInertiaFlash('description', 'Pods wrote the Caddyfile and the drop-in of the proxy, and reloaded it. Your own Caddyfile is kept as ~/.config/pods-proxy/Caddyfile.20261117152546.backup.');
 
-    expect(proxySettingsSent($lpod))->toBe([
+    expect(proxySettingsKept($this->environment))->toBe([
         'mode' => 'wildcard',
         'email' => 'you@example.com',
         'domain' => 'home.example.com',
@@ -103,8 +140,8 @@ it('saves the settings of the proxy, with the DNS token only on stdin', function
         'http_port' => 80,
         'https_port' => 443,
         'image' => null,
-        'dns_token' => 'cf-token',
     ]);
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['secret', 'create', 'pods-proxy-dns-token', '--driver', 'file', '--replace', '--stdin', '--json'] && $input === 'cf-token');
 
     foreach ($lpod->recorded() as $call) {
         expect($call['arguments'])->not->toContain('cf-token');
@@ -112,7 +149,7 @@ it('saves the settings of the proxy, with the DNS token only on stdin', function
 });
 
 it('leaves out what the mode does not use, and keeps the DNS token on the host when none is given', function () {
-    $lpod = fakeLpod()->respond('proxy settings set --stdin --json', json_encode(['contract' => 1, 'ok' => true, 'backup' => null]));
+    $lpod = fakeLpod();
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), [
@@ -124,9 +161,9 @@ it('leaves out what the mode does not use, and keeps the DNS token on the host w
             'https_port' => 28080,
         ])
         ->assertSessionHasNoErrors()
-        ->assertInertiaFlash('description', 'lpod rewrote the Caddyfile and restarted the proxy.');
+        ->assertInertiaFlash('description', 'Pods wrote the Caddyfile and the drop-in of the proxy, and reloaded it.');
 
-    expect(proxySettingsSent($lpod))->toBe([
+    expect(proxySettingsKept($this->environment))->toBe([
         'mode' => 'http',
         'email' => null,
         'domain' => null,
@@ -135,7 +172,7 @@ it('leaves out what the mode does not use, and keeps the DNS token on the host w
         'http_port' => 28080,
         'https_port' => null,
         'image' => null,
-    ]);
+    ])->and(collect($lpod->recorded())->pluck('arguments')->pluck(0))->not->toContain('secret');
 });
 
 it('validates the settings of the proxy', function (array $settings, string $field) {
@@ -164,8 +201,8 @@ it('validates the settings of the proxy', function (array $settings, string $fie
     'an image with spaces' => [['image' => 'caddy 2'], 'image'],
 ]);
 
-it('shows the error when lpod refuses the settings of the proxy', function () {
-    fakeLpod()->respond('proxy settings set --stdin --json', new HostResult(1, '', 'The DNS challenge needs an API token of cloudflare: pass dns_token.'));
+it('refuses the wildcard mode without a DNS token, before changing anything', function () {
+    $lpod = fakeLpod();
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), [
@@ -177,10 +214,82 @@ it('shows the error when lpod refuses the settings of the proxy', function () {
         ])
         ->assertInertiaFlash('type', 'error')
         ->assertInertiaFlash('title', 'Proxy settings not saved')
-        ->assertInertiaFlash('description', 'lpod proxy settings set --stdin --json failed: The DNS challenge needs an API token of cloudflare: pass dns_token.');
+        ->assertInertiaFlash('description', 'The wildcard mode needs an API token of cloudflare for the DNS challenge, and this host has none yet: enter it.');
+
+    expect(caddyfileWritten($lpod))->toBeNull()
+        ->and(collect($lpod->recorded())->pluck('arguments')->pluck(1))->not->toContain('files');
 });
 
-it('installs the proxy from Pods\' repository, saves its settings, then starts it', function () {
+it('keeps the old Caddyfile and settings when the proxy refuses the new one', function () {
+    ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'local']);
+    $this->environment->update(['proxy_imported_at' => now()]);
+    fakeLpod()->respond('container systemd-pods-proxy exec --stdin --json -- sh -c *', json_encode(['contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => 'Error: adapting config using caddyfile: unrecognized global option: emial']));
+
+    $this->actingAs($this->owner)
+        ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'letsencrypt', 'http_port' => 80, 'https_port' => 443])
+        ->assertInertiaFlash('type', 'error')
+        ->assertInertiaFlash('description', 'The proxy refused its new Caddyfile: Error: adapting config using caddyfile: unrecognized global option: emial.');
+
+    expect(proxySettingsKept($this->environment)['mode'])->toBe('local');
+});
+
+it('writes the Caddyfile of the mode, and the drop-in with its ports and image', function () {
+    $lpod = fakeLpod()->respond('proxy routes --json', json_encode(['contract' => 1, 'proxy' => ['installed' => true, 'running' => true, 'layout' => 'sites', 'domain' => null], 'routes' => []]));
+
+    $this->actingAs($this->owner)
+        ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'local', 'email' => 'you@example.com', 'http_port' => 28080, 'https_port' => 28443])
+        ->assertInertiaFlash('type', 'success');
+
+    expect(caddyfileWritten($lpod))->toBe(<<<'CADDY'
+        # Written by Pods from the proxy settings of this host.
+        # Saving them again replaces this file, so add your own sites in sites/*.Caddyfile.
+        {
+        	admin unix//config/admin.sock|0600
+        	email you@example.com
+        	local_certs
+        }
+
+        import sites/*.Caddyfile
+
+        CADDY);
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['pods-proxy', 'files', 'write', 'pods-proxy.container.d/pods-proxy.conf', '--stdin', '--json']
+        && $input === "# Written by Pods from the proxy settings of this host: its ports, image and DNS token.\n[Container]\nPublishPort=28080:80\nPublishPort=28443:443\nPublishPort=28443:443/udp\nImage=docker.io/library/caddy:2\n");
+});
+
+it('writes the wildcard site, and restarts on the DNS image before the Caddyfile is checked there', function () {
+    $lpod = fakeLpod()
+        ->respond('secrets --json', secretsWithDnsToken())
+        ->respond('proxy routes --json', json_encode(['contract' => 1, 'proxy' => ['installed' => true, 'running' => true, 'layout' => 'sites', 'domain' => null], 'routes' => []]));
+
+    $this->actingAs($this->owner)
+        ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'wildcard', 'domain' => 'home.example.com', 'dns_provider' => 'cloudflare', 'resolvers' => '1.1.1.1', 'http_port' => 80, 'https_port' => 443])
+        ->assertInertiaFlash('type', 'success');
+
+    $commands = collect($lpod->recorded())->pluck('arguments');
+    $dropIn = $commands->search(['pods-proxy', 'files', 'write', 'pods-proxy.container.d/pods-proxy.conf', '--stdin', '--json']);
+    $restart = $commands->search(['pods-proxy', 'restart', '--json']);
+    $caddyfile = $commands->search(fn (array $arguments): bool => $arguments[0] === 'container' && count($arguments) === 9);
+
+    expect($dropIn)->toBeInt()
+        ->and($restart)->toBeGreaterThan($dropIn)
+        ->and($caddyfile)->toBeGreaterThan($restart)
+        ->and(caddyfileWritten($lpod))->toContain("\tacme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}\n", "*.home.example.com {\n\ttls {\n\t\tresolvers 1.1.1.1\n\t}\n", "\timport sites/*.caddy\n");
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[2] ?? null) === 'write' && str_contains((string) $input, "Image=ghcr.io/foxws/pods-proxy:main\nSecret=pods-proxy-dns-token,type=env,target=CLOUDFLARE_API_TOKEN\n"));
+});
+
+it('resets what lpod\'s own drop-in of a host from Pods 1.x publishes', function () {
+    $lpod = fakeLpod()->respond('pods-proxy files --json', json_encode(['contract' => 1, 'files' => [
+        ['name' => 'pods-proxy.container.d/lpod-proxy.conf', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container.d/lpod-proxy.conf', 'content' => "[Container]\nPublishPort=80:80\nEnvironment=PROXY_SCHEME=http\n"],
+    ]]));
+
+    $this->actingAs($this->owner)
+        ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'letsencrypt', 'http_port' => 8080, 'https_port' => 8443])
+        ->assertInertiaFlash('type', 'success');
+
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[2] ?? null) === 'write' && str_contains((string) $input, "[Container]\nPublishPort=\nEnvironment=\nPublishPort=8080:80\n"));
+});
+
+it('installs the proxy from Pods\' repository, then gives it its settings', function () {
     $lpod = fakeLpod();
 
     $this->actingAs($this->owner)
@@ -196,14 +305,12 @@ it('installs the proxy from Pods\' repository, saves its settings, then starts i
     $commands = collect($lpod->recorded())->pluck('arguments');
     $fetch = $commands->search(['quadlet', 'fetch', 'https://github.com/foxws/pods', '--ref', config('catalog.proxy.reference'), '--path', 'containers/proxy', '--json']);
     $install = $commands->search(['quadlet', 'install', 'pods-proxy', '--stdin', '--json']);
-    $settings = $commands->search(['proxy', 'settings', 'set', '--stdin', '--json']);
-    $start = $commands->search(['pods-proxy', 'up', '--no-block', '--json']);
+    $dropIn = $commands->search(['pods-proxy', 'files', 'write', 'pods-proxy.container.d/pods-proxy.conf', '--stdin', '--json']);
 
     expect($fetch)->toBeInt()
         ->and($install)->toBeGreaterThan($fetch)
-        ->and($settings)->toBeGreaterThan($install)
-        ->and($start)->toBeGreaterThan($settings)
-        ->and(proxySettingsSent($lpod))->toMatchArray(['mode' => 'local', 'http_port' => 28080, 'https_port' => 28443])
+        ->and($dropIn)->toBeGreaterThan($install)
+        ->and(proxySettingsKept($this->environment))->toMatchArray(['mode' => 'local', 'http_port' => 28080, 'https_port' => 28443])
         ->and($this->environment->installations()->sole())
         ->application->toBe('pods-proxy')
         ->repository->toBe('https://github.com/foxws/pods')
@@ -212,8 +319,8 @@ it('installs the proxy from Pods\' repository, saves its settings, then starts i
         ->commit->toBe('a41f9c2');
 });
 
-it('starts the installed proxy even when its settings cannot be saved', function () {
-    $lpod = fakeLpod()->respond('proxy settings set --stdin --json', new HostResult(1, '', 'Permission denied'));
+it('says so, and keeps the installed proxy and the host\'s settings, when its new ones cannot be written', function () {
+    fakeLpod()->respond('container systemd-pods-proxy exec --stdin --json -- sh -c *', json_encode(['contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => 'Permission denied']));
 
     $this->actingAs($this->owner)
         ->post(action([EnvironmentProxyController::class, 'store'], $this->environment), [
@@ -224,7 +331,8 @@ it('starts the installed proxy even when its settings cannot be saved', function
         ->assertInertiaFlash('type', 'error')
         ->assertInertiaFlash('title', 'Proxy installed, but its settings weren\'t saved');
 
-    $lpod->assertRan(['pods-proxy', 'up', '--no-block', '--json']);
+    expect($this->environment->installations()->sole()->application)->toBe('pods-proxy')
+        ->and(proxySettingsKept($this->environment)['mode'])->toBe('wildcard');
 });
 
 it('neither saves settings nor starts anything when the proxy cannot be installed', function () {
@@ -239,12 +347,18 @@ it('neither saves settings nor starts anything when the proxy cannot be installe
         ->assertInertiaFlash('type', 'error')
         ->assertInertiaFlash('title', 'Proxy not installed');
 
-    expect(proxySettingsSent($lpod))->toBeNull()
-        ->and(collect($lpod->recorded())->pluck('arguments'))->not->toContain(['pods-proxy', 'up', '--no-block', '--json']);
+    expect(proxySettingsKept($this->environment))->toBeNull()
+        ->and(caddyfileWritten($lpod))->toBeNull()
+        ->and(collect($lpod->recorded())->pluck('arguments'))->not->toContain(['pods-proxy', 'up', '--json']);
 });
 
 it('downloads the root certificate of the proxy', function () {
-    fakeLpod();
+    fakeLpod()->respond('container systemd-pods-proxy exec --json -- cat /data/caddy/pki/authorities/local/root.crt', json_encode([
+        'contract' => 1,
+        'exit_code' => 0,
+        'stdout' => json_decode(lpodFixture('proxy-certificate'), true)['certificate'],
+        'stderr' => '',
+    ]));
 
     $response = $this->actingAs($this->owner)
         ->get(action([EnvironmentProxyController::class, 'certificate'], $this->environment))
@@ -256,7 +370,7 @@ it('downloads the root certificate of the proxy', function () {
 });
 
 it('says so when the proxy has no local certificate yet', function () {
-    fakeLpod()->respond('proxy certificate --json', json_encode(['contract' => 1, 'certificate' => null, 'fingerprint' => null, 'expires' => null]));
+    fakeLpod()->respond('container systemd-pods-proxy exec --json -- cat *', json_encode(['contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => 'cat: can\'t open \'/data/caddy/pki/authorities/local/root.crt\': No such file or directory']));
 
     $this->actingAs($this->owner)
         ->get(action([EnvironmentProxyController::class, 'certificate'], $this->environment))

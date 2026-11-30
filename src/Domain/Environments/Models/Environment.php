@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property array{contract: int, lpod: string, podman: string, systemd: string, scope: string, user: string, hostname: string, home?: string}|null $facts
@@ -47,6 +48,7 @@ class Environment extends Model
         'facts',
         'last_seen_at',
         'routes_imported_at',
+        'proxy_imported_at',
     ];
 
     /**
@@ -64,6 +66,7 @@ class Environment extends Model
             'facts' => 'array',
             'last_seen_at' => AsDateTime::class,
             'routes_imported_at' => AsDateTime::class,
+            'proxy_imported_at' => AsDateTime::class,
             'created_at' => AsDateTime::class,
             'updated_at' => AsDateTime::class,
         ];
@@ -72,6 +75,16 @@ class Environment extends Model
     protected static function newFactory(): EnvironmentFactory
     {
         return EnvironmentFactory::new();
+    }
+
+    /**
+     * The settings of its Pods proxy, kept by Pods.
+     *
+     * @return HasOne<ProxyConfiguration, $this>
+     */
+    public function proxyConfiguration(): HasOne
+    {
+        return $this->hasOne(ProxyConfiguration::class);
     }
 
     /**

@@ -88,6 +88,8 @@ function fakeLpod(): FakeHostRunner
         'container * stop --json' => $fixture('ok'),
         'container * restart --json' => $fixture('ok'),
         'container * stats --json' => $fixture('container-stats'),
+        // What Pods writes into the proxy's container prints nothing, unless it keeps a backup.
+        'container systemd-pods-proxy exec *' => json_encode(['contract' => 1, 'exit_code' => 0, 'stdout' => '', 'stderr' => '']),
         'container * exec *' => $fixture('container-exec'),
         'containers prune --json' => $fixture('container-prune'),
         'pods --json' => $fixture('pods'),
@@ -115,8 +117,6 @@ function fakeLpod(): FakeHostRunner
         'quadlet head *' => $fixture('quadlet-head'),
         'proxy routes --json' => $fixture('proxy-routes'),
         'proxy settings --json' => $fixture('proxy-settings'),
-        'proxy settings set --stdin --json' => $fixture('proxy-settings-saved'),
-        'proxy certificate --json' => $fixture('proxy-certificate'),
         '* timers --json' => $fixture('app-timers'),
         '* timers set --stdin --json' => $fixture('ok'),
         '* timers run * --json' => $fixture('ok'),
