@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  */
 class SuggestSuspendSettings
 {
-    protected const string WorkerPattern = '/\bartisan\s+(queue:work|queue:listen|horizon)(?=[\s"\']|$)/m';
+    protected const string WorkerPattern = '/\bartisan\s+(queue:work|queue:listen|horizon(?::listen)?)(?=[\s"\']|$)/m';
 
     protected const string VitePattern = '/^\s*(Exec|Environment)\s*=.*\b(vite|(npm|pnpm|yarn|bun)\s+(run\s+)?dev)\b/m';
 

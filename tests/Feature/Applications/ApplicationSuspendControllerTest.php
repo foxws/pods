@@ -247,3 +247,16 @@ it('forbids users who are not the owner to change suspend', function () {
 
     $lpod->assertNothingRan();
 });
+
+it('suggests Horizon in its file-watching mode too', function () {
+    $files = json_decode(suspendableApplicationFiles(), true);
+    $files['files'][2]['content'] = "[Container]\nEnvironment=APP_COMMAND=\"php -d variables_order=EGPCS /app/artisan horizon:listen\"\n";
+    fakeLpod()
+        ->respond('hello status --json', suspendableApplicationStatus())
+        ->respond('hello files --json', json_encode($files));
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
+            ->where('suspendSuggestion.data.settings.containers', ['hello-horizon', 'hello-vite'])));
+});
