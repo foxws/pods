@@ -103,7 +103,7 @@ Pods sets up the `timers` after installing and after each update, so they follow
 
 The application is quiet once nobody has visited it for `after`, counted from its start when that's later, and, with an `idle_command`, once that command exits 0. lpod runs it with `sh -c` in its `container` while that runs, so for a Laravel application it can be laravel-podman's `php artisan podman:idle`, which checks the queue, Horizon's supervisors and the database for work. Anything else keeps the containers running, and the first line it prints is the reason the application page shows.
 
-The block is what Pods suggests when you turn on **Pause background work when quiet** on the application page (see [Pausing background work](suspend.md)), where you can pick other containers, change the quiet time or turn it off. Pods checks it as lpod does: up to 20 containers, each once, and an idle command of one line. Whether a container is the application's own, and not its main one, lpod checks when it's turned on.
+The block is what Pods suggests when you turn on **Suspend** on the application page (see [Pausing background work](suspend.md)), where you can pick other containers, change the quiet time or turn it off. Pods checks it as lpod does: up to 20 containers, each once, and an idle command of one line. Whether a container is the application's own, and not its main one, lpod checks when it's turned on.
 
 `suspend` replaces the `ondemand` block of Pods 1.x, which Pods 2.0 ignores, along with the rest of on-demand: sleeping the whole application needs a socket that the proxy's container can't reach on a rootless host with SELinux, without opening a port.
 

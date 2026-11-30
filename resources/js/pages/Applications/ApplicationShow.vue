@@ -491,12 +491,15 @@ const isRemoving = ref(false)
 
           <UCard>
             <template #header>
-              <CardHeader title="Pause background work when quiet">
+              <CardHeader
+                title="Suspend"
+                description="Pauses background work while nobody visits."
+              >
                 <template #actions>
                   <USwitch
                     v-if="suspension"
                     :model-value="suspension.enabled"
-                    aria-label="Pause background work when quiet"
+                    aria-label="Suspend background work while nobody visits"
                     :disabled="!canSuspend && !suspension.enabled"
                     @update:model-value="onToggleSuspend"
                   />
