@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Domain\Applications\Actions\RenderProxyDropIn;
 use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
+use Domain\Environments\Models\ProxyConfiguration;
 use Domain\Users\Models\User;
 use Foundation\Settings\ProxySettings;
 use Illuminate\Support\Arr;
@@ -167,6 +169,37 @@ it('turns suspend on with the settings and the visits file on stdin', function (
             'idle_command' => ['container' => 'hello-horizon', 'command' => 'php artisan podman:idle'],
             'visits' => '/home/blue/.local/state/pods/visits/hello.log',
         ]);
+});
+
+it('gives a proxy from Pods 1.x the drop-in that mounts the visits folder before turning suspend on', function () {
+    ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'local']);
+    $lpod = fakeLpod()->respond('pods-proxy files --json', proxyFilesFromPods1());
+
+    $this->actingAs($this->owner)
+        ->put(action([ApplicationSuspendController::class, 'update'], [$this->environment, 'hello']), suspendForm())
+        ->assertInertiaFlash('type', 'success');
+
+    $commands = collect($lpod->recorded())->pluck('arguments');
+    $write = ['pods-proxy', 'files', 'write', RenderProxyDropIn::Name, '--stdin', '--json'];
+    expect($commands->search($write, true))
+        ->toBeLessThan($commands->search(['pods-proxy', 'restart', '--json'], true))
+        ->and($commands->search(['pods-proxy', 'restart', '--json'], true))
+        ->toBeLessThan($commands->search(['hello', 'suspend', 'enable', '--stdin', '--json'], true));
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === $write
+        && str_contains((string) $input, 'Volume=%h/.local/state/pods/visits:/var/log/pods-visits:rw,z'));
+});
+
+it('leaves a proxy whose drop-in mounts the visits folder as it is', function () {
+    $configuration = ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'local']);
+    $lpod = fakeLpod()->respond('pods-proxy files --json', lpodFiles([RenderProxyDropIn::Name => app(RenderProxyDropIn::class)($configuration)]));
+
+    $this->actingAs($this->owner)
+        ->put(action([ApplicationSuspendController::class, 'update'], [$this->environment, 'hello']), suspendForm())
+        ->assertInertiaFlash('type', 'success');
+
+    expect(collect($lpod->recorded())->pluck('arguments'))
+        ->not->toContain(['pods-proxy', 'files', 'write', RenderProxyDropIn::Name, '--stdin', '--json'])
+        ->not->toContain(['pods-proxy', 'restart', '--json']);
 });
 
 it('sends no idle command when none is picked', function () {

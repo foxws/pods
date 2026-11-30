@@ -75,6 +75,49 @@ class ConfigureProxy
     }
 
     /**
+     * Writes the proxy's drop-in when the host's isn't what its settings give, and restarts a running proxy
+     * to pick it up. A proxy from Pods 1.x has none until its settings are saved, so it doesn't mount the
+     * visits folder: Caddy then logs visits inside its container, and nothing suspend paused wakes.
+     *
+     * @return bool whether it wrote the drop-in
+     *
+     * @throws LpodException
+     */
+    public function ensureDropIn(Environment $environment): bool
+    {
+        $this->importProxySettings->once($environment);
+
+        $configuration = $environment->proxyConfiguration()->first();
+
+        if ($configuration === null) {
+            return false;
+        }
+
+        $proxy = $this->lpod->proxyRoutes($environment);
+
+        if (! $proxy->installed) {
+            return false;
+        }
+
+        $files = $this->lpod->files($environment, InstallProxy::Application);
+        $dropIn = ($this->renderProxyDropIn)($configuration, $this->fileIn($files, RenderProxyDropIn::LpodName));
+
+        if ($this->fileIn($files, RenderProxyDropIn::Name) === $dropIn) {
+            return false;
+        }
+
+        $this->writeDropIn($environment, $dropIn, changed: true);
+
+        if ($proxy->running) {
+            $this->lpod->restartAndWait($environment, InstallProxy::Application);
+        }
+
+        $this->lpod->proxyChanged($environment);
+
+        return true;
+    }
+
+    /**
      * Gives the proxy its settings, such as when it's just installed and doesn't run yet.
      *
      * @throws LpodException
