@@ -17,8 +17,8 @@ use Illuminate\Support\Str;
  * never suggested: it barely uses anything, and a paused one skips tasks. Nor is a Vite dev server:
  * once it stops, Laravel looks for a production build, so the first page after a pause fails.
  * The containers to choose from are the application's container Quadlets but its main one, which
- * lpod never pauses, and the ones the main unit needs (Requires=, BindsTo= and the like), such as
- * its database: systemd would stop the application with them, so lpod refuses to pause them.
+ * lpod never pauses, and the ones another unit of the application needs (Requires=, BindsTo= and
+ * the like), such as its database: systemd would stop that unit with them, so lpod refuses them.
  */
 class SuggestSuspendSettings
 {
@@ -78,33 +78,36 @@ class SuggestSuspendSettings
     }
 
     /**
-     * The container Quadlets the main unit needs, by name: the ones its Quadlet names in one of Needs,
-     * such as Requires= or BindsTo=, and the ones those need in turn. systemd stops the main unit
-     * when one of them stops.
+     * The container Quadlets another unit of the application needs, by name: the ones the main
+     * Quadlet or another container Quadlet names in one of Needs, such as Requires= or BindsTo=.
+     * systemd stops a unit when one it needs stops, so pausing one would stop the other too, such as
+     * a pod's server with its database, which the pod itself doesn't need. Every Quadlet's own needs
+     * count, so a container needed through another one is too. lpod refuses the same, by what keeps
+     * running (foxws/lpod#115), but the dialog can't know which ones will be picked.
      *
      * @param  list<QuadletFileData>  $files
      * @return list<string>
      */
     protected function required(string $mainFileName, array $files): array
     {
-        $quadlets = array_map(fn (QuadletFileData $file): string => $file->name, $files);
-        $required = [];
-        $pending = [$mainFileName];
+        $quadlets = array_values(array_filter(
+            array_map(fn (QuadletFileData $file): string => $file->name, $files),
+            fn (string $name): bool => ! str_contains($name, '.d/') && ($name === $mainFileName || str_ends_with($name, '.container')),
+        ));
 
-        while (($fileName = array_shift($pending)) !== null) {
+        $required = [];
+
+        foreach ($quadlets as $fileName) {
             foreach ($this->dependencies($fileName, $files) as $unit) {
                 if (preg_match('/^(.+)\.(container|service)$/', $unit, $match) !== 1) {
                     continue;
                 }
 
-                $name = $match[1];
+                $quadlet = "{$match[1]}.container";
 
-                if (in_array($name, $required, true) || ! in_array("{$name}.container", $quadlets, true)) {
-                    continue;
+                if ($quadlet !== $fileName && in_array($quadlet, $quadlets, true) && ! in_array($match[1], $required, true)) {
+                    $required[] = $match[1];
                 }
-
-                $required[] = $name;
-                $pending[] = "{$name}.container";
             }
         }
 

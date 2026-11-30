@@ -20,7 +20,7 @@ return [
 
     'pods' => [
         'lpod_binary' => env('PODS_LPOD_BINARY', 'lpod'),
-        // The lpod release this Pods needs, which Update lpod installs; keep it the LPOD_REF of install.sh. A branch such as main installs that branch.
+        // The lpod release this Pods needs, which Update lpod installs; keep it the LPOD_REF of install.sh. A release or a pre-release, such as v4.4.0-rc.6: lpod installs releases only.
         'lpod_version' => env('PODS_LPOD_VERSION', 'v4.4.0-rc.6'),
         'cache_ttl' => (int) env('PODS_CACHE_TTL', 5),
         'ssh_directory' => env('PODS_SSH_DIRECTORY', storage_path('app/private/ssh')),
