@@ -666,3 +666,124 @@ it('refuses a repository with credentials in its URL', function (string $reposit
     'a token' => 'https://token@example.com/apps',
     'a password over SSH' => 'ssh://git:password@example.com/apps',
 ]);
+
+/**
+ * A development setup that mounts its checkout, and builds its image from it.
+ *
+ * @return array{manifest: string, files: list<array{name: string, content: string}>}
+ */
+function checkoutSource(): array
+{
+    return [
+        'manifest' => "volumes:\n  stry-dev-source:\n    label: Checkout\n    description: Your checkout of stry\n    build: stry-dev\n  stry-dev-data: {}\n",
+        'files' => [
+            ['name' => 'stry-dev.container', 'content' => "[Container]\nImage=stry-dev.build\nVolume=stry-dev-source.volume:/app\n"],
+            ['name' => 'stry-dev-source.volume', 'content' => "[Volume]\nType=none\nOptions=bind\nDevice=%h/projects/stry\n"],
+            ['name' => 'stry-dev-data.volume', 'content' => "[Volume]\n"],
+            ['name' => 'stry-dev.build', 'content' => "[Build]\nImageTag=localhost/stry-dev:latest\nSetWorkingDirectory=%h/projects/stry\nFile=%h/projects/stry/containers/Containerfile\n"],
+        ],
+    ];
+}
+
+it('asks for the folder of each bind volume its pods.yml names', function () {
+    fakeLpod()->respond('quadlet fetch *', new HostResult(0, json_encode(['contract' => 1, 'commit' => 'a41f9c2', ...checkoutSource()]), ''));
+
+    $this->actingAs($this->owner)
+        ->postJson(action(QuadletFetchController::class, $this->environment), [
+            'repository' => 'https://github.com/foxws/stry',
+            'reference' => 'main',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.manifest.volumes.0', ['name' => 'stry-dev-source', 'label' => 'Checkout', 'description' => 'Your checkout of stry', 'build' => 'stry-dev'])
+        ->assertJsonPath('data.folders', [[
+            'volume' => 'stry-dev-source',
+            'label' => 'Checkout',
+            'description' => 'Your checkout of stry',
+            'folder' => '%h/projects/stry',
+            'build' => 'stry-dev',
+        ]]);
+});
+
+it('refuses a pods.yml with a volume that is no Quadlet name', function () {
+    fakeLpod()->respond('quadlet fetch *', new HostResult(0, json_encode([...json_decode(lpodFixture('quadlet-fetch'), true), 'manifest' => "volumes:\n  '-rm': {}\n"]), ''));
+
+    $this->actingAs($this->owner)
+        ->postJson(action(QuadletFetchController::class, $this->environment), [
+            'repository' => 'https://github.com/foxws/quadlets',
+            'reference' => 'main',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.manifest', null)
+        ->assertJsonPath('data.manifest_error', fn (string $message) => str_contains($message, "isn't a valid volume name"));
+});
+
+it('moves a bind volume and its build to another folder before the units first start', function () {
+    $lpod = fakeLpod();
+    $source = checkoutSource();
+
+    $this->actingAs($this->owner)
+        ->post(action([QuadletController::class, 'store'], $this->environment), [
+            'application' => 'stry-dev',
+            'files' => $source['files'],
+            'source' => ['repository' => 'https://github.com/foxws/stry', 'reference' => 'main', 'manifest' => $source['manifest']],
+            'volumes' => [['name' => 'stry-dev-source', 'folder' => '~/Code/stry/']],
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('type', 'success');
+
+    $calls = collect($lpod->recorded())->map(fn (array $call): string => implode(' ', $call['arguments']));
+
+    expect($calls->filter(fn (string $call): bool => str_contains($call, 'install') || str_contains($call, 'files write') || str_contains($call, ' up '))->values()->all())->toBe([
+        'quadlet install stry-dev --stdin --json',
+        'stry-dev files write stry-dev-source.volume.d/folder.local.conf --stdin --json',
+        'stry-dev files write stry-dev.build.d/folder.local.conf --stdin --json',
+        'stry-dev up --no-block --json',
+    ]);
+
+    $lpod->assertRan(fn (array $arguments, ?string $input) => ($arguments[3] ?? null) === 'stry-dev-source.volume.d/folder.local.conf'
+        && $input === "# Written by Pods: the folder chosen for stry-dev-source when installing.\n[Volume]\nDevice=%h/Code/stry\n");
+    $lpod->assertRan(fn (array $arguments, ?string $input) => ($arguments[3] ?? null) === 'stry-dev.build.d/folder.local.conf'
+        && $input === "# Written by Pods: the folder chosen for stry-dev-source when installing.\n[Build]\nSetWorkingDirectory=%h/Code/stry\nFile=%h/Code/stry/containers/Containerfile\n");
+
+    expect($this->environment->installations()->sole()->checksums)->not->toHaveKey('stry-dev-source.volume.d/folder.local.conf');
+});
+
+it('writes no drop-in for the folder the Quadlet has already', function () {
+    $lpod = fakeLpod();
+    $source = checkoutSource();
+
+    $this->actingAs($this->owner)
+        ->post(action([QuadletController::class, 'store'], $this->environment), [
+            'application' => 'stry-dev',
+            'files' => $source['files'],
+            'source' => ['repository' => 'https://github.com/foxws/stry', 'reference' => 'main', 'manifest' => $source['manifest']],
+            'volumes' => [['name' => 'stry-dev-source', 'folder' => '%h/projects/stry']],
+        ])
+        ->assertSessionHasNoErrors();
+
+    $lpod->assertRan(['quadlet', 'install', 'stry-dev', '--start', '--stdin', '--json']);
+    expect(collect($lpod->recorded())->pluck('arguments')->contains(fn (array $arguments): bool => in_array('write', $arguments, true)))->toBeFalse();
+});
+
+it('refuses a folder for a volume the pods.yml does not ask about, or that is no folder', function (array $volume, string $field) {
+    $lpod = fakeLpod();
+    $source = checkoutSource();
+
+    $this->actingAs($this->owner)
+        ->post(action([QuadletController::class, 'store'], $this->environment), [
+            'application' => 'stry-dev',
+            'files' => $source['files'],
+            'source' => ['repository' => 'https://github.com/foxws/stry', 'reference' => 'main', 'manifest' => $source['manifest']],
+            'volumes' => [$volume],
+        ])
+        ->assertSessionHasErrors($field);
+
+    $lpod->assertNothingRan();
+})->with([
+    'a named volume' => [['name' => 'stry-dev-data', 'folder' => '%h/data'], 'volumes.0.name'],
+    'a volume the pods.yml does not name' => [['name' => 'stry-dev', 'folder' => '%h/data'], 'volumes.0.name'],
+    'a relative folder' => [['name' => 'stry-dev-source', 'folder' => 'Code/stry'], 'volumes.0.folder'],
+    'a folder out of its parent' => [['name' => 'stry-dev-source', 'folder' => '%h/../etc'], 'volumes.0.folder'],
+    'another specifier' => [['name' => 'stry-dev-source', 'folder' => '%t/stry'], 'volumes.0.folder'],
+    'a new line' => [['name' => 'stry-dev-source', 'folder' => "%h/stry\nExec=reboot"], 'volumes.0.folder'],
+]);

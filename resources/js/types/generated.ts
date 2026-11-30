@@ -295,6 +295,7 @@ export type ManifestData = {
   suspend: ManifestSuspendData | null
   routes: ManifestRouteData[]
   timers: ManifestTimerData[]
+  volumes: ManifestVolumeData[]
 }
 export type ManifestRouteData = {
   role: string
@@ -346,6 +347,17 @@ export type ManifestTimerData = {
   persistent: boolean | null
   randomized_delay_sec: string | null
   timeout_start_sec: string | null
+}
+export type ManifestVolumeData = {
+  name: string
+  label: string | null
+  description: string | null
+  build: string | null
+}
+export type MountedFileData = {
+  path: string
+  host: string
+  content: string
 }
 export type NetworkData = {
   name: string
@@ -439,6 +451,7 @@ export type QuadletSourceData = {
   manifest_error: string | null
   manifest_yaml: string | null
   manifest_path: string | null
+  folders: VolumeFolderData[]
 }
 export type QuadletType = 'container' | 'pod' | 'volume' | 'network' | 'kube' | 'image' | 'build'
 export type ReachableUpstreamData = {
@@ -561,3 +574,10 @@ export type VolumeExportData = {
   finished_at: string | null
 }
 export type VolumeExportStatus = 'pending' | 'running' | 'completed' | 'failed'
+export type VolumeFolderData = {
+  volume: string
+  label: string
+  description: string | null
+  folder: string
+  build: string | null
+}

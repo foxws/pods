@@ -90,6 +90,7 @@ export type {
   ManifestSourceData,
   ManifestSuspendData,
   ManifestTimerData,
+  ManifestVolumeData,
   NetworkData,
   NotificationData,
   NotificationLevel,
@@ -116,6 +117,7 @@ export type {
   UpstreamReach,
   VolumeExportData,
   VolumeExportStatus,
+  VolumeFolderData,
 } from '@/types/generated'
 
 /**

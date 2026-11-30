@@ -18,8 +18,8 @@ const time = (value: string): string => new Date(value).toLocaleTimeString(undef
 
 <template>
   <pre class="overflow-x-auto p-4 font-mono text-xs leading-5"><template
-    v-for="entry in entries"
-    :key="`${entry.time}-${entry.message}`"
+    v-for="(entry, index) in entries"
+    :key="index"
   ><span class="text-muted">{{ time(entry.time) }}</span> <span class="text-primary">{{ entry.unit }}</span> <span :class="priorityClass(entry.priority)">{{ entry.message }}</span>
 </template></pre>
 </template>

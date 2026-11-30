@@ -20,6 +20,11 @@ export type DerivedSecretInput = { name: string; from: string; key: string }
 export type RouteInput = { role: string; host: string; upstream: string; main: boolean; via: string | null }
 
 /**
+ * Another folder on the host for a bind volume pods.yml asks a folder for, such as ~/Code/stry.
+ */
+export type VolumeInput = { name: string; folder: string }
+
+/**
  * Where fetched files came from, with the pods.yml, so Pods can keep it with the installed application.
  */
 export type InstallSourceInput = {
@@ -46,6 +51,7 @@ export function useQuadletInstall(environment: MaybeRefOrGetter<EnvironmentData>
     edit: boolean
     restart: boolean
     routes: RouteInput[]
+    volumes: VolumeInput[]
   }>({
     application: '',
     files: [],
@@ -57,6 +63,7 @@ export function useQuadletInstall(environment: MaybeRefOrGetter<EnvironmentData>
     edit: false,
     restart: false,
     routes: [],
+    volumes: [],
   })
 
   const liveVisit = useLiveVisit()

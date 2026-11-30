@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Domain\Quadlets\DataObjects\ManifestData;
 use Domain\Quadlets\DataObjects\ManifestSetupStepData;
+use Domain\Quadlets\DataObjects\VolumeFolderData;
 
 /**
  * The containers a manifest names, by their Quadlet's name, for its steps, suspend and routes.
@@ -32,6 +33,24 @@ it('reads the pods.yml of Pods\' own units and names only containers they have',
     'production' => ['pods.yml', 'containers/quadlets/production'],
     'development' => ['containers/quadlets/development/pods.yml', 'containers/quadlets/development'],
 ]);
+
+it('asks for the folder of the development checkout, and moves the build with it', function () {
+    $directory = base_path('containers/quadlets/development');
+    $files = collect(scandir($directory) ?: [])
+        ->filter(fn (string $name): bool => is_file("{$directory}/{$name}"))
+        ->map(fn (string $name): array => ['name' => $name, 'content' => (string) file_get_contents("{$directory}/{$name}")])
+        ->values()
+        ->all();
+
+    $folders = VolumeFolderData::fromFiles(ManifestData::fromYaml((string) file_get_contents("{$directory}/pods.yml")), $files);
+
+    expect($folders)->toHaveCount(1)
+        ->and($folders[0]->folder)->toBe('%h/projects/pods')
+        ->and(array_column($folders[0]->dropIns('~/code/pods', $files), 'content', 'name'))->toBe([
+            'pods-dev-source.volume.d/folder.local.conf' => "# Written by Pods: the folder chosen for pods-dev-source when installing.\n[Volume]\nDevice=%h/code/pods\n",
+            'pods-dev.build.d/folder.local.conf' => "# Written by Pods: the folder chosen for pods-dev-source when installing.\n[Build]\nSetWorkingDirectory=%h/code/pods\nFile=%h/code/pods/containers/runtimes/development/Containerfile\nIgnoreFile=%h/code/pods/containers/runtimes/development/dockerignore\n",
+        ]);
+});
 
 it('offers the source directories that exist', function () {
     $manifest = ManifestData::fromYaml((string) file_get_contents(base_path('pods.yml')));
