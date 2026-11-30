@@ -26,21 +26,15 @@ LPOD_REF="${LPOD_REF:-v4.2.0}"
 REPOSITORY="https://github.com/foxws/pods"
 LPOD_REPOSITORY="https://github.com/foxws/lpod"
 LPOD_RAW="https://raw.githubusercontent.com/foxws/lpod"
-CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-QUADLET_DIR="${CONFIG_HOME}/containers/systemd"
-PROXY_CONFIG="${CONFIG_HOME}/pods-proxy"
 BIN_DIR="${HOME}/.local/bin"
 DEFAULT_PORT=9393
 LOCAL_PORT=""
 LPOD="${BIN_DIR}/lpod"
 
-IDLE=""
-IDLE_LISTEN=127.0.0.1
 PODS=true
 AUTHORIZED_KEY=""
 PROXY=false
 HOST=""
-KEEP_ROUTES=false
 HTTP_PORT=80
 HTTPS_PORT=443
 BEHIND_PROXY=false
@@ -50,7 +44,7 @@ OWNER_NAME="${PODS_OWNER_NAME:-}"
 OWNER_EMAIL="${PODS_OWNER_EMAIL:-}"
 SETUP_CODE=""
 
-WORK=""
+UNITS=""
 
 usage() {
     cat <<'EOF'
@@ -69,11 +63,7 @@ Usage: install.sh [options]
                         e.g. 28080,28443 on a host shared with other users
   --behind-proxy        Another proxy in front handles HTTPS: the Pods proxy serves plain HTTP
   --port PORT           The port Pods listens on, on 127.0.0.1 (default 9393, or the one an
-                        existing install has). Behind the proxy, its socket listens on every
-                        address
-  --no-idle             Keep Pods running all the time, instead of starting it on the first
-                        request and stopping it after 10 minutes without one
-  --idle                Let Pods sleep again after an install with --no-idle
+                        existing install has)
   --name NAME           With --email and PODS_OWNER_PASSWORD, create the owner here
   --email EMAIL         instead of on Pods' setup page
   --uninstall           Remove Pods (and with --proxy, the proxy). Keeps its data
@@ -84,18 +74,15 @@ Environment: PODS_REF (default v1.5.1) and LPOD_REF (default v4.2.0) pick the
 versions to install. PODS_OWNER_PASSWORD is the owner's password, with --name
 and --email, for unattended installs.
 
-Running this again keeps the install's setup: its port, whether Pods sleeps,
-and the proxy with Pods' route as set in Pods. Options given again change it.
+Running this again keeps the install's setup: its port, and the proxy with
+its settings and Pods' route as set in Pods. Options given again change the
+port; the proxy's settings are changed in Pods.
 To update, run pods-update (in ~/.local/bin), which runs the newest release's
 install.sh with the options you give it.
 
 Pods listens on 127.0.0.1:9393 (or --port) only. Reach it on this machine,
-or through an SSH tunnel: ssh -L 9393:127.0.0.1:9393 HOST
-Like cockpit.socket, a socket listens there and starts Pods on the first
-request, and Pods stops again when nobody uses it (unless --no-idle). With
-a route through the proxy (--proxy, or one set in Pods), the socket listens
-on every address instead, since the proxy container can't reach 127.0.0.1:
-block the port in the host's firewall to keep Pods off your network.
+through an SSH tunnel (ssh -L 9393:127.0.0.1:9393 HOST), or through the
+proxy (--proxy --host), which reaches its container on pods.network.
 
 lpod is installed (or upgraded, when it's older) at LPOD_REF. A git checkout
 of lpod, or a build of a branch (lpod self-update main), is kept.
@@ -105,13 +92,6 @@ EOF
 info() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
 fail() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
-
-cleanup() {
-    if [ -n "$WORK" ]; then
-        rm -rf "$WORK"
-    fi
-}
-trap cleanup EXIT
 
 parse_arguments() {
     while [ $# -gt 0 ]; do
@@ -126,8 +106,7 @@ parse_arguments() {
                 ;;
             --behind-proxy) BEHIND_PROXY=true ;;
             --port) LOCAL_PORT="${2:-}"; shift ;;
-            --no-idle) IDLE=false ;;
-            --idle) IDLE=true ;;
+            --no-idle|--idle) warn "$1 is gone: Pods runs all the time since 2.0, and lpod no longer runs on demand." ;;
             --no-pods) PODS=false ;;
             --authorized-key) AUTHORIZED_KEY="${2:-}"; shift ;;
             --name) OWNER_NAME="${2:-}"; shift ;;
@@ -156,9 +135,8 @@ parse_arguments() {
         fail "--proxy needs --host with the hostname Pods is reached at, e.g. --host pods.example.com"
     fi
 
-    # The on-demand socket gives Pods this port + 10000.
-    if [ -n "$LOCAL_PORT" ] && { ! [[ "$LOCAL_PORT" =~ ^[1-9][0-9]{0,4}$ ]] || [ "$LOCAL_PORT" -lt 1024 ] || [ "$LOCAL_PORT" -gt 55535 ]; }; then
-        fail "--port takes a port number from 1024 to 55535, e.g. --port 9393"
+    if [ -n "$LOCAL_PORT" ] && { ! [[ "$LOCAL_PORT" =~ ^[1-9][0-9]{0,4}$ ]] || [ "$LOCAL_PORT" -lt 1024 ] || [ "$LOCAL_PORT" -gt 65535 ]; }; then
+        fail "--port takes a port number from 1024 to 65535, e.g. --port 9393"
     fi
 
     for port in "$HTTP_PORT" "$HTTPS_PORT"; do
@@ -185,9 +163,9 @@ check_requirements() {
 # Checks the host with lpod's doctor, once lpod is installed: Podman and
 # Quadlet, cgroups, the systemd user manager, lingering, subordinate IDs,
 # the ports and the rest it knows, with how to fix each problem. A failing
-# check stops here, and a warning is shown. Then what only Pods needs: tar
-# and catatonit for its units (RunInit=true), and an SSH server to reach
-# the host through.
+# check stops here, and a warning is shown. Then what only Pods needs:
+# catatonit for its units (RunInit=true), and an SSH server to reach the
+# host through.
 check_host() {
     local report
     report="$("$LPOD" doctor --json 2> /dev/null || true)"
@@ -210,7 +188,6 @@ check_host() {
     fi
 
     if [ "$PODS" = true ]; then
-        command -v tar > /dev/null 2>&1 || fail "tar is required. Install it first."
         has_container_init || fail "Podman's container init (catatonit) is required: Pods' units use RunInit=true. Install the catatonit package first."
     fi
 
@@ -325,12 +302,13 @@ install_lpod() {
     fetch_lpod
 }
 
+# Pods' units of PODS_REF, fetched from its repository by lpod, which checks
+# every path and refuses symlinks, as for any repository: the files of
+# containers/quadlets/production as JSON, for quadlet install.
 fetch_units() {
-    WORK="$(mktemp -d)"
-
     info "Fetching Pods' units (${PODS_REF})..."
-    curl -fsSL "${REPOSITORY}/archive/${PODS_REF}.tar.gz" \
-        | tar -xz -C "$WORK" --strip-components=1 --wildcards '*/containers/quadlets/production' '*/containers/proxy'
+    UNITS="$("$LPOD" quadlet fetch "$REPOSITORY" --ref "$PODS_REF" --path containers/quadlets/production --json)" \
+        || fail "lpod couldn't fetch Pods' units at ${PODS_REF}."
 }
 
 # Reverb, which tells open pages when Pods changes a host. Pods reaches it
@@ -371,7 +349,7 @@ add_reverb_env() {
         reverb_env
     } > "$file"
 
-    podman secret create --replace pods-env "$file" > /dev/null
+    "$LPOD" secret create pods-env --stdin --replace --json < "$file" > /dev/null
     rm -f "$file"
 }
 
@@ -396,14 +374,19 @@ use_queue_worker() {
         echo "QUEUE_CONNECTION=database"
     } > "$file"
 
-    podman secret create --replace pods-env "$file" > /dev/null
+    "$LPOD" secret create pods-env --stdin --replace --json < "$file" > /dev/null
     rm -f "$file"
+}
+
+# Whether the secret NAME is on the host.
+has_secret() {
+    "$LPOD" secrets --json 2> /dev/null | jq -e --arg name "$1" 'any(.secrets[]; .name == $name)' > /dev/null 2>&1
 }
 
 # The app's .env, as the pods-env secret. It's only created once: run with
 # --uninstall --purge to start over.
 create_env_secret() {
-    if podman secret exists pods-env 2> /dev/null; then
+    if has_secret pods-env; then
         info "The pods-env secret exists; keeping it."
         add_reverb_env
         use_queue_worker
@@ -419,11 +402,8 @@ create_env_secret() {
 
     info "Creating the pods-env secret..."
 
-    local file
-    file="$(mktemp)"
-    chmod 600 "$file"
-
-    cat > "$file" <<EOF
+    {
+        cat <<ENV
 APP_NAME=Pods
 APP_ENV=production
 APP_KEY=base64:$(head -c 32 /dev/urandom | base64)
@@ -440,43 +420,41 @@ MAIL_MAILER=log
 OCTANE_SERVER=frankenphp
 PODS_LOCAL_SSH_HOST=host.containers.internal
 PODS_LOCAL_SSH_USER=${USER}
-EOF
-    reverb_env >> "$file"
-
-    podman secret create pods-env "$file" > /dev/null
-    rm -f "$file"
+ENV
+        reverb_env
+    } | "$LPOD" secret create pods-env --stdin --json > /dev/null
 }
 
+# Installs Pods' units as the application pods, pulls its image, and
+# (re)starts it, waiting for systemd: lpod's quadlet install, image pull
+# and restart, with the port's drop-in in between.
 install_pods() {
     info "Installing Pods' units..."
-    podman quadlet install --replace --application=pods "${WORK}/containers/quadlets/production" > /dev/null
+    jq '{files: .files}' <<< "$UNITS" | "$LPOD" quadlet install pods --stdin --replace --json > /dev/null
+
+    local image
+    image="$(jq -r '.files[] | select(.name == "pods.container") | .content' <<< "$UNITS" | sed -n 's/^Image=//p' | tail -n 1)"
 
     info "Pulling the Pods image..."
-    podman pull --quiet "$(sed -n 's/^Image=//p' "${WORK}/containers/quadlets/production/pods.container")" > /dev/null
+    "$LPOD" image pull "$image" --json > /dev/null
 
     publish_port
 
     info "Starting Pods..."
-    systemctl --user daemon-reload
-    systemctl --user restart pods.service
+    "$LPOD" pods restart --json > /dev/null || fail "Pods didn't start. See: journalctl --user -u pods -n 50"
+}
 
-    local tries=0
-    until systemctl --user is-active --quiet pods.service; do
-        tries=$((tries + 1))
-
-        if [ "$tries" -gt 150 ] || systemctl --user is-failed --quiet pods.service; then
-            fail "Pods didn't start. See: journalctl --user -u pods -n 50"
-        fi
-
-        sleep 2
-    done
+# The files of Pods' application, its Quadlets and their drop-ins, as JSON,
+# or nothing before it's installed.
+pods_files() {
+    "$LPOD" pods files --json 2> /dev/null || true
 }
 
 # The port an earlier install publishes Pods on: the on-demand socket's,
-# else the last PublishPort= of its unit and drop-ins. Run it before the
-# install replaces the unit.
+# from Pods 1.x, else the last PublishPort= of its unit and drop-ins. Run it
+# before the install replaces the unit.
 installed_port() {
-    local status unit_path
+    local status
 
     status="$("$LPOD" pods ondemand status --json 2> /dev/null || true)"
 
@@ -486,135 +464,44 @@ installed_port() {
         return
     fi
 
-    unit_path="$(podman quadlet list --format json 2> /dev/null | jq -r 'first(.[] | select(.Name == "pods.container") | .Path) // empty' 2> /dev/null || true)"
-
-    if [ -z "$unit_path" ] || [ ! -f "$unit_path" ]; then
-        return
-    fi
-
-    # Without drop-ins the glob stays as it is, and cat fails on it, which
-    # would end install.sh under pipefail; so only existing files are read.
-    local file
-
-    for file in "$unit_path" "${unit_path}.d"/*.conf; do
-        if [ -f "$file" ]; then
-            cat "$file"
-        fi
-    done | sed -n 's/^PublishPort=127\.0\.0\.1:\([0-9]*\):8000$/\1/p' | tail -n 1
+    pods_files | jq -r '.files[]? | select(.name == "pods.container" or (.name | startswith("pods.container.d/"))) | .content' 2> /dev/null \
+        | sed -n 's/^PublishPort=127\.0\.0\.1:\([0-9]*\):8000$/\1/p' | tail -n 1
 }
 
 # The unit publishes the default port; another one goes in a drop-in, which
-# resets PublishPort= first. lpod's on-demand drop-in sorts after it.
+# resets PublishPort= first.
 publish_port() {
-    local unit_path dropin
-    unit_path="$(podman quadlet list --format json | jq -r 'first(.[] | select(.Name == "pods.container") | .Path) // empty')"
-    dropin="${unit_path}.d/install-port.conf"
+    local dropin=pods.container.d/install-port.conf
 
     if [ "$LOCAL_PORT" = "$DEFAULT_PORT" ]; then
-        rm -f "$dropin"
-        rmdir "${unit_path}.d" 2> /dev/null || true
+        if pods_files | jq -e --arg name "$dropin" 'any(.files[]?; .name == $name)' > /dev/null 2>&1; then
+            "$LPOD" pods files remove "$dropin" --json > /dev/null
+        fi
 
         return
     fi
 
-    mkdir -p "${unit_path}.d"
-    printf '# Written by install.sh --port.\n[Container]\nPublishPort=\nPublishPort=127.0.0.1:%s:8000\n' "$LOCAL_PORT" > "$dropin"
+    printf '# Written by install.sh --port.\n[Container]\nPublishPort=\nPublishPort=127.0.0.1:%s:8000\n' "$LOCAL_PORT" \
+        | "$LPOD" pods files write "$dropin" --stdin --json > /dev/null
 }
 
-# Whether Pods has a route through the proxy, so the proxy has to reach
-# its socket.
-has_routes() {
-    "$LPOD" pods routes --json 2> /dev/null | jq -e '.routes | length > 0' > /dev/null 2>&1
-}
-
-# Whether an earlier install.sh installed Pods for this user.
+# Whether an application is installed for this user, such as pods-proxy.
 is_installed() {
-    podman quadlet list --format json 2> /dev/null | jq -e 'any(.[]; .Name == "pods.container")' > /dev/null 2>&1
+    "$LPOD" apps --json 2> /dev/null | jq -e --arg name "$1" 'any(.applications[]; .name == $name)' > /dev/null 2>&1
 }
 
-# Whether the Pods proxy is installed for this user, by install.sh or Pods.
-has_proxy() {
-    podman quadlet list --format json 2> /dev/null | jq -e 'any(.[]; .Name == "pods-proxy.container")' > /dev/null 2>&1
-}
-
-# The hostname of Pods' main route through the proxy, if it has one.
-routed_host() {
-    "$LPOD" pods routes --json 2> /dev/null | jq -r 'first(.routes[] | select(.main) | .host) // empty' 2> /dev/null || true
-}
-
-# Running this again keeps what the earlier install set up, unless the
-# options say otherwise: Pods sleeps when it did, and an installed proxy is
-# updated with the route Pods has, which may have been edited in Pods since.
-# Run it before disable_idle.
-keep_setup() {
-    if ! is_installed; then
-        IDLE="${IDLE:-true}"
-
-        return
-    fi
-
-    if [ -z "$IDLE" ]; then
-        if is_idle; then
-            IDLE=true
-        else
-            IDLE=false
-        fi
-    fi
-
-    if [ "$PROXY" = false ] && has_proxy; then
-        HOST="$(routed_host)"
-
-        if [ -n "$HOST" ]; then
-            PROXY=true
-            KEEP_ROUTES=true
-        fi
-    fi
-}
-
-# Whether Pods runs on demand now, from an earlier install.
-is_idle() {
+# Whether Pods runs on demand, from Pods 1.x: lpod 4 has on-demand, and 5 no
+# longer does, so this is false there.
+is_on_demand() {
     "$LPOD" pods ondemand status --json 2> /dev/null | jq -e '.ondemand.enabled' > /dev/null 2>&1
 }
 
-# An on-demand Pods only starts through its socket, so run it normally while
-# installing, and let enable_idle put the socket back at the end.
-disable_idle() {
-    if is_idle; then
-        info "Running Pods normally while it's updated..."
+# Pods runs all the time since 2.0, so an on-demand Pods from 1.x goes back
+# to a normal one, before its units are replaced.
+turn_off_on_demand() {
+    if is_on_demand; then
+        info "Running Pods all the time, which it does since 2.0, instead of on demand..."
         "$LPOD" pods ondemand disable --json > /dev/null
-    fi
-}
-
-# Like cockpit.socket: lpod's socket listens on 127.0.0.1:PORT and starts
-# Pods on the first request, and Pods (published on 127.0.0.1:PORT+10000 then)
-# stops after 10 minutes without one. The scheduler only runs at 01:00 UTC,
-# when Pods' daily housekeeping is due (routes/console.php). The queue worker
-# keeps running while Pods sleeps, so an export finishes, and lpod's idle
-# check stops it once the queue is empty.
-#
-# Behind the proxy, the socket listens on every address: the proxy container
-# reaches the host as host.containers.internal, which isn't 127.0.0.1, and
-# lpod points Pods' route there, so a request through the proxy wakes Pods.
-# A unix socket doesn't work instead, since SELinux doesn't let a container
-# connect to a socket the user's systemd holds, and a user's socket units
-# can't limit who connects (IPAddressAllow= needs a system unit).
-enable_idle() {
-    info "Letting Pods sleep when nobody uses it..."
-
-    if ! "$LPOD" pods ondemand enable --json \
-        ${IDLE_LISTEN:+--listen "$IDLE_LISTEN"} --port "$LOCAL_PORT" --app-port 8000 \
-        --worker pods-queue --idle-container pods-queue --idle-user docker \
-        --idle-command "php -d variables_order=EGPCS /app/artisan pods:queue-idle" \
-        --schedule pods-schedule --schedule-at 01:00 \
-        --schedule-env "APP_COMMAND=php -d variables_order=EGPCS /app/artisan schedule:run" > /dev/null; then
-        warn "Pods runs all the time instead. Update lpod (lpod self-update) and run this again, or pass --no-idle."
-        IDLE=false
-
-        return
-    fi
-
-    if [ -z "$IDLE_LISTEN" ]; then
-        warn "So the proxy can wake Pods, its socket listens on port ${LOCAL_PORT} on every address. Block that port in the host's firewall to keep Pods off your network, or pass --no-idle."
     fi
 }
 
@@ -623,11 +510,11 @@ enable_idle() {
 install_update_command() {
     mkdir -p "$BIN_DIR"
 
-    cat > "${BIN_DIR}/pods-update" <<'EOF'
+    cat > "${BIN_DIR}/pods-update" <<'UPDATE'
 #!/usr/bin/env bash
 # Written by Pods' install.sh. Updates Pods to its newest release (or to
 # PODS_REF), keeping this install's setup. Options go to install.sh, such as
-# pods-update --no-idle; "pods-update --help" lists them.
+# pods-update --port 9494; "pods-update --help" lists them.
 set -euo pipefail
 
 ref="${PODS_REF:-}"
@@ -637,7 +524,7 @@ if [ -z "$ref" ]; then
 fi
 
 if [ -z "$ref" ]; then
-    echo "error: Pods' newest release wasn't found. Name one, e.g. PODS_REF=v1.5.1 pods-update" >&2
+    echo "error: Pods' newest release wasn't found. Name one, e.g. PODS_REF=v2.0.0 pods-update" >&2
     exit 1
 fi
 
@@ -647,13 +534,31 @@ trap 'rm -f "$script"' EXIT
 curl -fsSL "https://raw.githubusercontent.com/foxws/pods/${ref}/install.sh" -o "$script" 2> /dev/null \
     || { echo "error: Pods has no release or branch ${ref}." >&2; exit 1; }
 PODS_REF="$ref" bash "$script" "$@"
-EOF
+UPDATE
 
     chmod 755 "${BIN_DIR}/pods-update"
 }
 
+# Runs a command in Pods' container as its user, through lpod, and prints
+# what it printed. With ARTISAN_INPUT set, the command reads it on stdin, so
+# a password never shows in the arguments. Its exit code is the command's.
+pods_exec() {
+    local result
+
+    if [ -n "${ARTISAN_INPUT:-}" ]; then
+        result="$(printf '%s' "$ARTISAN_INPUT" | "$LPOD" container systemd-pods exec --stdin --user docker --json -- "$@")" || return 1
+    else
+        result="$("$LPOD" container systemd-pods exec --user docker --json -- "$@")" || return 1
+    fi
+
+    jq -j '.stdout' <<< "$result"
+    jq -j '.stderr' <<< "$result" >&2
+
+    return "$(jq -r '.exit_code' <<< "$result")"
+}
+
 artisan() {
-    podman exec -i --user docker systemd-pods php artisan "$@"
+    pods_exec php artisan "$@"
 }
 
 # Adds a public key to this user's authorized_keys, once.
@@ -684,9 +589,9 @@ connect_local_host() {
     info "Setting up Pods' SSH key and the local environment..."
     artisan pods:install --no-interaction > /dev/null 2>&1 || true
 
-    authorize_key "$(podman exec --user docker systemd-pods cat /app/storage/app/private/ssh/id_ed25519.pub)"
+    authorize_key "$(pods_exec cat /app/storage/app/private/ssh/id_ed25519.pub 2> /dev/null)"
 
-    artisan pods:install --no-interaction || warn "The local environment isn't connected yet. Fix the problem above, then run: podman exec --user docker systemd-pods php artisan pods:verify"
+    artisan pods:install --no-interaction || warn "The local environment isn't connected yet. Fix the problem above, then run: lpod container systemd-pods exec --user docker -- php artisan pods:verify"
 }
 
 # Without --name, --email and PODS_OWNER_PASSWORD, the owner is created on
@@ -705,65 +610,40 @@ create_owner() {
     fi
 
     info "Creating the owner..."
-    printf '%s' "$PODS_OWNER_PASSWORD" | artisan users:create --super-admin --no-interaction --name="$OWNER_NAME" --email="$OWNER_EMAIL" --password-stdin
+    ARTISAN_INPUT="$PODS_OWNER_PASSWORD" artisan users:create --super-admin --no-interaction --name="$OWNER_NAME" --email="$OWNER_EMAIL" --password-stdin
 }
 
+# The proxy is Pods' to set up, as in the Proxy section of a host's settings:
+# Pods installs it, gives it its settings (the first time only, so what was
+# changed in Pods since stays), and routes --host to itself while it has no
+# routes yet. "pods:proxy" does it, inside Pods.
 install_proxy() {
-    info "Installing the Pods proxy..."
+    info "Setting up the Pods proxy..."
 
-    local units="${WORK}/proxy-units"
-    mkdir -p "$units"
-    cp "${WORK}/containers/proxy/"*.container "${WORK}/containers/proxy/"*.volume "$units/"
-    podman quadlet install --replace --application=pods-proxy "$units" > /dev/null
+    local mode=letsencrypt
 
-    mkdir -p "${PROXY_CONFIG}/sites" "${QUADLET_DIR}/pods-proxy.container.d"
-
-    # The proxy's ports and certificates. lpod writes them the first time;
-    # after that they're changed in the Proxy section of the host's settings
-    # in Pods, so running this again keeps them. A proxy installed by an older
-    # install.sh keeps its install.conf until those settings are saved...
-    if [ ! -f "${PROXY_CONFIG}/Caddyfile" ]; then
-        local mode=letsencrypt
-
-        if [ "$BEHIND_PROXY" = true ]; then
-            mode=http
-        fi
-
-        jq -n --arg mode "$mode" --argjson http "$HTTP_PORT" --argjson https "$HTTPS_PORT" \
-            '{mode: $mode, http_port: $http, https_port: $https}' | "$LPOD" proxy settings set --stdin --json > /dev/null
-    elif [ ! -f "${QUADLET_DIR}/pods-proxy.container.d/lpod-proxy.conf" ]; then
-        {
-            echo "# Written by Pods' install.sh: the proxy's ports and scheme."
-            echo "[Container]"
-            echo "PublishPort=${HTTP_PORT}:80"
-            echo "PublishPort=${HTTPS_PORT}:443"
-            echo "PublishPort=${HTTPS_PORT}:443/udp"
-
-            if [ "$BEHIND_PROXY" = true ]; then
-                echo "Environment=PROXY_SCHEME=http"
-            fi
-        } > "${QUADLET_DIR}/pods-proxy.container.d/install.conf"
+    if [ "$BEHIND_PROXY" = true ]; then
+        mode=http
     fi
 
-    if [ "$KEEP_ROUTES" = false ]; then
-        route_pods
-    fi
-
-    systemctl --user daemon-reload
-    systemctl --user restart pods-proxy.service
+    artisan pods:proxy --no-interaction --mode="$mode" --http-port="$HTTP_PORT" --https-port="$HTTPS_PORT" --host="$HOST" \
+        || warn "The proxy isn't set up yet. Fix the problem above, then set it up in the host's settings in Pods."
 }
 
-# Pods' own hostname is a route of the application pods, like any other's:
-# lpod writes it into the proxy's sites and joins the proxy to pods.network,
-# and it's edited on the pods application's page in Pods from then on. An
-# older install.sh wrote sites/pods.Caddyfile and a pods.conf drop-in instead.
-route_pods() {
-    rm -f "${QUADLET_DIR}/pods-proxy.container.d/pods.conf" "${PROXY_CONFIG}/sites/pods.Caddyfile"
+# Takes Pods' routes off the proxy, when there's one: its site file and the
+# drop-in that joins pods.network, which would keep the proxy from starting
+# once that network is gone. Pods kept them in its own database, which goes
+# with it.
+remove_pods_routes() {
+    is_installed pods-proxy || return 0
 
-    if ! jq -n --arg host "$HOST" \
-        '{routes: [{role: "app", host: $host, upstream: "systemd-pods:8000", main: true}]}' \
-        | "$LPOD" pods routes set --stdin --json > /dev/null; then
-        warn "lpod didn't route ${HOST} to Pods. Set the route on the pods application's page in Pods."
+    "$LPOD" pods-proxy mount remove /etc/caddy/sites/pods.Caddyfile /etc/caddy/sites/pods.caddy --json > /dev/null 2>&1 || true
+
+    if "$LPOD" pods-proxy files --json 2> /dev/null | jq -e 'any(.files[]?; .name == "pods-proxy.container.d/pods-routes-pods.conf")' > /dev/null 2>&1; then
+        "$LPOD" pods-proxy files remove pods-proxy.container.d/pods-routes-pods.conf --json > /dev/null 2>&1 || true
+        "$LPOD" pods-proxy restart --no-block --json > /dev/null 2>&1 || true
+    else
+        "$LPOD" pods-proxy reload --json > /dev/null 2>&1 || true
     fi
 }
 
@@ -774,48 +654,31 @@ uninstall() {
         LPOD="$(command -v lpod)"
     fi
 
-    if [ -x "$LPOD" ] && is_idle; then
-        "$LPOD" pods ondemand disable --json > /dev/null 2>&1 || true
+    [ -x "$LPOD" ] || fail "lpod isn't installed, so this can't remove Pods. Install lpod first, or remove Pods' Quadlets with podman quadlet rm."
+
+    turn_off_on_demand
+    remove_pods_routes
+
+    local remove=(pods remove --json)
+
+    if [ "$PURGE" = true ]; then
+        remove+=(--volumes --secrets)
     fi
 
-    systemctl --user stop pods.service pods-schedule.service pods-reverb.service pods-queue.service 2> /dev/null || true
+    "$LPOD" "${remove[@]}" > /dev/null || warn "lpod couldn't remove all of Pods. See: lpod pods files --json"
 
-    local unit_path
-    unit_path="$(podman quadlet list --format json 2> /dev/null | jq -r 'first(.[] | select(.Name == "pods.container") | .Path) // empty' 2> /dev/null || true)"
-
-    if [ -n "$unit_path" ]; then
-        rm -f "${unit_path}.d/install-port.conf"
-    fi
-
-    podman quadlet rm --force --recursive pods.container > /dev/null 2>&1 || true
-
-    if [ -x "$LPOD" ]; then
-        "$LPOD" pods routes remove --json > /dev/null 2>&1 || true
-    fi
-
-    rm -f "${QUADLET_DIR}/pods-proxy.container.d/pods.conf" "${PROXY_CONFIG}/sites/pods.Caddyfile"
-
-    if [ "$PROXY" = true ]; then
+    if [ "$PROXY" = true ] && is_installed pods-proxy; then
         info "Removing the Pods proxy..."
-        systemctl --user stop pods-proxy.service 2> /dev/null || true
-        podman quadlet rm --force --recursive pods-proxy.container > /dev/null 2>&1 || true
-        rm -f "${QUADLET_DIR}/pods-proxy.container.d/install.conf" "${QUADLET_DIR}/pods-proxy.container.d/lpod-proxy.conf"
-    elif systemctl --user is-active --quiet pods-proxy.service 2> /dev/null; then
-        systemctl --user daemon-reload
-        systemctl --user restart pods-proxy.service
+        "$LPOD" pods-proxy remove --json > /dev/null || warn "lpod couldn't remove all of the proxy."
     fi
 
     if [ "$PURGE" = true ]; then
-        info "Removing Pods' data and the pods-env secret..."
-        podman volume rm pods-data > /dev/null 2>&1 || true
-        podman secret rm pods-env > /dev/null 2>&1 || true
+        info "Removed Pods' data (the pods-data volume) and the pods-env secret."
     else
         info "Kept Pods' data (the pods-data volume) and the pods-env secret. Add --purge to remove them."
     fi
 
     rm -f "${BIN_DIR}/pods-update"
-
-    systemctl --user daemon-reload
 }
 
 # With --no-pods: lpod and the key only, for a Pods elsewhere to manage this
@@ -871,15 +734,7 @@ main() {
         warn "Pods moves from port $(installed_port) to ${LOCAL_PORT}. The APP_URL in the pods-env secret still has the old one."
     fi
 
-    keep_setup
-
-    # A route through the proxy, from --proxy now or earlier, or set in Pods,
-    # needs a socket the proxy container can reach.
-    if [ "$PROXY" = true ] || has_routes; then
-        IDLE_LISTEN=""
-    fi
-
-    disable_idle
+    turn_off_on_demand
     fetch_units
     create_env_secret
     install_pods
@@ -888,10 +743,6 @@ main() {
 
     if [ "$PROXY" = true ]; then
         install_proxy
-    fi
-
-    if [ "$IDLE" = true ]; then
-        enable_idle
     fi
 
     install_update_command
@@ -903,15 +754,11 @@ main() {
     fi
 
     echo
-    if [ "$IDLE" = true ]; then
-        info "Pods starts on the first visit to ${url}, and sleeps after 10 minutes without one."
-    else
-        info "Pods is running at ${url}"
-    fi
+    info "Pods is running at ${url}"
 
     if [ "$PROXY" = true ]; then
         info "Point ${HOST} at this host first."
-    elif [ "$IDLE" = false ] || [ -n "$IDLE_LISTEN" ]; then
+    else
         info "It only listens on this host. From elsewhere, tunnel to it: ssh -L ${LOCAL_PORT}:127.0.0.1:${LOCAL_PORT} $(hostname)"
     fi
 

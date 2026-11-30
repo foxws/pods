@@ -90,19 +90,19 @@ See [Installation](docs/installation.md) for running Pods only while you use it,
 
 ## Documentation
 
-| Guide                                      | What it covers                                                                  |
-| ------------------------------------------ | ------------------------------------------------------------------------------- |
-| [Screenshots](docs/screenshots.md)         | What Pods looks like                                                            |
-| [Installation](docs/installation.md)       | Requirements, `install.sh` and its options, Pods on demand, a hostname for Pods |
-| [Getting Started](docs/getting-started.md) | The owner, the catalog, and making your own repository installable              |
-| [Compared with lerd](docs/comparison.md)   | What each is for, and one PostgreSQL shared by several applications             |
-| [Application Manifest](docs/manifest.md)   | `pods.yml`: secrets, setup steps, routes, suspend, timers and the catalog       |
-| [Proxy](docs/proxy.md)                     | Hostnames and certificates for applications, with Caddy                         |
-| [Pausing Background Work](docs/suspend.md) | Pausing a quiet application's queue worker, Horizon or Vite                     |
-| [Backups](docs/backups.md)                 | Volume sizes, exporting volumes and restoring them by hand                      |
-| [Health Checks](docs/health-checks.md)     | Checking that Pods itself is up                                                 |
-| [Development](docs/development.md)         | Working on Pods: setup, running it under Podman, commands and tests             |
-| [Architecture](docs/architecture.md)       | How Pods talks to hosts through lpod and SSH                                    |
+| Guide                                      | What it covers                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------- |
+| [Screenshots](docs/screenshots.md)         | What Pods looks like                                                      |
+| [Installation](docs/installation.md)       | Requirements, `install.sh` and its options, a hostname for Pods           |
+| [Getting Started](docs/getting-started.md) | The owner, the catalog, and making your own repository installable        |
+| [Compared with lerd](docs/comparison.md)   | What each is for, and one PostgreSQL shared by several applications       |
+| [Application Manifest](docs/manifest.md)   | `pods.yml`: secrets, setup steps, routes, suspend, timers and the catalog |
+| [Proxy](docs/proxy.md)                     | Hostnames and certificates for applications, with Caddy                   |
+| [Pausing Background Work](docs/suspend.md) | Pausing a quiet application's queue worker, Horizon or Vite               |
+| [Backups](docs/backups.md)                 | Volume sizes, exporting volumes and restoring them by hand                |
+| [Health Checks](docs/health-checks.md)     | Checking that Pods itself is up                                           |
+| [Development](docs/development.md)         | Working on Pods: setup, running it under Podman, commands and tests       |
+| [Architecture](docs/architecture.md)       | How Pods talks to hosts through lpod and SSH                              |
 
 ## Development
 
