@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Quadlets\DataObjects;
 
+use Domain\Quadlets\Enums\QuadletType;
 use Domain\Quadlets\Exceptions\InvalidManifestException;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
@@ -23,9 +24,10 @@ class QuadletSourceData extends Data
     public const string ManifestFile = 'pods.yml';
 
     /**
-     * The extensions of Quadlet units and of the files they use, as the install page offers them.
+     * The extensions of the files Quadlet units use, which the install page offers next to the units
+     * (QuadletType).
      */
-    public const array QuadletExtensions = ['container', 'pod', 'volume', 'network', 'kube', 'image', 'build', 'env', 'yaml', 'yml'];
+    public const array SupportingExtensions = ['env', 'yaml', 'yml'];
 
     /**
      * @param  list<array{name: string, content: string}>  $files
@@ -79,7 +81,12 @@ class QuadletSourceData extends Data
         return array_values(array_filter(
             $this->files,
             fn (array $file): bool => $file['name'] !== self::ManifestFile
-                && in_array(pathinfo($file['name'], PATHINFO_EXTENSION), self::QuadletExtensions, true),
+                && self::isInstallable(pathinfo($file['name'], PATHINFO_EXTENSION)),
         ));
+    }
+
+    protected static function isInstallable(string $extension): bool
+    {
+        return QuadletType::tryFrom($extension) !== null || in_array($extension, self::SupportingExtensions, true);
     }
 }

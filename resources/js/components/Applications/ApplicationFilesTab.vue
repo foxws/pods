@@ -6,6 +6,7 @@ import QuadletEditModal from '@/components/Quadlets/QuadletEditModal.vue'
 import ConfirmModal from '@/components/Ui/ConfirmModal.vue'
 import type { EnvironmentData, HostProperty, QuadletFileData } from '@/types'
 import { dropInQuadlet, isLocalDropIn, isLpodDropIn, isRoutesDropIn, takesDropIns } from '@/utils/quadlet'
+import { useQuadletTypes } from '@/composables/quadlets'
 import { useLiveVisit } from '@/composables/hostActions'
 import { router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
@@ -41,7 +42,11 @@ const isEditingDropIn = computed({
   },
 })
 
-const dropInQuadlets = computed(() => (props.files?.data ?? []).map((file) => file.name).filter(takesDropIns))
+const quadletTypes = useQuadletTypes()
+
+const dropInQuadlets = computed(() =>
+  (props.files?.data ?? []).map((file) => file.name).filter((name) => takesDropIns(name, quadletTypes.value)),
+)
 
 const onEditFile = (file: QuadletFileData): void => {
   if (dropInQuadlet(file.name)) {

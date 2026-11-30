@@ -13,7 +13,15 @@ import {
   splitQuadlets,
   takesDropIns,
 } from '@/utils/quadlet'
+import type { QuadletTypeOption } from '@/types'
 import { expect, test } from 'vite-plus/test'
+
+/**
+ * The shared quadletTypes prop, as QuadletType::options() gives it.
+ */
+const quadletTypes: QuadletTypeOption[] = (
+  ['container', 'pod', 'volume', 'network', 'kube', 'image', 'build'] as const
+).map((value) => ({ label: value, value, section: value.charAt(0).toUpperCase() + value.slice(1) }))
 
 test('writes sections and skips empty values and sections', () => {
   expect(
@@ -87,10 +95,13 @@ test('splits a .quadlets file into its units', () => {
   ].join('\n')
 
   expect(
-    splitQuadlets([
-      { name: 'web.quadlets', content },
-      { name: 'web.env', content: 'A=1\n' },
-    ]),
+    splitQuadlets(
+      [
+        { name: 'web.quadlets', content },
+        { name: 'web.env', content: 'A=1\n' },
+      ],
+      quadletTypes,
+    ),
   ).toEqual({
     files: [
       {
@@ -116,10 +127,13 @@ test('skips the sections of a .quadlets file that podman would refuse', () => {
   ].join('\n---\n')
 
   expect(
-    splitQuadlets([
-      { name: 'web.network', content: '[Network]\n' },
-      { name: 'app.quadlets', content },
-    ]),
+    splitQuadlets(
+      [
+        { name: 'web.network', content: '[Network]\n' },
+        { name: 'app.quadlets', content },
+      ],
+      quadletTypes,
+    ),
   ).toEqual({
     files: [
       { name: 'web.network', content: '[Network]\n' },
@@ -133,7 +147,7 @@ test('skips the sections of a .quadlets file that podman would refuse', () => {
       'app.quadlets, section 5: web.network is already in the list.',
     ],
   })
-  expect(splitQuadlets([{ name: 'empty.quadlets', content: '---\n\n---\n' }]).errors).toEqual([
+  expect(splitQuadlets([{ name: 'empty.quadlets', content: '---\n\n---\n' }], quadletTypes).errors).toEqual([
     'empty.quadlets: has no Quadlet sections.',
   ])
 })
@@ -145,14 +159,14 @@ test("tells drop-ins from Quadlets, and lpod's own and local ones from the rest"
   expect(isLpodDropIn('hello.container.d/memory.conf')).toBe(false)
   expect(isLocalDropIn('hello.container.d/memory.local.conf')).toBe(true)
   expect(isLocalDropIn('hello.container.d/memory.conf')).toBe(false)
-  expect(takesDropIns('hello.pod')).toBe(true)
-  expect(takesDropIns('hello.env')).toBe(false)
+  expect(takesDropIns('hello.pod', quadletTypes)).toBe(true)
+  expect(takesDropIns('hello.env', quadletTypes)).toBe(false)
 })
 
 test('names a new drop-in as a local one, and starts it with the section of its Quadlet', () => {
   expect(localDropInName('hello.container', 'memory')).toBe('hello.container.d/memory.local.conf')
   expect(localDropInName('hello.container', 'memory.local.conf')).toBe('hello.container.d/memory.local.conf')
-  expect(dropInTemplate('hello.pod')).toBe('[Pod]\n')
+  expect(dropInTemplate('hello.pod', quadletTypes)).toBe('[Pod]\n')
 })
 
 test("counts the drop-ins Pods writes for the proxy's routes as managed, and tells them from lpod's", () => {

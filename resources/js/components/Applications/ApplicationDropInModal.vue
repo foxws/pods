@@ -3,6 +3,7 @@ import { update } from '@/actions/Modules/Web/Applications/Controllers/Applicati
 import FormModal from '@/components/Ui/FormModal.vue'
 import type { EnvironmentData, QuadletFileData } from '@/types'
 import { dropInTemplate, isLocalDropIn, localDropInName } from '@/utils/quadlet'
+import { useQuadletTypes } from '@/composables/quadlets'
 import { useLiveVisit } from '@/composables/hostActions'
 import { useForm } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
@@ -17,6 +18,8 @@ const props = defineProps<{
   /** The drop-in to edit, or null to add one. */
   file: QuadletFileData | null
 }>()
+
+const quadletTypes = useQuadletTypes()
 
 const quadlet = ref('')
 const baseName = ref('')
@@ -36,14 +39,18 @@ watch(open, (isOpen) => {
 
   quadlet.value = props.quadlets[0] ?? ''
   baseName.value = ''
-  form.defaults({ name: '', content: props.file?.content ?? dropInTemplate(quadlet.value), restart: true })
+  form.defaults({
+    name: '',
+    content: props.file?.content ?? dropInTemplate(quadlet.value, quadletTypes.value),
+    restart: true,
+  })
   form.reset()
   form.clearErrors()
 })
 
 watch(quadlet, (current, previous) => {
-  if (isAdding.value && form.content === dropInTemplate(previous ?? '')) {
-    form.content = dropInTemplate(current)
+  if (isAdding.value && form.content === dropInTemplate(previous ?? '', quadletTypes.value)) {
+    form.content = dropInTemplate(current, quadletTypes.value)
   }
 })
 

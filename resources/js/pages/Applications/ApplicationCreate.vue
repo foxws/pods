@@ -10,6 +10,7 @@ import { useNavigation } from '@/composables/navigation'
 import {
   useQuadletCheck,
   useQuadletInstall,
+  useQuadletTypes,
   type DerivedSecretInput,
   type InstallSourceInput,
   type RouteInput,
@@ -64,7 +65,9 @@ const sources: TabsItem[] = [
  * The files as uploaded or fetched. A .quadlets file among them is split into its units.
  */
 const received = ref<QuadletFile[]>([])
-const split = computed(() => splitQuadlets(received.value))
+const quadletTypes = useQuadletTypes()
+
+const split = computed(() => splitQuadlets(received.value, quadletTypes.value))
 const available = computed(() => split.value.files)
 const selected = ref<string[]>([])
 const commit = ref<string | null>(null)
@@ -225,7 +228,7 @@ watch(source, () => {
 })
 
 const writtenSplit = computed(() =>
-  splitQuadlets(written.name ? [{ name: written.name, content: written.content }] : []),
+  splitQuadlets(written.name ? [{ name: written.name, content: written.content }] : [], quadletTypes.value),
 )
 
 const splitErrors = computed(() => (source.value === 'write' ? writtenSplit.value : split.value).errors)

@@ -440,6 +440,7 @@ export type QuadletSourceData = {
   manifest_yaml: string | null
   manifest_path: string | null
 }
+export type QuadletType = 'container' | 'pod' | 'volume' | 'network' | 'kube' | 'image' | 'build'
 export type ReachableUpstreamData = {
   container: string
   reach: UpstreamReach

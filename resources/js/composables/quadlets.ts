@@ -1,11 +1,11 @@
 import QuadletCheckController from '@/actions/Modules/Web/Quadlets/Controllers/QuadletCheckController'
 import { store } from '@/actions/Modules/Web/Quadlets/Controllers/QuadletController'
-import type { EnvironmentData, HostProperty, QuadletCheckData } from '@/types'
+import type { EnvironmentData, HostProperty, QuadletCheckData, QuadletTypeOption } from '@/types'
 import type { QuadletFile } from '@/utils/quadlet'
 import { useLiveVisit } from '@/composables/hostActions'
-import { useForm, useHttp } from '@inertiajs/vue3'
+import { useForm, useHttp, usePage } from '@inertiajs/vue3'
 import { watchDebounced } from '@vueuse/core'
-import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 
 export type SecretInput = { name: string; driver: 'file' | 'pass' | 'shell'; value: string }
 
@@ -103,4 +103,13 @@ export function useQuadletCheck(
   watchDebounced(() => JSON.stringify(toValue(files)), check, { debounce: 800, immediate: true })
 
   return { result, checking: computed(() => http.processing), check }
+}
+
+/**
+ * The Quadlet unit types Pods installs, with their sections, as the shared quadletTypes prop has them.
+ */
+export function useQuadletTypes(): ComputedRef<QuadletTypeOption[]> {
+  const page = usePage()
+
+  return computed(() => page.props.quadletTypes ?? [])
 }

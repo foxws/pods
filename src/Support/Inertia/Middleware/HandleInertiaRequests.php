@@ -7,6 +7,7 @@ namespace Support\Inertia\Middleware;
 use Domain\Applications\Enums\UnitStatus;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
+use Domain\Quadlets\Enums\QuadletType;
 use Domain\Shared\Enums\HostRefresh;
 use Domain\Shared\Enums\Language;
 use Domain\Shared\Enums\Locale;
@@ -58,6 +59,7 @@ class HandleInertiaRequests extends Middleware
             'hostRefreshes' => fn (): Options => Options::forEnum(HostRefresh::class),
             'unitStatuses' => fn (): Options => Options::forEnum(UnitStatus::class),
             'volumeExportStatuses' => fn (): Options => Options::forEnum(VolumeExportStatus::class),
+            'quadletTypes' => fn (): Options => QuadletType::options(),
             'features' => fn (): array => [
                 'registration' => Features::enabled(Features::registration()) && app(GeneralSettings::class)->allow_registration,
                 'resetPasswords' => Features::enabled(Features::resetPasswords()),

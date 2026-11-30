@@ -99,6 +99,7 @@ it('refuses names that are not a drop-in of a Quadlet, or are lpod\'s own', func
     $lpod->assertNothingRan();
 })->with([
     'lpod\'s own' => 'immich.pod.d/lpod-ondemand.conf',
+    'Pods\' own for the proxy\'s routes' => 'immich.pod.d/pods-routes-hello.conf',
     'a Quadlet' => 'immich-server.container',
     'not a .conf' => 'immich-server.container.d/memory.local',
     'another folder' => 'immich-server.container.d/../memory.conf',
