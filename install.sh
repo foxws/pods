@@ -22,7 +22,7 @@ set -euo pipefail
 # Set PODS_REF=main to follow Pods' development, and LPOD_REF to an lpod
 # pre-release (vX.Y.Z-rc.N) to follow lpod's: lpod installs releases only.
 PODS_REF="${PODS_REF:-v1.5.1}"
-LPOD_REF="${LPOD_REF:-v4.4.0-rc.5}"
+LPOD_REF="${LPOD_REF:-v4.4.0-rc.6}"
 
 REPOSITORY="https://github.com/foxws/pods"
 LPOD_REPOSITORY="https://github.com/foxws/lpod"
@@ -70,7 +70,7 @@ Usage: install.sh [options]
   --purge               With --uninstall, also remove Pods' data and its pods-env secret
   -h, --help            Show this help
 
-Environment: PODS_REF (default v1.5.1) and LPOD_REF (default v4.4.0-rc.5) pick the
+Environment: PODS_REF (default v1.5.1) and LPOD_REF (default v4.4.0-rc.6) pick the
 versions to install. PODS_OWNER_PASSWORD is the owner's password, with --name
 and --email, for unattended installs.
 
@@ -250,7 +250,7 @@ fetch_lpod() {
     local installer
 
     is_release "$LPOD_REF" \
-        || fail "LPOD_REF is ${LPOD_REF}, which isn't an lpod release. Set it to a release or a pre-release, such as v4.4.0-rc.5."
+        || fail "LPOD_REF is ${LPOD_REF}, which isn't an lpod release. Set it to a release or a pre-release, such as v4.4.0-rc.6."
 
     installer="$(mktemp)"
     curl -fsSL "${LPOD_REPOSITORY}/releases/download/v${LPOD_REF#v}/install.sh" -o "$installer" \
