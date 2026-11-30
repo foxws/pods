@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property array{contract: int, lpod: string, podman: string, systemd: string, scope: string, user: string, hostname: string, home?: string}|null $facts
+ * @property array<string, array<string, mixed>>|null $ondemand_moves suspend settings of on-demand applications taken off on-demand, by application, until suspend is on
  */
 #[CollectedBy(EnvironmentCollection::class)]
 #[RouteKey('ulid')]
@@ -49,6 +50,7 @@ class Environment extends Model
         'last_seen_at',
         'routes_imported_at',
         'proxy_imported_at',
+        'ondemand_moves',
         'ondemand_moved_at',
     ];
 
@@ -68,6 +70,7 @@ class Environment extends Model
             'last_seen_at' => AsDateTime::class,
             'routes_imported_at' => AsDateTime::class,
             'proxy_imported_at' => AsDateTime::class,
+            'ondemand_moves' => 'array',
             'ondemand_moved_at' => AsDateTime::class,
             'created_at' => AsDateTime::class,
             'updated_at' => AsDateTime::class,

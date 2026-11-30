@@ -174,7 +174,7 @@ function onDemandHello(array $changes = []): FakeHostRunner
         ->respond('hello ondemand status --json', json_encode($status));
 }
 
-it('moves an on-demand application to suspend once, with its workers, idle timeout and idle check', function () {
+it('moves an on-demand application to suspend once, with its workers and idle timeout', function () {
     $this->environment->update(['facts' => ['home' => '/home/blue']]);
     $lpod = onDemandHello();
 
@@ -189,7 +189,7 @@ it('moves an on-demand application to suspend once, with its workers, idle timeo
     $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['hello', 'suspend', 'enable', '--stdin', '--json'] && json_decode((string) $input, true) === [
         'containers' => ['hello-horizon'],
         'after' => '10min',
-        'idle_command' => ['container' => 'hello-horizon', 'command' => 'php -d variables_order=EGPCS /app/artisan app:idle'],
+        'idle_command' => null,
         'visits' => '/home/blue/.local/state/pods/visits/hello.log',
     ]);
 
@@ -213,6 +213,45 @@ it('only takes an application without workers off on-demand, and uses the defaul
     'no workers' => [['workers' => []], false, ''],
     'a time span suspend refuses' => [['idle_timeout' => '1h30min'], true, '15min'],
 ]);
+
+it('keeps an idle check that ran as the container\'s own user as the idle command', function () {
+    $this->environment->update(['facts' => ['home' => '/home/blue']]);
+    $lpod = onDemandHello(['idle_check' => ['container' => 'hello-horizon', 'user' => null, 'command' => 'php artisan app:idle']]);
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[1] ?? null) === 'suspend'
+        && json_decode((string) $input, true)['idle_command'] === ['container' => 'hello-horizon', 'command' => 'php artisan app:idle']);
+});
+
+it('turns suspend on with the kept settings on the next run when it failed after taking the application off on-demand', function () {
+    $this->environment->update(['facts' => ['home' => '/home/blue']]);
+    $lpod = onDemandHello()->respond('hello suspend enable --stdin --json', new HostResult(1, '', 'Error: systemctl failed'));
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    expect($this->environment->refresh()->ondemand_moved_at)->toBeNull();
+
+    $lpod->respond('hello ondemand status --json', json_encode(['contract' => 1, 'ondemand' => ['enabled' => false]]))
+        ->respond('hello suspend enable --stdin --json', lpodFixture('ok'));
+
+    $this->artisan('pods:sync')
+        ->expectsOutputToContain('podman-01: hello runs all the time now')
+        ->assertSuccessful();
+
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['hello', 'suspend', 'enable', '--stdin', '--json'] && json_decode((string) $input, true)['containers'] === ['hello-horizon']);
+    expect($this->environment->refresh())
+        ->ondemand_moves->toBeNull()
+        ->ondemand_moved_at->not->toBeNull();
+});
+
+it('tries again when it cannot read whether an application is on demand', function () {
+    onDemandHello()->respond('hello ondemand status --json', new HostResult(255, '', 'ssh: connect to host podman-01 port 22: Connection timed out'));
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    expect($this->environment->refresh()->ondemand_moved_at)->toBeNull();
+});
 
 it('leaves an on-demand application with workers as it is while the host user\'s home is unknown, and tries again', function () {
     $lpod = onDemandHello();

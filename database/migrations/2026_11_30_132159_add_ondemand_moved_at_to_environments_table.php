@@ -11,14 +11,15 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('environments', function (Blueprint $table) {
-            $table->timestamp('ondemand_moved_at')->nullable()->after('proxy_imported_at');
+            $table->json('ondemand_moves')->nullable()->after('proxy_imported_at');
+            $table->timestamp('ondemand_moved_at')->nullable()->after('ondemand_moves');
         });
     }
 
     public function down(): void
     {
         Schema::table('environments', function (Blueprint $table) {
-            $table->dropColumn('ondemand_moved_at');
+            $table->dropColumn(['ondemand_moves', 'ondemand_moved_at']);
         });
     }
 };
