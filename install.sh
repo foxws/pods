@@ -591,7 +591,7 @@ connect_local_host() {
 
     authorize_key "$(pods_exec cat /app/storage/app/private/ssh/id_ed25519.pub 2> /dev/null)"
 
-    artisan pods:install --no-interaction || warn "The local environment isn't connected yet. Fix the problem above, then run: lpod container systemd-pods exec --user docker -- php artisan pods:verify"
+    artisan pods:install --no-interaction || warn "The local environment isn't connected yet. Fix the problem above, then run: lpod container systemd-pods exec --user docker --json -- php artisan pods:verify"
 }
 
 # Without --name, --email and PODS_OWNER_PASSWORD, the owner is created on
