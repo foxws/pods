@@ -7,6 +7,7 @@ namespace Domain\Applications\Actions;
 use Domain\Applications\DataObjects\ProxyRoutesData;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Applications\DataObjects\RouteData;
+use Domain\Applications\Enums\ProxyScript;
 use Domain\Environments\Models\Environment;
 use Integrations\Lpod\Exceptions\LpodException;
 use Integrations\Lpod\LpodClient;
@@ -28,20 +29,6 @@ use Integrations\Lpod\LpodClient;
 class DeliverRoutes
 {
     public const string SitesFolder = '/etc/caddy/sites';
-
-    /**
-     * Writes the site file given as $2 from stdin, or removes the application's ($1) when $2 is "none".
-     * The new file is written next to it first, so Caddy never reads half a file.
-     */
-    protected const string WriteSite = <<<'SH'
-        set -e
-        mkdir -p /etc/caddy/sites
-        cd /etc/caddy/sites
-        if [ "$2" = none ]; then rm -f -- "$1.caddy" "$1.Caddyfile"; exit 0; fi
-        cat > ".$2.pods"
-        rm -f -- "$1.caddy" "$1.Caddyfile"
-        mv -f -- ".$2.pods" "$2"
-        SH;
 
     public function __construct(
         protected LpodClient $lpod,
@@ -190,7 +177,7 @@ class DeliverRoutes
         $result = $this->lpod->exec(
             $environment,
             InstallProxy::Container,
-            ['sh', '-c', self::WriteSite, 'sh', $application, $file],
+            ['sh', '-c', ProxyScript::WriteSite->contents(), 'sh', $application, $file],
             input: $routes === [] ? null : ($this->renderProxySite)($application, $layout, $routes),
             timeout: 60,
         );

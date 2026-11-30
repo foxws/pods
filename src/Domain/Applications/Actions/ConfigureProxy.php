@@ -7,6 +7,7 @@ namespace Domain\Applications\Actions;
 use Domain\Applications\DataObjects\ProxyRoutesData;
 use Domain\Applications\DataObjects\ProxySettingsData;
 use Domain\Applications\DataObjects\QuadletFileData;
+use Domain\Applications\Enums\ProxyScript;
 use Domain\Applications\Exceptions\CannotConfigureProxyException;
 use Domain\Environments\Models\Environment;
 use Domain\Environments\Models\ProxyConfiguration;
@@ -30,29 +31,6 @@ use SensitiveParameter;
  */
 class ConfigureProxy
 {
-    /**
-     * Validates the Caddyfile on stdin next to the current one, keeps a hand-written one as
-     * Caddyfile.DATE.backup, then moves it into place. It prints the backup's name, if any.
-     */
-    protected const string WriteCaddyfile = <<<'SH'
-        set -e
-        cd /etc/caddy
-        cat > .Caddyfile.pods
-        if ! caddy validate --config .Caddyfile.pods --adapter caddyfile > /dev/null 2> .Caddyfile.pods.err; then
-            cat .Caddyfile.pods.err >&2
-            rm -f .Caddyfile.pods .Caddyfile.pods.err
-            exit 1
-        fi
-        rm -f .Caddyfile.pods.err
-        backup=
-        if [ -f Caddyfile ] && ! grep -q -e '^# Written by Pods' -e '^# lpod-proxy:' Caddyfile; then
-            backup="Caddyfile.$(date -u +%Y%m%d%H%M%S).backup"
-            cp -p Caddyfile "$backup"
-        fi
-        mv -f .Caddyfile.pods Caddyfile
-        printf '%s' "$backup"
-        SH;
-
     public function __construct(
         protected LpodClient $lpod,
         protected ImportProxySettings $importProxySettings,
@@ -196,7 +174,7 @@ class ConfigureProxy
         $result = $this->lpod->exec(
             $environment,
             InstallProxy::Container,
-            ['sh', '-c', self::WriteCaddyfile],
+            ['sh', '-c', ProxyScript::WriteCaddyfile->contents()],
             input: ($this->renderProxyCaddyfile)($configuration),
             timeout: 60,
         );
