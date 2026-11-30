@@ -29,7 +29,7 @@ Pods runs on a host as rootless Podman Quadlets, for the user whose applications
 curl -fsSL https://raw.githubusercontent.com/foxws/pods/v1.5.1/install.sh | bash
 ```
 
-It checks Podman, systemd, lingering and SSH, installs lpod, installs Pods' units from `containers/quadlets/production` and its image from `ghcr.io/foxws/pods`, adds Pods' SSH key to your `~/.ssh/authorized_keys` so the host shows up as the local environment, and prints a one-time setup code. Open Pods, which sends you to its setup page, and enter the code to create the owner (or pass `--name`, `--email` and `PODS_OWNER_PASSWORD` to create the owner from the terminal instead). Pods listens on `127.0.0.1:9393` (`--port` picks another; Cockpit has 9090): open it on the host, or through an SSH tunnel (`ssh -L 9393:127.0.0.1:9393 HOST`). To update it later, see [Update](#update).
+It installs lpod, checks the host with `lpod doctor` (Podman and Quadlet, cgroups, the systemd user manager, lingering, subordinate IDs, the ports and the rest lpod knows), stopping on a problem and showing how to fix it, then checks what only Pods needs (catatonit and an SSH server), installs Pods' units from `containers/quadlets/production` and its image from `ghcr.io/foxws/pods`, adds Pods' SSH key to your `~/.ssh/authorized_keys` so the host shows up as the local environment, and prints a one-time setup code. Open Pods, which sends you to its setup page, and enter the code to create the owner (or pass `--name`, `--email` and `PODS_OWNER_PASSWORD` to create the owner from the terminal instead). Pods listens on `127.0.0.1:9393` (`--port` picks another; Cockpit has 9090): open it on the host, or through an SSH tunnel (`ssh -L 9393:127.0.0.1:9393 HOST`). To update it later, see [Update](#update).
 
 ### Pods only runs while you use it
 
@@ -71,7 +71,7 @@ curl -fsSL https://raw.githubusercontent.com/foxws/pods/v1.5.1/install.sh | bash
 
 On a host shared with other users, give the proxy other ports with `--proxy-ports 28080,28443`, and add `--behind-proxy` when another proxy in front handles HTTPS. `--uninstall` removes Pods and keeps its data; add `--purge` to remove that too. `--help` lists every option.
 
-To prepare a host (or another user on the same machine) for a Pods that runs elsewhere, use `--no-pods`. It checks the requirements and installs lpod, and `--authorized-key` adds Pods' public key (**Environments**, **Copy public key**) to that user's `~/.ssh/authorized_keys`. It installs no Pods and no proxy: install the proxy from Pods, in the new environment's settings.
+To prepare a host (or another user on the same machine) for a Pods that runs elsewhere, use `--no-pods`. It installs lpod and checks the host with `lpod doctor`, and `--authorized-key` adds Pods' public key (**Environments**, **Copy public key**) to that user's `~/.ssh/authorized_keys`. It installs no Pods and no proxy: install the proxy from Pods, in the new environment's settings.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/foxws/pods/v1.5.1/install.sh | bash -s -- --no-pods --authorized-key 'ssh-ed25519 AAAA… pods'

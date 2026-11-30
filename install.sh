@@ -175,27 +175,43 @@ check_requirements() {
         fail "Run this as the user that should own Pods (or with --no-pods, its applications), not as root."
     fi
 
+    # What this script needs itself, before lpod is there to check the host...
     local command
-    for command in podman systemctl curl jq; do
+    for command in curl jq; do
         command -v "$command" > /dev/null 2>&1 || fail "$command is required. Install it first."
     done
+}
 
-    local version
-    version="$(podman version --format '{{.Client.Version}}' 2> /dev/null || true)"
+# Checks the host with lpod's doctor, once lpod is installed: Podman and
+# Quadlet, cgroups, the systemd user manager, lingering, subordinate IDs,
+# the ports and the rest it knows, with how to fix each problem. A failing
+# check stops here, and a warning is shown. Then what only Pods needs: tar
+# and catatonit for its units (RunInit=true), and an SSH server to reach
+# the host through.
+check_host() {
+    local report
+    report="$("$LPOD" doctor --json 2> /dev/null || true)"
 
-    if [ "${version%%.*}" -lt 6 ] 2> /dev/null || [ -z "$version" ]; then
-        fail "Pods needs Podman 6 or newer (found ${version:-none})."
+    if ! jq -e '.contract == 1 and (.checks | type == "array")' <<< "$report" > /dev/null 2>&1; then
+        warn "This lpod can't check the host (lpod doctor --json). Update lpod for its checks."
+    else
+        local check
+        while IFS= read -r check; do
+            warn "$check"
+        done < <(jq -r '.checks[] | select(.status == "warn") | .message + (if .fix != "" then ". Fix it with: " + (.fix | gsub("\n"; "; ")) else "" end)' <<< "$report")
+
+        if jq -e 'any(.checks[]; .status == "fail")' <<< "$report" > /dev/null; then
+            while IFS= read -r check; do
+                printf '\033[1;31merror:\033[0m %s\n' "$check" >&2
+            done < <(jq -r '.checks[] | select(.status == "fail") | .message + (if .fix != "" then ". Fix it with: " + (.fix | gsub("\n"; "; ")) else "" end)' <<< "$report")
+
+            fail "lpod doctor found problems that keep Pods' units from running. Fix them, then run this again."
+        fi
     fi
 
     if [ "$PODS" = true ]; then
         command -v tar > /dev/null 2>&1 || fail "tar is required. Install it first."
         has_container_init || fail "Podman's container init (catatonit) is required: Pods' units use RunInit=true. Install the catatonit package first."
-    fi
-
-    systemctl --user show-environment > /dev/null 2>&1 || fail "The systemd user manager isn't reachable. Log in as this user directly, not with su."
-
-    if [ "$(loginctl show-user "$USER" -p Linger --value 2> /dev/null)" != "yes" ]; then
-        warn "Lingering is off, so your units stop when you log out. Turn it on with: sudo loginctl enable-linger $USER"
     fi
 
     if ! systemctl is-active --quiet sshd 2> /dev/null && ! systemctl is-active --quiet ssh 2> /dev/null; then
@@ -807,6 +823,7 @@ uninstall() {
 # host.containers.internal; one elsewhere by this host's name.
 prepare_host() {
     install_lpod
+    check_host
 
     if [ -n "$AUTHORIZED_KEY" ]; then
         authorize_key "$AUTHORIZED_KEY"
@@ -841,6 +858,7 @@ main() {
     fi
 
     install_lpod
+    check_host
 
     if [ -n "$AUTHORIZED_KEY" ]; then
         authorize_key "$AUTHORIZED_KEY"
