@@ -6,7 +6,7 @@ import FormModal from '@/components/Ui/FormModal.vue'
 import type { EnvironmentData, HostProperty, VolumeFolderData } from '@/types'
 import { useLiveVisit } from '@/composables/hostActions'
 import { useForm } from '@inertiajs/vue3'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 const props = defineProps<{
   environment: EnvironmentData
@@ -21,6 +21,23 @@ const homeFolder = (folder: string): string => folder.replace(/^%h\//, '~/')
 
 const open = ref(false)
 const moving = ref<VolumeFolderData | null>(null)
+
+const currentFolder = (folder: VolumeFolderData): string => folder.current ?? folder.folder
+
+/**
+ * The folders that follow the one being moved and are inside it, which move along.
+ */
+const followers = computed(() => {
+  const leader = moving.value
+
+  if (!leader) {
+    return []
+  }
+
+  return (props.folders?.data ?? []).filter(
+    (folder) => folder.follows === leader.volume && currentFolder(folder).startsWith(`${currentFolder(leader)}/`),
+  )
+})
 const form = useForm({ volume: '', folder: '' })
 
 const edit = (folder: VolumeFolderData): void => {
@@ -128,6 +145,14 @@ const submit = (close: () => void): void => {
             class="w-full font-mono"
           />
         </UFormField>
+        <p
+          v-if="followers.length"
+          class="mt-3 text-sm text-muted"
+        >
+          {{ followers.map((folder) => folder.label).join(', ') }}
+          {{ followers.length === 1 ? 'is' : 'are' }} inside it, and
+          {{ followers.length === 1 ? 'moves' : 'move' }} along.
+        </p>
       </template>
     </FormModal>
   </UCard>

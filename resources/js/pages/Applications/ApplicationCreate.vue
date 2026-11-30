@@ -80,6 +80,28 @@ const commit = ref<string | null>(null)
 const folders = ref<VolumeFolderData[]>([])
 const folderValues = reactive<Record<string, string>>({})
 const homeFolder = (folder: string): string => folder.replace(/^%h\//, '~/')
+
+/**
+ * Sets a folder, and moves the folders that follow it along while they're still where it would put them.
+ */
+const setFolder = (leader: VolumeFolderData, value: string): void => {
+  const previous = (folderValues[leader.volume] ?? '').replace(/\/+$/, '')
+  const next = value.replace(/\/+$/, '')
+
+  folderValues[leader.volume] = value
+
+  for (const follower of folders.value.filter((folder) => folder.follows === leader.volume)) {
+    if (!follower.folder.startsWith(`${leader.folder}/`)) {
+      continue
+    }
+
+    const inside = follower.folder.slice(leader.folder.length)
+
+    if (folderValues[follower.volume] === `${previous}${inside}`) {
+      folderValues[follower.volume] = `${next}${inside}`
+    }
+  }
+}
 const fetched = ref<InstallSourceInput | null>(null)
 const manifest = ref<ManifestData | null>(null)
 const manifestError = ref<string | null>(null)
@@ -1097,9 +1119,10 @@ const serverErrors = computed(() =>
                   :error="folderError(folder.volume)"
                 >
                   <UInput
-                    v-model="folderValues[folder.volume]"
+                    :model-value="folderValues[folder.volume]"
                     :model-modifiers="{ trim: true }"
                     :placeholder="homeFolder(folder.folder)"
+                    @update:model-value="setFolder(folder, String($event))"
                     class="w-full font-mono sm:w-80"
                   />
                 </UFormField>

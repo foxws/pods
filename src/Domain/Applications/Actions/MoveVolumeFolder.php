@@ -9,7 +9,6 @@ use Domain\Applications\Enums\UnitStatus;
 use Domain\Applications\Exceptions\CannotMoveVolumeFolderException;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\DataObjects\VolumeFolderData;
-use Domain\Volumes\DataObjects\HostVolumeData;
 use Integrations\Lpod\Exceptions\LpodException;
 use Integrations\Lpod\LpodClient;
 
@@ -20,10 +19,11 @@ class MoveVolumeFolder
     ) {}
 
     /**
-     * Points a bind volume, and the paths of its build, at another folder. Podman creates a
-     * volume once, so this stops the application, replaces Pods' drop-ins (or removes them to go
-     * back to the Quadlet's folder), removes the volume, which never touches the folder itself,
-     * and starts the application again when it ran.
+     * Points a bind volume, the paths of its build and the volumes that follow it from inside
+     * its folder at another folder. Podman creates a volume once, so this stops the application,
+     * replaces Pods' drop-ins (or removes them to go back to the Quadlet's folder), removes the
+     * volumes, which never touches the folders themselves, and starts the application again
+     * when it ran.
      *
      * @throws CannotMoveVolumeFolderException
      * @throws LpodException
@@ -32,19 +32,31 @@ class MoveVolumeFolder
     {
         $files = $this->files($environment, $application);
         $manifest = $environment->installations()->firstWhere('application', $application)?->manifest();
-        $chosen = collect(VolumeFolderData::fromFiles($manifest, $files))->firstWhere('volume', $volume);
+        $asked = VolumeFolderData::fromFiles($manifest, $files);
+        $folders = collect($asked)->keyBy('volume');
 
-        if (! $chosen instanceof VolumeFolderData) {
+        if (! $folders->has($volume)) {
             throw CannotMoveVolumeFolderException::notAsked($application, $volume);
         }
 
-        if ($chosen->overridden_by !== null) {
-            throw CannotMoveVolumeFolderException::overridden($volume, $chosen->overridden_by);
+        $moves = VolumeFolderData::withFollowers($asked, [$volume => $folder]);
+        $dropIns = [];
+        $removable = [];
+
+        foreach ($moves as $moved => $to) {
+            /** @var VolumeFolderData $chosen */
+            $chosen = $folders->get($moved);
+
+            if ($chosen->overridden_by !== null) {
+                throw CannotMoveVolumeFolderException::overridden($moved, $chosen->overridden_by);
+            }
+
+            $written = $chosen->dropIns($to, $files);
+            $dropIns = [...$dropIns, ...$written];
+            $removable = [...$removable, ...array_diff($chosen->dropInNames(), array_column($written, 'name'))];
         }
 
-        $dropIns = $chosen->dropIns($folder, $files);
-        $existing = array_column($files, 'name');
-        $removable = array_values(array_intersect(array_diff($chosen->dropInNames(), array_column($dropIns, 'name')), $existing));
+        $removable = array_values(array_intersect($removable, array_column($files, 'name')));
         $wasRunning = in_array($this->lpod->application($environment, $application)->application->status, [UnitStatus::Running, UnitStatus::Activating, UnitStatus::Reloading], true);
 
         $this->lpod->stopAndWait($environment, $application);
@@ -57,11 +69,12 @@ class MoveVolumeFolder
             $this->lpod->removeFiles($environment, $application, $removable);
         }
 
-        $podmanVolume = collect($this->lpod->volumes($environment))
-            ->first(fn (HostVolumeData $candidate): bool => $candidate->quadlet === "{$volume}.volume");
+        $quadlets = array_map(fn (string $moved): string => "{$moved}.volume", array_keys($moves));
 
-        if ($podmanVolume instanceof HostVolumeData) {
-            $this->lpod->removeVolume($environment, $podmanVolume->name);
+        foreach ($this->lpod->volumes($environment) as $podmanVolume) {
+            if (in_array($podmanVolume->quadlet, $quadlets, true)) {
+                $this->lpod->removeVolume($environment, $podmanVolume->name);
+            }
         }
 
         if ($wasRunning) {

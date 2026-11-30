@@ -134,6 +134,7 @@ class ManifestData extends Data
             label: $volume['label'] ?? null,
             description: $volume['description'] ?? null,
             build: $volume['build'] ?? null,
+            follows: $volume['follows'] ?? null,
         ), array_keys($volumes), $volumes);
     }
 
@@ -300,6 +301,7 @@ class ManifestData extends Data
             'volumes.*.label' => ['nullable', 'string', 'max:100'],
             'volumes.*.description' => ['nullable', 'string', 'max:500'],
             'volumes.*.build' => ['nullable', 'string', 'regex:/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$/'],
+            'volumes.*.follows' => ['nullable', 'string', 'regex:'.HostResource::Volume->regex()],
             'suspend' => ['nullable', 'array'],
             'suspend.containers' => [Rule::requiredIf(is_array($manifest['suspend'] ?? null)), 'array', 'list', 'min:1', 'max:'.ManifestSuspendData::MaximumContainers],
             'suspend.containers.*' => ['string', 'distinct', 'regex:'.HostResource::Container->regex()],
@@ -346,9 +348,18 @@ class ManifestData extends Data
             throw InvalidManifestException::because('only one route can be the main one.');
         }
 
-        foreach (array_keys($manifest['volumes'] ?? []) as $name) {
+        /** @var array<string, array<string, mixed>|null> $volumes */
+        $volumes = $manifest['volumes'] ?? [];
+
+        foreach ($volumes as $name => $volume) {
             if (! preg_match(HostResource::Volume->regex(), (string) $name)) {
                 throw InvalidManifestException::because("\"{$name}\" isn't a valid volume name: use the volume's Quadlet, without .volume.");
+            }
+
+            $follows = $volume['follows'] ?? null;
+
+            if ($follows !== null && ($follows === $name || ! array_key_exists($follows, $volumes) || isset($volumes[$follows]['follows']))) {
+                throw InvalidManifestException::because("volume \"{$name}\" follows \"{$follows}\", which must be another of the volumes, and one that follows none.");
             }
         }
 

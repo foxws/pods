@@ -16,7 +16,7 @@ beforeEach(function () {
 
     Installation::factory()->for($this->environment)->create([
         'application' => 'stry-dev',
-        'manifest' => "version: 1\nvolumes:\n  stry-dev-source:\n    label: Checkout\n    build: stry-dev\n",
+        'manifest' => "version: 1\nvolumes:\n  stry-dev-source:\n    label: Checkout\n    build: stry-dev\n  stry-dev-videos:\n    label: Videos\n    follows: stry-dev-source\n",
     ]);
 });
 
@@ -24,10 +24,12 @@ beforeEach(function () {
  * The host answers with the application's files, a bind volume of its checkout, and its status.
  *
  * @param  list<array{name: string, content: string}>  $dropIns
+ * @param  string|null  $videos  the folder of a library volume that follows the checkout, when it has one
  */
-function checkoutHost(array $dropIns = [], string $status = 'running'): FakeHostRunner
+function checkoutHost(array $dropIns = [], string $status = 'running', ?string $videos = null): FakeHostRunner
 {
     $files = [
+        ...($videos !== null ? [['name' => 'stry-dev-videos.volume', 'content' => "[Volume]\nVolumeName=stry-dev-videos\nType=none\nOptions=bind\nDevice={$videos}\n"]] : []),
         ['name' => 'stry-dev.container', 'content' => "[Container]\nImage=stry-dev.build\nVolume=stry-dev-source.volume:/app\n"],
         ['name' => 'stry-dev-source.volume', 'content' => "[Volume]\nVolumeName=stry-dev-source\nType=none\nOptions=bind\nDevice=%h/projects/stry\n"],
         ['name' => 'stry-dev.build', 'content' => "[Build]\nSetWorkingDirectory=%h/projects/stry\nFile=%h/projects/stry/Containerfile\n"],
@@ -46,6 +48,15 @@ function checkoutHost(array $dropIns = [], string $status = 'running'): FakeHost
             'quadlet' => 'stry-dev-source.volume',
             'driver' => 'local',
             'mountpoint' => '/home/blue/projects/stry',
+            'size' => null,
+            'type' => 'device',
+            'containers' => ['stry-dev'],
+            'applications' => ['stry-dev'],
+        ], [
+            'name' => 'stry-dev-videos',
+            'quadlet' => 'stry-dev-videos.volume',
+            'driver' => 'local',
+            'mountpoint' => '/home/blue/projects/stry/storage/videos',
             'size' => null,
             'type' => 'device',
             'containers' => ['stry-dev'],
@@ -177,4 +188,48 @@ it('forbids users who may not operate the host', function () {
         ->assertForbidden();
 
     $lpod->assertNothingRan();
+});
+
+it('moves a library that follows the checkout along, and leaves one that is elsewhere', function (string $videos, array $expected) {
+    $lpod = checkoutHost(videos: $videos);
+
+    $this->actingAs($this->owner)
+        ->put(action([ApplicationFolderController::class, 'update'], [$this->environment, 'stry-dev']), [
+            'volume' => 'stry-dev-source',
+            'folder' => '~/Code/stry',
+        ])
+        ->assertInertiaFlash('type', 'success');
+
+    expect(changesRan($lpod))->toBe([
+        'stry-dev down --json',
+        'stry-dev files write stry-dev-source.volume.d/folder.local.conf --stdin --json',
+        'stry-dev files write stry-dev.build.d/folder.local.conf --stdin --json',
+        ...$expected,
+        'stry-dev up --no-block --json',
+    ]);
+})->with([
+    'inside the checkout' => ['%h/projects/stry/storage/videos', [
+        'stry-dev files write stry-dev-videos.volume.d/folder.local.conf --stdin --json',
+        'volume rm stry-dev-source --json',
+        'volume rm stry-dev-videos --json',
+    ]],
+    'elsewhere' => ['/srv/videos', ['volume rm stry-dev-source --json']],
+]);
+
+it('moves only the follower when it is moved itself', function () {
+    $lpod = checkoutHost(videos: '%h/projects/stry/storage/videos');
+
+    $this->actingAs($this->owner)
+        ->put(action([ApplicationFolderController::class, 'update'], [$this->environment, 'stry-dev']), [
+            'volume' => 'stry-dev-videos',
+            'folder' => '/srv/videos',
+        ])
+        ->assertInertiaFlash('type', 'success');
+
+    expect(changesRan($lpod))->toBe([
+        'stry-dev down --json',
+        'stry-dev files write stry-dev-videos.volume.d/folder.local.conf --stdin --json',
+        'volume rm stry-dev-videos --json',
+        'stry-dev up --no-block --json',
+    ]);
 });
