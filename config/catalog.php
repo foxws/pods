@@ -27,7 +27,7 @@ return [
 
     'proxy' => [
         'repository' => 'https://github.com/foxws/pods',
-        'reference' => 'v2.0.0',
+        'reference' => 'v2.0.1',
         'path' => 'containers/proxy',
     ],
 
