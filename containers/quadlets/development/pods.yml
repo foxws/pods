@@ -67,12 +67,12 @@ routes:
     upstream: systemd-pods-dev-mailpit:8025
     description: Mailpit's web UI
 
-# Optional: pause Vite and Mailpit while nobody visits pods-dev, and start them
-# again on the next visit through the Pods proxy. Vite's hot reload doesn't
-# count as a visit, hence the long quiet time. The queue worker keeps running,
-# since a paused one only wakes on a visit, and volume exports would wait.
+# Optional: pause Mailpit while nobody visits pods-dev, and start it again on
+# the next visit through the Pods proxy. Vite keeps running: once its dev
+# server stops, Laravel looks for a production build, so the first page after
+# a pause fails. So does the queue worker, since a paused one only wakes on a
+# visit, and volume exports would wait.
 suspend:
   containers:
-    - pods-dev-vite
     - pods-dev-mailpit
-  after: 60min
+  after: 10min
