@@ -52,8 +52,15 @@ export function formatRelative(date: string | null | undefined): string {
   return formatter.format(seconds, 'second')
 }
 
+/**
+ * A published port as Podman reports it (0.0.0.0:443->443/udp) by its host side, with its protocol
+ * when it isn't TCP, as `podman run -p` takes it: 443/udp next to 443.
+ */
 export function formatPort(port: string): string {
-  return port.replace(/^0\.0\.0\.0:/, '').replace(/->.*$/, '')
+  const [published, target = ''] = port.replace(/^0\.0\.0\.0:/, '').split('->')
+  const protocol = target.split('/')[1]
+
+  return protocol && protocol !== 'tcp' ? `${published}/${protocol}` : published
 }
 
 export function formatUptime(since: string | null | undefined): string {
