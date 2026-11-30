@@ -84,6 +84,24 @@ it('writes a site per hostname into the proxy, the ones via the main route shari
         # Written by Pods from the routes of hello. Pods replaces this file when they change.
 
         {$PROXY_SCHEME:https}://hello.home.arpa, {$PROXY_SCHEME:https}://s3.hello.home.arpa {
+        	log pods-visits-hello {
+        		output file /var/log/pods-visits/hello.log {
+        			roll_size 1mb
+        			roll_keep 1
+        		}
+        		format filter {
+        			request delete
+        			resp_headers delete
+        		}
+        		no_hostname
+        	}
+
+        	@pods-health path /up /health /healthz /livez /readyz /ping
+        	@pods-monitor header_regexp User-Agent (?i)(uptime-kuma|uptimerobot|betteruptime|pingdom|statuscake|ohdear|gatus|healthchecks\.io|kube-probe|blackbox-exporter)
+
+        	log_name pods-visits-hello
+        	log_skip @pods-health
+        	log_skip @pods-monitor
         	encode zstd gzip
         	reverse_proxy systemd-hello:8000 {
         		stream_close_delay 5m
@@ -91,6 +109,12 @@ it('writes a site per hostname into the proxy, the ones via the main route shari
         }
 
         {$PROXY_SCHEME:https}://mail.hello.home.arpa {
+        	@pods-health path /up /health /healthz /livez /readyz /ping
+        	@pods-monitor header_regexp User-Agent (?i)(uptime-kuma|uptimerobot|betteruptime|pingdom|statuscake|ohdear|gatus|healthchecks\.io|kube-probe|blackbox-exporter)
+
+        	log_name pods-visits-hello
+        	log_skip @pods-health
+        	log_skip @pods-monitor
         	reverse_proxy systemd-hello-mailpit:8025 {
         		stream_close_delay 5m
         	}
@@ -108,8 +132,26 @@ it('writes matchers inside the wildcard site of a proxy in the handlers layout',
     expect(siteWrittenFor($lpod, 'hello'))->toBe(['file' => 'hello.caddy', 'content' => <<<'CADDY'
         # Written by Pods from the routes of hello. Pods replaces this file when they change.
 
+        log pods-visits-hello {
+        	output file /var/log/pods-visits/hello.log {
+        		roll_size 1mb
+        		roll_keep 1
+        	}
+        	format filter {
+        		request delete
+        		resp_headers delete
+        	}
+        	no_hostname
+        }
+
+        @pods-hello-health path /up /health /healthz /livez /readyz /ping
+        @pods-hello-monitor header_regexp User-Agent (?i)(uptime-kuma|uptimerobot|betteruptime|pingdom|statuscake|ohdear|gatus|healthchecks\.io|kube-probe|blackbox-exporter)
+
         @hello host hello.home.arpa s3.hello.home.arpa
         handle @hello {
+        	log_name pods-visits-hello
+        	log_skip @pods-hello-health
+        	log_skip @pods-hello-monitor
         	reverse_proxy systemd-hello:8000 {
         		stream_close_delay 5m
         	}
@@ -117,6 +159,9 @@ it('writes matchers inside the wildcard site of a proxy in the handlers layout',
 
         @hello-mail host mail.hello.home.arpa
         handle @hello-mail {
+        	log_name pods-visits-hello
+        	log_skip @pods-hello-health
+        	log_skip @pods-hello-monitor
         	reverse_proxy systemd-hello-mailpit:8025 {
         		stream_close_delay 5m
         	}

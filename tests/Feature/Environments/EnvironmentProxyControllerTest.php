@@ -266,7 +266,7 @@ it('writes the Caddyfile of the mode, and the drop-in with its ports and image',
 
         CADDY);
     $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['pods-proxy', 'files', 'write', 'pods-proxy.container.d/pods-proxy.conf', '--stdin', '--json']
-        && $input === "# Written by Pods from the proxy settings of this host: its ports, image and DNS token.\n[Container]\nPublishPort=28080:80\nPublishPort=28443:443\nPublishPort=28443:443/udp\nImage=docker.io/library/caddy:2\n");
+        && $input === "# Written by Pods from the proxy settings of this host: its ports, image, DNS token and visits folder.\n[Container]\nPublishPort=28080:80\nPublishPort=28443:443\nPublishPort=28443:443/udp\nImage=docker.io/library/caddy:2\nVolume=%h/.local/state/pods/visits:/var/log/pods-visits:rw,z\n\n[Service]\nExecStartPre=/usr/bin/mkdir -p %h/.local/state/pods/visits\n");
 });
 
 it('writes the wildcard site, and restarts on the DNS image before the Caddyfile is checked there', function () {
@@ -412,4 +412,18 @@ it('writes the first Caddyfile of a proxy that has none, with no backup', functi
 
     $lpod->assertRan(['pods-proxy', 'mount', 'rename', '/etc/caddy/.Caddyfile.pods', '/etc/caddy/Caddyfile', '--json']);
     expect(collect($lpod->recorded())->pluck('arguments')->filter(fn (array $arguments): bool => ($arguments[2] ?? null) === 'write' && str_ends_with((string) ($arguments[3] ?? ''), '.backup')))->toBeEmpty();
+});
+
+it('mounts the visits folder of the proxy settings, without parts that would leave the home directory', function () {
+    $settings = app(ProxySettings::class);
+    $settings->visits_directory = '/../proxy//visits/./';
+    $settings->save();
+    $lpod = fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'local', 'http_port' => 80, 'https_port' => 443])
+        ->assertInertiaFlash('type', 'success');
+
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[2] ?? null) === 'write'
+        && str_contains((string) $input, "Volume=%h/proxy/visits:/var/log/pods-visits:rw,z\n\n[Service]\nExecStartPre=/usr/bin/mkdir -p %h/proxy/visits\n"));
 });

@@ -37,7 +37,9 @@ class ProxySettings extends Settings
      * Where the proxy writes a file per application for each visit, which wakes what suspend
      * paused: relative to the home directory of each host's user, since that differs per host.
      */
-    public string $visits_directory = '.local/state/pods/visits';
+    public string $visits_directory = self::DefaultVisitsDirectory;
+
+    public const string DefaultVisitsDirectory = '.local/state/pods/visits';
 
     public static function group(): string
     {

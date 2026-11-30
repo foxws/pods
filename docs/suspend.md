@@ -21,9 +21,7 @@ This is lpod's suspend, run by systemd's own units, so nothing of Pods' needs to
 
 **Quiet** is no visit for the time you pick (15 minutes by default, from 1min to 30d, such as `1h 30min`), counted from when the application started when that's later. With an **idle command**, it also has to exit 0: lpod runs it with `sh -c` in the container you pick, and anything else keeps the containers running. For a Laravel application, laravel-podman's `php artisan podman:idle` checks the queue, Horizon's supervisors and the database for work left. The first line the command prints is the reason the page shows.
 
-**Visits** are a file per application, `~/.local/state/pods/visits/APP.log` on the host, which the proxy writes a line to for each visit. Health checks such as `/up` and uptime monitors are left out of it, so they don't keep an application awake. Only the file's modification time counts. The directory is relative to the home of each host's user, `visits_directory` in Pods' proxy settings, and Pods learns that home from lpod when it checks the host. Until it does, the switch stays off, with a note to update lpod.
-
-> The Pods proxy doesn't write the visits file yet (see the [roadmap](roadmap.md)). Until it does, paused containers only start again when the application restarts, or when something changes the file, such as `touch ~/.local/state/pods/visits/APP.log`.
+**Visits** are a file per application, `~/.local/state/pods/visits/APP.log` on the host, which the proxy writes a line to for each visit. The Pods proxy writes it for every route of the application, as Caddy access logs with nothing of the request in them but the time, rolled at 1 MB. Health checks (`/up`, `/health`, `/healthz`, `/livez`, `/readyz` and `/ping`) and uptime monitors such as Uptime Kuma, UptimeRobot and Oh Dear are left out, so they don't keep an application awake. Only the file's modification time counts. The directory is relative to the home of each host's user, `visits_directory` in Pods' proxy settings, and Pods learns that home from lpod when it checks the host. Until it does, the switch stays off, with a note to update lpod.
 
 **What it pauses, and what not:**
 
