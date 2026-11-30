@@ -92,7 +92,7 @@ it('shows no settings while suspend is off', function () {
             ->where('suspend.data.last', null)));
 });
 
-it('suggests the queue worker and Vite of an application, but not its main container or scheduler', function () {
+it('suggests the queue worker of an application, but not Vite, its main container or scheduler', function () {
     fakeLpod()
         ->respond('hello status --json', suspendableApplicationStatus())
         ->respond('hello files --json', suspendableApplicationFiles());
@@ -101,7 +101,7 @@ it('suggests the queue worker and Vite of an application, but not its main conta
         ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
         ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
             ->where('suspendSuggestion.data.containers', ['hello-horizon', 'hello-vite', 'hello-schedule', 'hello-valkey'])
-            ->where('suspendSuggestion.data.settings', ['containers' => ['hello-horizon', 'hello-vite'], 'after' => '15min', 'idle_command' => null])
+            ->where('suspendSuggestion.data.settings', ['containers' => ['hello-horizon'], 'after' => '15min', 'idle_command' => null])
             ->where('suspendSuggestion.data.from_manifest', false)
             ->where('suspendSuggestion.data.visits', '/home/blue/.local/state/pods/visits/hello.log')));
 });
@@ -291,5 +291,5 @@ it('suggests Horizon in its file-watching mode too', function () {
     $this->actingAs($this->owner)
         ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
         ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
-            ->where('suspendSuggestion.data.settings.containers', ['hello-horizon', 'hello-vite'])));
+            ->where('suspendSuggestion.data.settings.containers', ['hello-horizon'])));
 });

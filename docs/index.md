@@ -51,7 +51,7 @@ Upgrades within Pods 1.x keep your data: `pods-update` migrates the database and
 | ------------------------------------- | ------------------------------------------------------------ |
 | [Application Manifest](manifest.md)   | `pods.yml`: secrets, setup steps, routes, suspend and timers |
 | [Proxy](proxy.md)                     | Hostnames and certificates for applications, with Caddy      |
-| [Pausing Background Work](suspend.md) | Pausing a quiet application's queue worker, Horizon or Vite  |
+| [Pausing Background Work](suspend.md) | Pausing a quiet application's queue worker or Horizon        |
 | [Backups](backups.md)                 | Volume sizes, exporting volumes and restoring them by hand   |
 | [Health Checks](health-checks.md)     | Checking that Pods itself is up                              |
 | [Development](development.md)         | Working on Pods: setup, commands and tests                   |

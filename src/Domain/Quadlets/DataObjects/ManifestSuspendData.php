@@ -10,7 +10,7 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
  * The background containers of an application that may pause when it's quiet, such as its queue
- * worker, Horizon or Vite, and how long without a visit that takes. Its website, database and
+ * worker or Horizon, and how long without a visit that takes. Its website, database and
  * cache keep running. It's what Pods suggests when the user turns suspend on, which lpod's
  * APP suspend enable runs, with the file of visits the proxy writes.
  */

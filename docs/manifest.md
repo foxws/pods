@@ -77,7 +77,7 @@ routes: # upstreams the Pods proxy can give a hostname; Pods asks for the hostna
         via: main # optional: go where the main route goes, for an app that routes its own hostnames
 
 suspend: # background containers that may pause when the application is quiet
-    containers: [hello-horizon, hello-vite] # container Quadlets of the app, without .container; never its main one
+    containers: [hello-horizon] # container Quadlets of the app, without .container; never its main one
     after: 15min # without a visit; from 1min to 30d, such as 1h 30min (the default is 15min)
     idle_command: # optional: exits 0 when there's no work left
         container: hello-horizon # runs there, as that container's user
@@ -99,7 +99,7 @@ Pods sets up the `timers` after installing and after each update, so they follow
 
 ## Suspend
 
-`suspend` names the containers that are background work, such as a queue worker, Horizon or Vite, which pause while nobody visits the application. Its website, database and cache keep running, so a visitor never waits for it to start, and a visit through the Pods proxy starts what was paused again within seconds. Leave the scheduler out: it barely uses anything, and a paused one would skip scheduled tasks.
+`suspend` names the containers that are background work, such as a queue worker or Horizon, which pause while nobody visits the application. Its website, database and cache keep running, so a visitor never waits for it to start, and a visit through the Pods proxy starts what was paused again within seconds. Leave the scheduler out: it barely uses anything, and a paused one would skip scheduled tasks.
 
 The application is quiet once nobody has visited it for `after`, counted from its start when that's later, and, with an `idle_command`, once that command exits 0. lpod runs it with `sh -c` in its `container` while that runs, so for a Laravel application it can be laravel-podman's `php artisan podman:idle`, which checks the queue, Horizon's supervisors and the database for work. Anything else keeps the containers running, and the first line it prints is the reason the application page shows.
 

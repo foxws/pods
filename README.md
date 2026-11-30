@@ -58,7 +58,7 @@ See [docs/architecture.md](docs/architecture.md) for the details.
 - **Volumes** and **networks**: list, remove and prune, and export volumes as tar archives to download
 - **Secrets**: create, update and delete, and add them to the applications that need them
 - **Journal**: the host's journal, filtered by priority and time
-- **Suspend**: stop an application's queue worker, Horizon or Vite while nobody visits it, and start them again on the next visit (see [Pausing background work](docs/suspend.md))
+- **Suspend**: stop an application's queue worker or Horizon while nobody visits it, and start them again on the next visit (see [Pausing background work](docs/suspend.md))
 - **Timers**: start an application's jobs on a schedule with systemd timers, from its `pods.yml`, and run them by hand
 - **Proxy**: an optional Caddy per host that gives applications hostnames and certificates (see [Proxy](docs/proxy.md))
 - **Settings per host**: `podman auto-update` (schedule and rollback), lingering, and updating lpod to the release Pods needs
@@ -98,7 +98,7 @@ See [Installation](docs/installation.md) for running Pods only while you use it,
 | [Compared with lerd](docs/comparison.md)   | What each is for, and one PostgreSQL shared by several applications       |
 | [Application Manifest](docs/manifest.md)   | `pods.yml`: secrets, setup steps, routes, suspend, timers and the catalog |
 | [Proxy](docs/proxy.md)                     | Hostnames and certificates for applications, with Caddy                   |
-| [Pausing Background Work](docs/suspend.md) | Pausing a quiet application's queue worker, Horizon or Vite               |
+| [Pausing Background Work](docs/suspend.md) | Pausing a quiet application's queue worker or Horizon                     |
 | [Backups](docs/backups.md)                 | Volume sizes, exporting volumes and restoring them by hand                |
 | [Health Checks](docs/health-checks.md)     | Checking that Pods itself is up                                           |
 | [Development](docs/development.md)         | Working on Pods: setup, running it under Podman, commands and tests       |
