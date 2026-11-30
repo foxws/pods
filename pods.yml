@@ -72,6 +72,18 @@ routes:
     upstream: systemd-pods:8000
     description: The web UI (the host in APP_URL)
 
-# No suspend block: pods-queue is Pods' only background container, and a
-# paused one only starts again on a visit through the proxy, which Pods on
-# 127.0.0.1:9393 never gets, so volume exports would wait forever.
+# Optional: pause the queue worker while nobody visits Pods, and start it
+# again on the next visit through the Pods proxy. Turn it on only when you
+# reach Pods through the proxy: Pods on 127.0.0.1:9393 (or an SSH tunnel)
+# gets no visits there, so a paused queue would never start, and volume
+# exports would wait. Starting an export is a visit, and laravel-podman's
+# podman:idle keeps the queue running while one waits or runs. The image
+# runs as root until its entrypoint drops to "docker", so the idle command
+# does the same, and leaves no root-owned files.
+suspend:
+  containers:
+    - pods-queue
+  after: 15min
+  idle_command:
+    container: pods-queue
+    command: gosu docker php -d variables_order=EGPCS /app/artisan podman:idle
