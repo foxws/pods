@@ -6,6 +6,7 @@ use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
 use Foundation\Settings\ProxySettings;
+use Illuminate\Support\Arr;
 use Integrations\Ssh\HostResult;
 use Modules\Web\Applications\Controllers\ApplicationController;
 use Modules\Web\Applications\Controllers\ApplicationSuspendController;
@@ -181,7 +182,7 @@ it('sends no idle command when none is picked', function () {
 
 it('refuses to turn suspend on while Pods does not know the host user\'s home', function () {
     $lpod = fakeLpod();
-    $this->environment->update(['facts' => json_decode(lpodFixture('version'), true)]);
+    $this->environment->update(['facts' => Arr::except(json_decode(lpodFixture('version'), true), 'home')]);
 
     $this->actingAs($this->owner)
         ->put(action([ApplicationSuspendController::class, 'update'], [$this->environment, 'hello']), suspendForm())
