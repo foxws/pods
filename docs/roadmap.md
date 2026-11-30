@@ -36,7 +36,6 @@ Still open for the optional per-host proxy (see [Proxy](proxy.md)):
 
 Suspend replaces on-demand (foxws/pods#135). Still open:
 
-- **Moving an on-demand application over:** suspend with its `workers` as the containers, once lpod's `suspend enable` removes on-demand's units first (foxws/lpod#102).
 - **Pods itself:** `install.sh` still puts Pods on demand through `lpod pods ondemand`, which lpod 5.0.0 removes.
 
 ## More of pods.yml

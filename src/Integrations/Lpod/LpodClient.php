@@ -286,6 +286,29 @@ class LpodClient
         $this->forget($environment, 'secrets');
     }
 
+    /**
+     * The on-demand settings of an application on a host from Pods 1.x, or null when it isn't on demand:
+     * lpod 4's "APP ondemand status", which moving it to suspend reads once.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function onDemandSettings(Environment $environment, string $application): ?array
+    {
+        $payload = $this->json($environment, [$application, 'ondemand', 'status', '--json']);
+
+        return ($payload['ondemand']['enabled'] ?? false) === true ? $payload['ondemand'] : null;
+    }
+
+    /**
+     * Takes an application off on-demand, so it runs all the time again (lpod 4's "APP ondemand disable").
+     */
+    public function disableOnDemand(Environment $environment, string $application): void
+    {
+        $this->json($environment, [$application, 'ondemand', 'disable', '--json'], timeout: 120);
+
+        $this->forget($environment, 'apps', "apps.{$application}", 'pods', 'host');
+    }
+
     public function suspend(Environment $environment, string $application): SuspendData
     {
         $payload = $this->cached($environment, "apps.{$application}.suspend", [$application, 'suspend', 'status', '--json']);

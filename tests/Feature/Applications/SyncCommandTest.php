@@ -7,6 +7,7 @@ use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\Pin;
 use Integrations\Ssh\HostResult;
+use Integrations\Ssh\Testing\FakeHostRunner;
 
 beforeEach(function () {
     $this->environment = Environment::factory()->create(['name' => 'podman-01']);
@@ -156,4 +157,116 @@ it('does not count local drop-ins as changes', function () {
     $this->artisan('pods:sync')->assertSuccessful();
 
     expect($installation->refresh()->changes)->toBeNull();
+});
+
+/**
+ * A host from Pods 1.x with one application, hello, on demand as the fixture has it, or with $changes.
+ *
+ * @param  array<string, mixed>  $changes
+ */
+function onDemandHello(array $changes = []): FakeHostRunner
+{
+    $status = json_decode(lpodFixture('ondemand-status'), true);
+    $status['ondemand'] = [...$status['ondemand'], ...$changes];
+
+    return fakeLpod()
+        ->respond('apps --json', json_encode(['contract' => 1, 'applications' => [['name' => 'hello', 'unit' => 'hello.service', 'status' => 'inactive']]]))
+        ->respond('hello ondemand status --json', json_encode($status));
+}
+
+it('moves an on-demand application to suspend once, with its workers and idle timeout', function () {
+    $this->environment->update(['facts' => ['home' => '/home/blue']]);
+    $lpod = onDemandHello();
+
+    $this->artisan('pods:sync')
+        ->expectsOutputToContain('podman-01: hello runs all the time now, and pauses its background work when quiet instead of running on demand.')
+        ->assertSuccessful();
+
+    $commands = collect($lpod->recorded())->pluck('arguments');
+    expect($commands->search(['hello', 'ondemand', 'disable', '--json']))
+        ->toBeLessThan($commands->search(['hello', 'suspend', 'enable', '--stdin', '--json']))
+        ->and($this->environment->refresh()->ondemand_moved_at)->not->toBeNull();
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['hello', 'suspend', 'enable', '--stdin', '--json'] && json_decode((string) $input, true) === [
+        'containers' => ['hello-horizon'],
+        'after' => '10min',
+        'idle_command' => null,
+        'visits' => '/home/blue/.local/state/pods/visits/hello.log',
+    ]);
+
+    fakeLpod();
+    $this->artisan('pods:sync')->assertSuccessful();
+});
+
+it('only takes an application without workers off on-demand, and uses the default quiet time for one suspend wouldn\'t take', function (array $changes, bool $suspends, string $after) {
+    $this->environment->update(['facts' => ['home' => '/home/blue']]);
+    $lpod = onDemandHello($changes);
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    $lpod->assertRan(['hello', 'ondemand', 'disable', '--json']);
+    expect(collect($lpod->recorded())->pluck('arguments')->contains(['hello', 'suspend', 'enable', '--stdin', '--json']))->toBe($suspends);
+
+    if ($suspends) {
+        $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[1] ?? null) === 'suspend' && json_decode((string) $input, true)['after'] === $after);
+    }
+})->with([
+    'no workers' => [['workers' => []], false, ''],
+    'a time span suspend refuses' => [['idle_timeout' => '1h30min'], true, '15min'],
+]);
+
+it('keeps an idle check that ran as the container\'s own user as the idle command', function () {
+    $this->environment->update(['facts' => ['home' => '/home/blue']]);
+    $lpod = onDemandHello(['idle_check' => ['container' => 'hello-horizon', 'user' => null, 'command' => 'php artisan app:idle']]);
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[1] ?? null) === 'suspend'
+        && json_decode((string) $input, true)['idle_command'] === ['container' => 'hello-horizon', 'command' => 'php artisan app:idle']);
+});
+
+it('turns suspend on with the kept settings on the next run when it failed after taking the application off on-demand', function () {
+    $this->environment->update(['facts' => ['home' => '/home/blue']]);
+    $lpod = onDemandHello()->respond('hello suspend enable --stdin --json', new HostResult(1, '', 'Error: systemctl failed'));
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    expect($this->environment->refresh()->ondemand_moved_at)->toBeNull();
+
+    $lpod->respond('hello ondemand status --json', json_encode(['contract' => 1, 'ondemand' => ['enabled' => false]]))
+        ->respond('hello suspend enable --stdin --json', lpodFixture('ok'));
+
+    $this->artisan('pods:sync')
+        ->expectsOutputToContain('podman-01: hello runs all the time now')
+        ->assertSuccessful();
+
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['hello', 'suspend', 'enable', '--stdin', '--json'] && json_decode((string) $input, true)['containers'] === ['hello-horizon']);
+    expect($this->environment->refresh())
+        ->ondemand_moves->toBeNull()
+        ->ondemand_moved_at->not->toBeNull();
+});
+
+it('tries again when it cannot read whether an application is on demand', function () {
+    onDemandHello()->respond('hello ondemand status --json', new HostResult(255, '', 'ssh: connect to host podman-01 port 22: Connection timed out'));
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    expect($this->environment->refresh()->ondemand_moved_at)->toBeNull();
+});
+
+it('leaves an on-demand application with workers as it is while the host user\'s home is unknown, and tries again', function () {
+    $lpod = onDemandHello();
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    expect(collect($lpod->recorded())->pluck('arguments'))->not->toContain(['hello', 'ondemand', 'disable', '--json'])
+        ->and($this->environment->refresh()->ondemand_moved_at)->toBeNull();
+});
+
+it('marks a host without on-demand applications as moved', function () {
+    $lpod = fakeLpod();
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    expect($this->environment->refresh()->ondemand_moved_at)->not->toBeNull()
+        ->and(collect($lpod->recorded())->pluck('arguments')->pluck(1))->not->toContain('suspend');
 });
