@@ -40,7 +40,7 @@ lpod pods down   # stop Pods
 lpod pods up     # start it again
 ```
 
-Pods 1.x could sleep on demand, behind a systemd socket. lpod 5.0.0 removes on-demand, so Pods 2.0 runs all the time: updating an on-demand Pods turns that off, and `--idle` and `--no-idle` are ignored with a warning. Your applications' background work can still pause while nobody visits them, with [suspend](suspend.md).
+Pods 1.x could sleep on demand, behind a systemd socket. Pods 2.0 runs all the time, since suspend replaces on-demand (and lpod 5.0.0 removes it): updating an on-demand Pods turns that off, and `--idle` and `--no-idle` are ignored with a warning. Your applications' background work can still pause while nobody visits them, with [suspend](suspend.md).
 
 **Behind the proxy**, with `--proxy --host`, Pods sets the proxy up itself (`php artisan pods:proxy`, run in its container): it installs `pods-proxy`, gives it the mode and ports the first time, and routes the hostname to Pods while it has no routes yet. Running it again keeps what you changed in Pods since. The proxy reaches Pods' container on `pods.network`, so Pods stays on `127.0.0.1`.
 

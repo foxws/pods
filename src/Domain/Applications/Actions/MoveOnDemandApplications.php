@@ -14,10 +14,10 @@ use Integrations\Lpod\Exceptions\UnsupportedCommandException;
 use Integrations\Lpod\LpodClient;
 
 /**
- * Moves the on-demand applications of a host from Pods 1.x to suspend, once: Pods 2.0 and lpod 5.0.0
- * no longer run anything on demand. An application with workers pauses them when it's quiet instead,
- * with its idle timeout as the quiet time and its idle check as the idle command; one without runs all
- * the time. Both run all the time again first (ondemand disable).
+ * Moves the on-demand applications of a host from Pods 1.x to suspend, once: Pods 2.0 no longer
+ * runs anything on demand, and lpod 5.0.0 removes it. An application with workers pauses them when
+ * it's quiet instead, with its idle timeout as the quiet time and its idle check as the idle
+ * command; one without runs all the time. Both run all the time again first (ondemand disable).
  *
  * An idle check that ran as another user is left out: suspend runs the idle command as the container's
  * default user, often root, which could leave files in storage/ the application can't write. Suspend
