@@ -106,6 +106,29 @@ it('suggests the queue worker of an application, but not Vite, its main containe
             ->where('suspendSuggestion.data.visits', '/home/blue/.local/state/pods/visits/hello.log')));
 });
 
+it('leaves out the containers the main unit needs, since pausing one would stop the application', function () {
+    $files = json_decode(suspendableApplicationFiles(), true);
+    $file = fn (string $name, string $content): array => ['name' => $name, 'path' => "/home/blue/.config/containers/systemd/hello/{$name}", 'content' => $content];
+    $files['files'] = [
+        $file('hello.container', "[Unit]\nRequires=hello-valkey.container network-online.target\n\n[Container]\nExec=php artisan octane:start\n"),
+        $file('hello.container.d/database.local.conf', "[Unit]\nBindsTo=hello-pgsql.service\n"),
+        $file('hello-horizon.container', "[Container]\nExec=php artisan horizon\n"),
+        $file('hello-mailpit.container', "[Container]\nImage=docker.io/axllent/mailpit\n"),
+        $file('hello-pgsql.container', "[Container]\nImage=docker.io/library/postgres:19\n"),
+        $file('hello-valkey.container', "[Unit]\nRequires=hello-mailpit.container\n\n[Container]\nImage=docker.io/valkey/valkey:9\n"),
+    ];
+
+    fakeLpod()
+        ->respond('hello status --json', suspendableApplicationStatus())
+        ->respond('hello files --json', json_encode($files));
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
+            ->where('suspendSuggestion.data.containers', ['hello-horizon'])
+            ->where('suspendSuggestion.data.settings.containers', ['hello-horizon'])));
+});
+
 it('suggests the suspend block of the stored pods.yml over the files', function () {
     fakeLpod()
         ->respond('hello status --json', suspendableApplicationStatus())
