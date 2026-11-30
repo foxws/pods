@@ -149,6 +149,27 @@ it('leaves out the containers the main unit is part of, or that stop it in turn'
             ->where('suspendSuggestion.data.containers', ['hello-horizon'])));
 });
 
+it('leaves out the containers another container of a pod needs, which the pod itself does not', function () {
+    $status = json_decode(suspendableApplicationStatus(), true);
+    $status['application'] = [...$status['application'], 'unit' => 'hello-pod.service', 'kind' => 'pod'];
+    $file = fn (string $name, string $content): array => ['name' => $name, 'path' => "/home/blue/.config/containers/systemd/hello/{$name}", 'content' => $content];
+
+    fakeLpod()
+        ->respond('hello status --json', json_encode($status))
+        ->respond('hello files --json', json_encode(['contract' => 1, 'files' => [
+            $file('hello.pod', "[Pod]\nPodName=hello\n"),
+            $file('hello-server.container', "[Unit]\nRequires=hello-db.container hello-redis.container\n\n[Container]\nPod=hello.pod\n"),
+            $file('hello-db.container', "[Container]\nPod=hello.pod\n"),
+            $file('hello-redis.container', "[Container]\nPod=hello.pod\n"),
+            $file('hello-ml.container', "[Container]\nPod=hello.pod\n"),
+        ]]));
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
+            ->where('suspendSuggestion.data.containers', ['hello-server', 'hello-ml'])));
+});
+
 it('suggests the suspend block of the stored pods.yml over the files', function () {
     fakeLpod()
         ->respond('hello status --json', suspendableApplicationStatus())
