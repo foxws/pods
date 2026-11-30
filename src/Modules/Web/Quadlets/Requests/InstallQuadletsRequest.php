@@ -8,7 +8,9 @@ use Domain\Applications\DataObjects\RouteData;
 use Domain\Applications\Rules\HostIsFree;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\DataObjects\ManifestData;
+use Domain\Quadlets\DataObjects\VolumeFolderData;
 use Domain\Quadlets\Exceptions\InvalidManifestException;
+use Domain\Shared\Enums\HostResource;
 use Dotenv\Dotenv;
 use Dotenv\Exception\InvalidFileException;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -22,6 +24,11 @@ class InstallQuadletsRequest extends QuadletFilesRequest
      * @var array<string, array<string, string|null>>
      */
     protected array $dotenvs = [];
+
+    /**
+     * The pods.yml sent with the files, once validation read it.
+     */
+    protected ?ManifestData $manifest = null;
 
     /**
      * Before validation, which may read the host's routes.
@@ -59,6 +66,9 @@ class InstallQuadletsRequest extends QuadletFilesRequest
             'source.manifest' => ['nullable', 'string', 'max:65536'],
             'source.manifest_path' => ['nullable', 'string', 'max:1024'],
             ...RouteData::rules('routes'),
+            'volumes' => ['array', 'max:10', 'prohibited_if_accepted:edit'],
+            'volumes.*.name' => ['required', 'string', 'distinct', 'regex:'.HostResource::Volume->regex()],
+            'volumes.*.folder' => ['required', 'string', 'max:1024', 'regex:'.VolumeFolderData::FolderPattern, 'not_regex:#(^|/)\.\.?(/|$)#'],
         ];
     }
 
@@ -95,9 +105,19 @@ class InstallQuadletsRequest extends QuadletFilesRequest
 
                 if (is_string($manifest)) {
                     try {
-                        ManifestData::fromYaml($manifest, (string) $this->input('source.manifest_path', ''));
+                        $this->manifest = ManifestData::fromYaml($manifest, (string) $this->input('source.manifest_path', ''));
                     } catch (InvalidManifestException $exception) {
                         $validator->errors()->add('source.manifest', $exception->getMessage());
+                    }
+                }
+
+                /** @var list<array{name: string, content: string}> $files */
+                $files = array_values($this->input('files', []));
+                $folders = array_column(VolumeFolderData::fromFiles($this->manifest, $files), 'volume');
+
+                foreach ($this->input('volumes', []) as $index => $volume) {
+                    if (! in_array($volume['name'], $folders, true)) {
+                        $validator->errors()->add("volumes.{$index}.name", __(':name isn\'t a bind volume the pods.yml asks a folder for.', ['name' => $volume['name']]));
                     }
                 }
 
@@ -166,6 +186,29 @@ class InstallQuadletsRequest extends QuadletFilesRequest
         $routes = $this->array('routes');
 
         return RouteData::forLpod($routes);
+    }
+
+    /**
+     * The drop-ins that move bind volumes, and their builds, to the folders entered for them.
+     *
+     * @return list<array{name: string, content: string}>
+     */
+    public function dropIns(): array
+    {
+        $files = $this->files();
+
+        /** @var array<string, string> $chosen */
+        $chosen = array_column($this->validated('volumes', []), 'folder', 'name');
+
+        $dropIns = [];
+
+        foreach (VolumeFolderData::fromFiles($this->manifest, $files) as $folder) {
+            if (isset($chosen[$folder->volume])) {
+                $dropIns = [...$dropIns, ...$folder->dropIns($chosen[$folder->volume], $files)];
+            }
+        }
+
+        return $dropIns;
     }
 
     /**

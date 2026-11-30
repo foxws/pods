@@ -31,6 +31,7 @@ class QuadletSourceData extends Data
 
     /**
      * @param  list<array{name: string, content: string}>  $files
+     * @param  list<VolumeFolderData>  $folders  the folders of bind volumes the install page asks for
      */
     public function __construct(
         public ?string $commit,
@@ -39,6 +40,7 @@ class QuadletSourceData extends Data
         public ?string $manifest_error,
         public ?string $manifest_yaml,
         public ?string $manifest_path,
+        public array $folders = [],
     ) {}
 
     /**
@@ -57,16 +59,19 @@ class QuadletSourceData extends Data
             }
         }
 
+        $files = array_values(array_map(fn (array $file): array => [
+            'name' => (string) $file['name'],
+            'content' => (string) $file['content'],
+        ], $payload['files'] ?? []));
+
         return new self(
             commit: $payload['commit'] ?? null,
-            files: array_values(array_map(fn (array $file): array => [
-                'name' => (string) $file['name'],
-                'content' => (string) $file['content'],
-            ], $payload['files'] ?? [])),
+            files: $files,
             manifest: $manifest,
             manifest_error: $manifestError,
             manifest_yaml: $manifest !== null ? $payload['manifest'] : null,
             manifest_path: $manifest !== null ? (string) ($payload['manifest_path'] ?? '') : null,
+            folders: VolumeFolderData::fromFiles($manifest, $files),
         );
     }
 

@@ -40,7 +40,9 @@ The first start builds the image from `containers/runtimes/development/Container
 
 ### Another checkout folder
 
-If your checkout isn't in `~/projects/pods`, give `pods-dev.build` and `pods-dev-source.volume` a drop-in with its path, instead of editing the files: an update, with Pods or `podman quadlet install --replace`, replaces those files, but keeps your drop-ins. Use absolute paths, as `podman build` looks for a relative `File=` in the service's own directory. For a checkout in `~/code/pods`, create `~/.config/containers/systemd/pods-dev/pods-dev.build.d/path.conf`:
+Installing `containers/quadlets/development` from Git in Pods asks where your checkout is (its `pods.yml` names `pods-dev-source` under [`volumes`](manifest.md#volumes)), and writes the drop-ins below for another folder before the units start.
+
+Without Pods, if your checkout isn't in `~/projects/pods`, give `pods-dev.build` and `pods-dev-source.volume` a drop-in with its path, instead of editing the files: an update, with Pods or `podman quadlet install --replace`, replaces those files, but keeps your drop-ins. Use absolute paths, as `podman build` looks for a relative `File=` in the service's own directory. For a checkout in `~/code/pods`, create `~/.config/containers/systemd/pods-dev/pods-dev.build.d/folder.local.conf`:
 
 ```ini
 [Build]
@@ -49,7 +51,7 @@ File=%h/code/pods/containers/runtimes/development/Containerfile
 IgnoreFile=%h/code/pods/containers/runtimes/development/dockerignore
 ```
 
-and `~/.config/containers/systemd/pods-dev/pods-dev-source.volume.d/path.conf`:
+and `~/.config/containers/systemd/pods-dev/pods-dev-source.volume.d/folder.local.conf`:
 
 ```ini
 [Volume]

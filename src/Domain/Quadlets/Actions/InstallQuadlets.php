@@ -24,6 +24,7 @@ class InstallQuadlets
      * @param  list<array{name: string, driver: string, value: string}>  $secrets
      * @param  array{repository: string, reference: string, path: string, commit: ?string, manifest: ?string, manifest_path: ?string}|null  $source
      * @param  bool  $edit  whether these are edited files of the installed application, which keeps its other files
+     * @param  list<array{name: string, content: string}>  $dropIns  local drop-ins to write before the units first start, such as a bind volume's folder
      */
     public function __invoke(
         Environment $environment,
@@ -34,12 +35,21 @@ class InstallQuadlets
         bool $replace = false,
         ?array $source = null,
         bool $edit = false,
+        array $dropIns = [],
     ): void {
         foreach ($secrets as $secret) {
             $this->lpod->createSecret($environment, $secret['name'], $secret['driver'], $secret['value']);
         }
 
-        $this->lpod->installQuadlets($environment, $application, $files, start: $start, replace: $replace);
+        $this->lpod->installQuadlets($environment, $application, $files, start: $start && $dropIns === [], replace: $replace);
+
+        foreach ($dropIns as $dropIn) {
+            $this->lpod->writeFile($environment, $application, $dropIn['name'], $dropIn['content']);
+        }
+
+        if ($start && $dropIns !== []) {
+            $this->lpod->up($environment, $application);
+        }
 
         if ($edit) {
             $this->trackInstallation->edited($environment, $application, $files);

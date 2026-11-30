@@ -15,6 +15,7 @@ import {
   type InstallSourceInput,
   type RouteInput,
   type SecretInput,
+  type VolumeInput,
 } from '@/composables/quadlets'
 import type {
   CatalogApplicationData,
@@ -26,6 +27,7 @@ import type {
   QuadletSourceData,
   ProxyRoutesData,
   SecretData,
+  VolumeFolderData,
 } from '@/types'
 import { pluralize } from '@/utils/application'
 import { suggestedHost } from '@/utils/routes'
@@ -71,6 +73,13 @@ const split = computed(() => splitQuadlets(received.value, quadletTypes.value))
 const available = computed(() => split.value.files)
 const selected = ref<string[]>([])
 const commit = ref<string | null>(null)
+
+/**
+ * The bind volumes pods.yml asks a folder for, with the folder entered for each, ~/ for the home folder.
+ */
+const folders = ref<VolumeFolderData[]>([])
+const folderValues = reactive<Record<string, string>>({})
+const homeFolder = (folder: string): string => folder.replace(/^%h\//, '~/')
 const fetched = ref<InstallSourceInput | null>(null)
 const manifest = ref<ManifestData | null>(null)
 const manifestError = ref<string | null>(null)
@@ -112,6 +121,11 @@ const fetchRepository = async (): Promise<void> => {
     }
     manifest.value = response.data.manifest
     manifestError.value = response.data.manifest_error
+    folders.value = response.data.folders
+
+    for (const folder of folders.value) {
+      folderValues[folder.volume] = homeFolder(folder.folder)
+    }
     chosenSource.value = activeSource.value?.name
     showFiles(response.data.files)
 
@@ -198,6 +212,7 @@ const leaveCatalogEntry = (): void => {
   commit.value = null
   fetched.value = null
   manifest.value = null
+  folders.value = []
   manifestError.value = null
   fetchError.value = null
 }
@@ -224,6 +239,7 @@ watch(source, () => {
   commit.value = null
   fetched.value = null
   manifest.value = null
+  folders.value = []
   manifestError.value = null
 })
 
@@ -319,6 +335,19 @@ const fillInHosts = (): void => {
   }
 }
 
+/**
+ * Only the folders of volumes about to be installed, and only another folder than the Quadlet's is sent.
+ */
+const askedFolders = computed(() =>
+  folders.value.filter((folder) => files.value.some((file) => file.name === `${folder.volume}.volume`)),
+)
+
+const folderError = (volume: string): string | undefined => {
+  const index = form.volumes.findIndex((input) => input.name === volume)
+
+  return index === -1 ? undefined : form.errors[`volumes.${index}.folder` as keyof typeof form.errors]
+}
+
 const unfilled = computed(() => missing.value.filter((secret) => !values[secret.name] && !isFilledIn(secret)))
 
 const { result, checking } = useQuadletCheck(() => props.environment, files)
@@ -339,6 +368,11 @@ const submit = (): void => {
       main: route.main,
       via: route.via,
     }))
+  form.volumes = askedFolders.value
+    .map<VolumeInput>((folder) => ({ name: folder.volume, folder: (folderValues[folder.volume] ?? '').trim() }))
+    .filter(
+      (input, index) => input.folder !== '' && input.folder !== homeFolder(askedFolders.value[index]?.folder ?? ''),
+    )
   form.secrets = missing.value
     .filter((secret) => !isFilledIn(secret))
     .map<SecretInput>((secret) => ({ name: secret.name, driver: 'file', value: values[secret.name] ?? '' }))
@@ -1041,6 +1075,31 @@ const serverErrors = computed(() =>
                     v-model="hosts[route.role]"
                     :model-modifiers="{ trim: true }"
                     :placeholder="suggestedHost(application.name, route.role, route.main, wildcard, defaultDomain)"
+                    class="w-full font-mono sm:w-80"
+                  />
+                </UFormField>
+              </div>
+              <div
+                v-if="askedFolders.length"
+                class="flex flex-col gap-3"
+              >
+                <div class="flex flex-col">
+                  <span class="text-sm font-medium text-highlighted">Folders</span>
+                  <span class="text-sm text-muted">
+                    Where these are on the host. Another folder goes in a local drop-in, which updates keep.
+                  </span>
+                </div>
+                <UFormField
+                  v-for="folder in askedFolders"
+                  :key="folder.volume"
+                  :label="folder.label"
+                  :description="folder.description ?? folder.volume"
+                  :error="folderError(folder.volume)"
+                >
+                  <UInput
+                    v-model="folderValues[folder.volume]"
+                    :model-modifiers="{ trim: true }"
+                    :placeholder="homeFolder(folder.folder)"
                     class="w-full font-mono sm:w-80"
                   />
                 </UFormField>

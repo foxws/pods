@@ -10,6 +10,16 @@ description: Pods, built and run from your checkout in ~/projects/pods
 # The development units read .env from your checkout, so there are no
 # secrets to enter.
 
+# Pods asks where your checkout is when installing, ~/projects/pods unless
+# you change it, and writes local drop-ins for another folder: the volume's
+# Device= and the build's paths. See "Another checkout folder" in
+# docs/development.md.
+volumes:
+  pods-dev-source:
+    label: Checkout
+    description: Your checkout of Pods, mounted into the containers as /app
+    build: pods-dev
+
 # Steps the application page in Pods offers once the units are up. Each one
 # runs in the container of a Quadlet, and is safe to run again.
 after_install:

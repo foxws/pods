@@ -55,6 +55,7 @@ class QuadletController implements HasMiddleware
                 replace: $request->boolean('replace'),
                 source: $request->source(),
                 edit: $edit,
+                dropIns: $edit ? [] : $request->dropIns(),
             ),
             success: $edit ? __(':application saved', ['application' => $application]) : __(':application installed', ['application' => $application]),
             description: match (true) {

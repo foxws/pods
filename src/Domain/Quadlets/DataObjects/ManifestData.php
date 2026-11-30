@@ -36,6 +36,7 @@ class ManifestData extends Data
      * @param  list<ManifestRouteData>  $routes  the upstreams the Pods proxy can give a hostname; the first is the main one unless another says main
      * @param  ManifestSuspendData|null  $suspend  the background containers that may pause when it's quiet
      * @param  list<ManifestTimerData>  $timers  the containers systemd timers start on a schedule, set up when it's installed
+     * @param  list<ManifestVolumeData>  $volumes  the bind volumes whose folder on the host Pods asks for when installing
      */
     public function __construct(
         public ?string $name,
@@ -55,6 +56,7 @@ class ManifestData extends Data
         public ?ManifestSuspendData $suspend,
         public array $routes,
         public array $timers,
+        public array $volumes,
     ) {}
 
     /**
@@ -117,7 +119,22 @@ class ManifestData extends Data
             suspend: is_array($manifest['suspend'] ?? null) ? ManifestSuspendData::fromManifest($manifest['suspend']) : null,
             routes: self::routes($manifest['routes'] ?? []),
             timers: self::timers($manifest['timers'] ?? []),
+            volumes: self::volumes($manifest['volumes'] ?? []),
         );
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>|null>  $volumes  checked by ensureIsValid()
+     * @return list<ManifestVolumeData>
+     */
+    protected static function volumes(array $volumes): array
+    {
+        return array_map(fn (string $name, ?array $volume): ManifestVolumeData => new ManifestVolumeData(
+            name: $name,
+            label: $volume['label'] ?? null,
+            description: $volume['description'] ?? null,
+            build: $volume['build'] ?? null,
+        ), array_keys($volumes), $volumes);
     }
 
     /**
@@ -278,6 +295,11 @@ class ManifestData extends Data
             'timers.*.persistent' => ['nullable', 'boolean'],
             'timers.*.randomized_delay_sec' => ['nullable', 'string', 'max:32', 'regex:'.ManifestTimerData::TimeSpanPattern],
             'timers.*.timeout_start_sec' => ['nullable', 'string', 'max:32', 'regex:/^(infinity|(\d+(us|ms|s|sec|m|min|h|hr|d|w)?){1,4})$/'],
+            'volumes' => ['nullable', 'array', 'max:10'],
+            'volumes.*' => ['nullable', 'array'],
+            'volumes.*.label' => ['nullable', 'string', 'max:100'],
+            'volumes.*.description' => ['nullable', 'string', 'max:500'],
+            'volumes.*.build' => ['nullable', 'string', 'regex:/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$/'],
             'suspend' => ['nullable', 'array'],
             'suspend.containers' => [Rule::requiredIf(is_array($manifest['suspend'] ?? null)), 'array', 'list', 'min:1', 'max:'.ManifestSuspendData::MaximumContainers],
             'suspend.containers.*' => ['string', 'distinct', 'regex:'.HostResource::Container->regex()],
@@ -322,6 +344,12 @@ class ManifestData extends Data
 
         if (count(array_filter($routes, fn (array $route): bool => ($route['main'] ?? false) === true)) > 1) {
             throw InvalidManifestException::because('only one route can be the main one.');
+        }
+
+        foreach (array_keys($manifest['volumes'] ?? []) as $name) {
+            if (! preg_match(HostResource::Volume->regex(), (string) $name)) {
+                throw InvalidManifestException::because("\"{$name}\" isn't a valid volume name: use the volume's Quadlet, without .volume.");
+            }
         }
 
         foreach ($manifest['timers'] ?? [] as $name => $timer) {
