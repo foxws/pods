@@ -19,13 +19,13 @@
 set -euo pipefail
 
 # The release this install.sh belongs to, and the lpod release it needs.
-# Set PODS_REF=main and LPOD_REF=main to follow development instead.
+# Set PODS_REF=main to follow Pods' development, and LPOD_REF to an lpod
+# pre-release (vX.Y.Z-rc.N) to follow lpod's: lpod installs releases only.
 PODS_REF="${PODS_REF:-v1.5.1}"
-LPOD_REF="${LPOD_REF:-v4.4.0-rc.4}"
+LPOD_REF="${LPOD_REF:-v4.4.0-rc.5}"
 
 REPOSITORY="https://github.com/foxws/pods"
 LPOD_REPOSITORY="https://github.com/foxws/lpod"
-LPOD_RAW="https://raw.githubusercontent.com/foxws/lpod"
 BIN_DIR="${HOME}/.local/bin"
 DEFAULT_PORT=9393
 LOCAL_PORT=""
@@ -70,7 +70,7 @@ Usage: install.sh [options]
   --purge               With --uninstall, also remove Pods' data and its pods-env secret
   -h, --help            Show this help
 
-Environment: PODS_REF (default v1.5.1) and LPOD_REF (default v4.4.0-rc.4) pick the
+Environment: PODS_REF (default v1.5.1) and LPOD_REF (default v4.4.0-rc.5) pick the
 versions to install. PODS_OWNER_PASSWORD is the owner's password, with --name
 and --email, for unattended installs.
 
@@ -84,8 +84,8 @@ Pods listens on 127.0.0.1:9393 (or --port) only. Reach it on this machine,
 through an SSH tunnel (ssh -L 9393:127.0.0.1:9393 HOST), or through the
 proxy (--proxy --host), which reaches its container on pods.network.
 
-lpod is installed (or upgraded, when it's older) at LPOD_REF. A git checkout
-of lpod, or a build of a branch (lpod self-update main), is kept.
+lpod is installed (or upgraded, when it's older) at LPOD_REF, a release or a
+pre-release. A git checkout of lpod is kept.
 EOF
 }
 
@@ -244,20 +244,18 @@ is_release() {
 
 # Installs lpod at LPOD_REF with lpod's own installer, which verifies a
 # release against its checksums and bakes its version in (a raw bin/lpod
-# reports "dev"). A branch, such as main, comes from that branch.
+# reports "dev"). lpod installs releases only, since 4.4.0-rc.5: a branch
+# has no binary or checksums, so a pre-release is how to try lpod's main.
 fetch_lpod() {
     local installer
-    installer="$(mktemp)"
 
-    if is_release "$LPOD_REF"; then
-        curl -fsSL "${LPOD_REPOSITORY}/releases/download/v${LPOD_REF#v}/install.sh" -o "$installer" \
-            || { rm -f "$installer"; fail "lpod ${LPOD_REF} isn't released. Set LPOD_REF to a release or a branch."; }
-        LPOD_INSTALL_DIR="$BIN_DIR" LPOD_VERSION="$LPOD_REF" bash "$installer" < /dev/null > /dev/null
-    else
-        curl -fsSL "${LPOD_RAW}/${LPOD_REF}/install.sh" -o "$installer" \
-            || { rm -f "$installer"; fail "lpod has no branch ${LPOD_REF}. Set LPOD_REF to a release or a branch."; }
-        LPOD_INSTALL_DIR="$BIN_DIR" LPOD_BRANCH="$LPOD_REF" bash "$installer" < /dev/null > /dev/null
-    fi
+    is_release "$LPOD_REF" \
+        || fail "LPOD_REF is ${LPOD_REF}, which isn't an lpod release. Set it to a release or a pre-release, such as v4.4.0-rc.5."
+
+    installer="$(mktemp)"
+    curl -fsSL "${LPOD_REPOSITORY}/releases/download/v${LPOD_REF#v}/install.sh" -o "$installer" \
+        || { rm -f "$installer"; fail "lpod ${LPOD_REF} isn't released. Set LPOD_REF to a release or a pre-release."; }
+    LPOD_INSTALL_DIR="$BIN_DIR" LPOD_VERSION="$LPOD_REF" bash "$installer" < /dev/null > /dev/null
 
     rm -f "$installer"
     LPOD="${BIN_DIR}/lpod"
