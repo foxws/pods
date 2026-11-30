@@ -1,4 +1,4 @@
-import type { EchoConfig, EnvironmentData, Features, FlashData, OptionItem, User } from '@/types'
+import type { EchoConfig, EnvironmentData, Features, FlashData, OptionItem, QuadletTypeOption, User } from '@/types'
 import type Pusher from 'pusher-js'
 
 declare global {
@@ -24,6 +24,8 @@ declare module '@inertiajs/core' {
     readonly unitStatuses: OptionItem[] | undefined
     /** The labels of the volume export statuses, from VolumeExportStatus. */
     readonly volumeExportStatuses: OptionItem[] | undefined
+    /** The Quadlet unit types Pods installs, with their sections, from QuadletType. */
+    readonly quadletTypes: QuadletTypeOption[] | undefined
     readonly features: Features | undefined
     readonly auth: User | null | undefined
     readonly environments: EnvironmentData[] | undefined

@@ -51,6 +51,20 @@ it('shares the labels of the enums the pages show', function (string $prop, stri
     'a host refresh' => ['hostRefreshes', 60, 'Every minute'],
 ]);
 
+it('shares the Quadlet types Pods installs, with the section of each', function () {
+    $this->get(route('login'))
+        ->assertInertia(fn ($page) => $page
+            ->where('quadletTypes', fn ($types): bool => collect($types)->pluck('section', 'value')->all() === [
+                'container' => 'Container',
+                'pod' => 'Pod',
+                'volume' => 'Volume',
+                'network' => 'Network',
+                'kube' => 'Kube',
+                'image' => 'Image',
+                'build' => 'Build',
+            ]));
+});
+
 it('gives the auth pages relative urls, whatever scheme urls are generated with', function () {
     $this->get(route('login'))
         ->assertInertia(fn ($page) => $page

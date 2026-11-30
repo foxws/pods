@@ -1,3 +1,5 @@
+import type { QuadletTypeOption } from '@/types'
+
 export type QuadletEntry = [key: string, value: string | number | boolean | null | undefined]
 
 export type QuadletSections = Record<string, QuadletEntry[]>
@@ -100,12 +102,6 @@ export function describeQuadlet(file: QuadletFile): string {
   return kind ?? 'file'
 }
 
-/**
- * The unit types a section of a .quadlets file can be, by its section header. Podman also has
- * [Artifact], which Pods doesn't install.
- */
-const multiQuadletKinds = ['container', 'pod', 'volume', 'network', 'kube', 'image', 'build']
-
 const multiQuadletName = /^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$/
 
 export type SplitQuadlets = { files: QuadletFile[]; errors: string[] }
@@ -113,9 +109,12 @@ export type SplitQuadlets = { files: QuadletFile[]; errors: string[] }
 /**
  * Splits each .quadlets file (Podman 5.8+) into its units, following Podman's parseMultiQuadletFile:
  * sections are separated by a line holding only ---, each needs a "# FileName=NAME" comment, and the
- * first recognised [Section] header decides the extension. Other files pass through unchanged.
+ * first recognised [Section] header decides the extension: one of the types (the shared quadletTypes),
+ * or [Artifact], which Pods doesn't install. Other files pass through unchanged.
  */
-export function splitQuadlets(files: QuadletFile[]): SplitQuadlets {
+export function splitQuadlets(files: QuadletFile[], types: QuadletTypeOption[]): SplitQuadlets {
+  const kinds: string[] = [...types.map((type) => type.value), 'artifact']
+
   const result: SplitQuadlets = { files: [], errors: [] }
 
   const add = (file: QuadletFile, origin: string): void => {
@@ -168,7 +167,7 @@ export function splitQuadlets(files: QuadletFile[]): SplitQuadlets {
       const kind = lines
         .filter((line) => line.startsWith('[') && line.endsWith(']'))
         .map((line) => line.slice(1, -1).toLowerCase())
-        .find((section) => [...multiQuadletKinds, 'artifact'].includes(section))
+        .find((section) => kinds.includes(section))
 
       const name = lines
         .filter((line) => line.startsWith('#'))
@@ -192,19 +191,6 @@ export function splitQuadlets(files: QuadletFile[]): SplitQuadlets {
   }
 
   return result
-}
-
-/**
- * The Quadlet types whose units take drop-ins, with the section a drop-in for each fills in.
- */
-const dropInSections: Record<string, string> = {
-  container: 'Container',
-  pod: 'Pod',
-  volume: 'Volume',
-  network: 'Network',
-  kube: 'Kube',
-  image: 'Image',
-  build: 'Build',
 }
 
 /**
@@ -237,10 +223,10 @@ export function isLocalDropIn(name: string): boolean {
 }
 
 /**
- * Whether a Quadlet takes drop-ins, so one can be added for it.
+ * Whether a Quadlet takes drop-ins, so one can be added for it: every one of the types does.
  */
-export function takesDropIns(name: string): boolean {
-  return (name.split('.').pop() ?? '') in dropInSections && !name.includes('/')
+export function takesDropIns(name: string, types: QuadletTypeOption[]): boolean {
+  return typeOf(name, types) !== undefined && !name.includes('/')
 }
 
 /**
@@ -253,8 +239,17 @@ export function localDropInName(quadlet: string, name: string): string {
 /**
  * What a new drop-in for a Quadlet starts with: the section of its type.
  */
-export function dropInTemplate(quadlet: string): string {
-  const section = dropInSections[quadlet.split('.').pop() ?? '']
+export function dropInTemplate(quadlet: string, types: QuadletTypeOption[]): string {
+  const section = typeOf(quadlet, types)?.section
 
   return section ? `[${section}]\n` : ''
+}
+
+/**
+ * The type of a Quadlet file, by its extension, or undefined for any other file.
+ */
+function typeOf(name: string, types: QuadletTypeOption[]): QuadletTypeOption | undefined {
+  const extension = name.split('.').pop() ?? ''
+
+  return types.find((type) => type.value === extension)
 }

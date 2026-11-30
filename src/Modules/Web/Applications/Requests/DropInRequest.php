@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 namespace Modules\Web\Applications\Requests;
 
+use Domain\Quadlets\Enums\QuadletType;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * A drop-in of one of an application's Quadlets, named as lpod's APP files names it. lpod's own
- * drop-ins (lpod-*.conf) belong to the commands that write them, so they can't be named here.
+ * drop-ins (lpod-*.conf) and Pods' for the proxy's routes (pods-routes-*.conf) belong to what writes
+ * them, so they can't be named here.
  */
 class DropInRequest extends FormRequest
 {
-    public const string NamePattern = '/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}\.(container|pod|volume|network|kube|image|build)\.d\/(?!lpod-)[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\.conf$/';
+    /**
+     * QUADLET.TYPE.d/FILE.conf, for a type that takes drop-ins.
+     */
+    public static function namePattern(): string
+    {
+        return '/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}\.('.QuadletType::pattern().')\.d\/(?!lpod-|pods-routes-)[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\.conf$/';
+    }
 
     public function authorize(): bool
     {
@@ -26,7 +34,7 @@ class DropInRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'regex:'.self::NamePattern],
+            'name' => ['required', 'string', 'regex:'.self::namePattern()],
             'restart' => ['boolean'],
         ];
     }
@@ -37,7 +45,7 @@ class DropInRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name.regex' => __('Use letters, digits, dots, dashes and underscores, without lpod- at the start.'),
+            'name.regex' => __('Use letters, digits, dots, dashes and underscores, without lpod- or pods-routes- at the start.'),
         ];
     }
 }

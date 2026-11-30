@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Web\Quadlets\Requests;
 
+use Domain\Quadlets\DataObjects\QuadletSourceData;
+use Domain\Quadlets\Enums\QuadletType;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -12,7 +14,15 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class QuadletFilesRequest extends FormRequest
 {
-    public const string FileNamePattern = '/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}\.(container|pod|volume|network|kube|image|build|env|yaml|yml)$/';
+    /**
+     * A Quadlet unit's file name, or of a file units use, such as hello.container or hello.env.
+     */
+    public static function fileNamePattern(): string
+    {
+        $extensions = implode('|', [QuadletType::pattern(), ...QuadletSourceData::SupportingExtensions]);
+
+        return "/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}\\.({$extensions})$/";
+    }
 
     public function authorize(): bool
     {
@@ -26,7 +36,7 @@ class QuadletFilesRequest extends FormRequest
     {
         return [
             'files' => ['required', 'array', 'min:1', 'max:50'],
-            'files.*.name' => ['required', 'string', 'distinct', 'regex:'.self::FileNamePattern],
+            'files.*.name' => ['required', 'string', 'distinct', 'regex:'.self::fileNamePattern()],
             'files.*.content' => ['required', 'string', 'max:262144'],
         ];
     }

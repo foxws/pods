@@ -1,4 +1,4 @@
-import type { Locale, UpstreamReach } from '@/types/generated'
+import type { Locale, QuadletType, UpstreamReach } from '@/types/generated'
 import type { SelectItem } from '@nuxt/ui'
 
 export type FlashType = 'success' | 'error' | 'warning' | 'info' | 'primary'
@@ -48,6 +48,15 @@ export type UpstreamReachOption = {
   usable: boolean
 }
 
+/**
+ * A Quadlet unit type, from QuadletType, with the section its unit and drop-ins fill in.
+ */
+export type QuadletTypeOption = {
+  label: string
+  value: QuadletType
+  section: string
+}
+
 export type { StateData, UserData as User } from '@/types/generated'
 
 export type {
@@ -91,6 +100,7 @@ export type {
   ProxySettingsData,
   QuadletCheckData,
   QuadletFileData,
+  QuadletType,
   QuadletSourceData,
   ReachableUpstreamData,
   RouteSuggestionData,
