@@ -505,10 +505,13 @@ turn_off_on_demand() {
 
 # pods-update runs the newest release's install.sh (or PODS_REF's), so an
 # update needs no options or version: install.sh keeps the setup it finds.
+# It's written next to the old one and renamed over it: pods-update runs this
+# script, and bash reads it as it goes, so rewriting the file in place would
+# make the old one go on reading the new text from where it was.
 install_update_command() {
     mkdir -p "$BIN_DIR"
 
-    cat > "${BIN_DIR}/pods-update" <<'UPDATE'
+    cat > "${BIN_DIR}/pods-update.new" <<'UPDATE'
 #!/usr/bin/env bash
 # Written by Pods' install.sh. Updates Pods to its newest release (or to
 # PODS_REF), keeping this install's setup. Options go to install.sh, such as
@@ -534,7 +537,8 @@ curl -fsSL "https://raw.githubusercontent.com/foxws/pods/${ref}/install.sh" -o "
 PODS_REF="$ref" bash "$script" "$@"
 UPDATE
 
-    chmod 755 "${BIN_DIR}/pods-update"
+    chmod 755 "${BIN_DIR}/pods-update.new"
+    mv -f "${BIN_DIR}/pods-update.new" "${BIN_DIR}/pods-update"
 }
 
 # Runs a command in Pods' container as its user, through lpod, and prints
