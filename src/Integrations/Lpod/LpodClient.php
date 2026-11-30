@@ -19,6 +19,7 @@ use Domain\Containers\DataObjects\ContainerDetailData;
 use Domain\Containers\DataObjects\ContainerExecResultData;
 use Domain\Containers\DataObjects\ContainerStatsData;
 use Domain\Containers\DataObjects\HostContainerData;
+use Domain\Containers\DataObjects\MountedFileData;
 use Domain\Containers\Enums\ContainerOperation;
 use Domain\Environments\DataObjects\HostEventData;
 use Domain\Environments\DataObjects\HostSettingsData;
@@ -118,33 +119,50 @@ class LpodClient
     }
 
     /**
-     * Writes the proxy's Caddyfile and ports from the settings, rewrites every application's routes
-     * for the mode, and restarts the proxy. The DNS token travels on stdin with the settings, into
-     * a Podman secret; without one, lpod keeps the token it has.
-     *
-     * @param  array{mode: string, email: ?string, domain: ?string, dns_provider: ?string, resolvers: ?string, http_port: int, https_port: ?int, image: ?string}  $settings
-     * @return string|null where lpod kept the hand-written Caddyfile it replaced
+     * The file at path inside the application's main container, in a folder it bind-mounts from the
+     * host, or null when there's none. lpod reads it on the host, whether the container runs or not.
      */
-    public function updateProxySettings(Environment $environment, array $settings, #[SensitiveParameter] ?string $dnsToken = null): ?string
+    public function readMountedFile(Environment $environment, string $application, string $path): ?MountedFileData
     {
-        $input = $dnsToken !== null ? [...$settings, 'dns_token' => $dnsToken] : $settings;
+        $payload = $this->json($environment, [$application, 'mount', 'read', $path, '--json']);
 
-        $payload = $this->json($environment, ['proxy', 'settings', 'set', '--stdin', '--json'], input: (string) json_encode($input, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), timeout: 120);
-
-        $this->forget($environment, 'proxy.settings', 'proxy.routes', 'secrets');
-
-        return is_string($payload['backup'] ?? null) ? $payload['backup'] : null;
+        return is_array($payload['file'] ?? null) ? MountedFileData::fromLpod($payload['file']) : null;
     }
 
     /**
-     * The root certificate (PEM) of the proxy's local certificate authority, or null until Caddy
-     * has made one or while the proxy isn't running.
+     * Writes the file at path inside the application's main container, in a folder it bind-mounts
+     * (read-only or not, since that's only for the container), through a file that replaces it.
      */
-    public function proxyCertificate(Environment $environment): ?string
+    public function writeMountedFile(Environment $environment, string $application, string $path, #[SensitiveParameter] string $content): void
     {
-        $payload = $this->json($environment, ['proxy', 'certificate', '--json']);
+        $this->json($environment, [$application, 'mount', 'write', $path, '--stdin', '--json'], input: $content);
+    }
 
-        return is_string($payload['certificate'] ?? null) ? $payload['certificate'] : null;
+    /**
+     * Moves a file within one of the main container's bind mounts, replacing what's at $to.
+     */
+    public function renameMountedFile(Environment $environment, string $application, string $from, string $to): void
+    {
+        $this->json($environment, [$application, 'mount', 'rename', $from, $to, '--json']);
+    }
+
+    /**
+     * Removes files in the main container's bind mounts. One that's gone already is skipped.
+     *
+     * @param  list<string>  $paths
+     */
+    public function removeMountedFiles(Environment $environment, string $application, array $paths): void
+    {
+        $this->json($environment, [$application, 'mount', 'remove', ...$paths, '--json']);
+    }
+
+    /**
+     * Forgets what Pods read about the proxy, after Pods changed its settings on the host, so open
+     * pages read it again.
+     */
+    public function proxyChanged(Environment $environment): void
+    {
+        $this->forget($environment, 'proxy.settings', 'proxy.routes', 'secrets');
     }
 
     /**

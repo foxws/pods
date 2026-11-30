@@ -134,7 +134,7 @@ it('joins the application\'s networks, and restarts the proxy before writing int
 
     $write = ranAt($lpod, fn (array $arguments): bool => $arguments === ['pods-proxy', 'files', 'write', 'pods-proxy.container.d/pods-routes-hello.conf', '--stdin', '--json']);
     $restart = ranAt($lpod, fn (array $arguments): bool => $arguments === ['pods-proxy', 'restart', '--json']);
-    $site = ranAt($lpod, fn (array $arguments): bool => $arguments[0] === 'container' && last($arguments) === 'hello.Caddyfile');
+    $site = mountWriteAt($lpod, '/etc/caddy/sites/hello.Caddyfile');
 
     $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments[1] === 'files' && $arguments[2] === 'write' && $input === helloDropIn());
     expect($write)->toBeInt()
@@ -167,13 +167,18 @@ it('takes an application\'s site and networks off the proxy when it has no route
     expect(siteWrittenFor($lpod, 'hello'))->toBe(['file' => 'none', 'content' => null]);
 });
 
-it('starts a stopped proxy before writing into it', function () use ($helloRoutes) {
-    $lpod = fakeLpod()->respond('proxy routes --json', proxyWithoutLpodRoutes(['running' => false]));
+it('writes the sites of a stopped proxy without starting or reloading it, since it reads them when it starts', function () use ($helloRoutes) {
+    $lpod = fakeLpod()
+        ->respond('proxy routes --json', proxyWithoutLpodRoutes(['running' => false]))
+        ->respond('hello files --json', filesWithNetwork('hello'));
 
     saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
 
-    expect(ranAt($lpod, fn (array $arguments): bool => $arguments === ['pods-proxy', 'up', '--json']))
-        ->toBeLessThan(ranAt($lpod, fn (array $arguments): bool => $arguments[0] === 'container' && last($arguments) === 'hello.Caddyfile'));
+    expect(siteWrittenFor($lpod, 'hello')['file'])->toBe('hello.Caddyfile')
+        ->and(collect($lpod->recorded())->pluck('arguments'))
+        ->not->toContain(['pods-proxy', 'up', '--json'])
+        ->not->toContain(['pods-proxy', 'restart', '--json'])
+        ->not->toContain(['pods-proxy', 'reload', '--json']);
 });
 
 it('removes the routes lpod kept itself for the application first', function () use ($helloRoutes) {
@@ -195,15 +200,15 @@ it('only keeps the routes while the host has no proxy', function () use ($helloR
         ->and(routesKeptFor($this->environment, 'hello'))->toHaveCount(3);
 });
 
-it('keeps the old routes when the proxy cannot write the site', function () use ($helloRoutes) {
+it('keeps the old routes when lpod cannot write the site', function () use ($helloRoutes) {
     ApplicationRoute::factory()->for($this->environment)->create(['application' => 'hello', 'host' => 'old.home.arpa']);
     fakeLpod()
         ->respond('proxy routes --json', proxyWithoutLpodRoutes())
-        ->respond('container * exec *', json_encode(['contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => 'mv: can\'t rename: Read-only file system']));
+        ->respond('pods-proxy mount write *', new HostResult(1, '', '/etc/caddy/sites/hello.Caddyfile goes through a symlink on the host, which lpod leaves alone.'));
 
     saveHelloRoutes($this, $helloRoutes)
         ->assertInertiaFlash('type', 'error')
-        ->assertInertiaFlash('description', 'The proxy couldn\'t write sites/hello.Caddyfile: mv: can\'t rename: Read-only file system.');
+        ->assertInertiaFlash('description', 'lpod pods-proxy mount write /etc/caddy/sites/hello.Caddyfile --stdin --json failed: /etc/caddy/sites/hello.Caddyfile goes through a symlink on the host, which lpod leaves alone.');
 
     expect(routesKeptFor($this->environment, 'hello'))->sequence(fn ($route) => $route->host->toBe('old.home.arpa'));
 });
@@ -211,7 +216,7 @@ it('keeps the old routes when the proxy cannot write the site', function () use 
 it('gives a newly installed proxy every route Pods keeps, and reloads it once', function () {
     ApplicationRoute::factory()->for($this->environment)->create(['application' => 'hello']);
     ApplicationRoute::factory()->for($this->environment)->create(['application' => 'immich']);
-    $lpod = fakeLpod()->respond('proxy routes --json', proxyWithoutLpodRoutes(['running' => false]));
+    $lpod = fakeLpod()->respond('proxy routes --json', proxyWithoutLpodRoutes());
 
     $this->actingAs($this->owner)
         ->post(action([EnvironmentProxyController::class, 'store'], $this->environment), ['mode' => 'local', 'http_port' => 28080, 'https_port' => 28443])
@@ -222,18 +227,18 @@ it('gives a newly installed proxy every route Pods keeps, and reloads it once', 
         ->and(collect($lpod->recorded())->where('arguments', ['pods-proxy', 'reload', '--json']))->toHaveCount(1);
 });
 
-it('moves the routes into the wildcard site before lpod rewrites the Caddyfile', function () {
+it('moves the routes into the wildcard site before the new Caddyfile, and reloads once', function () {
     ApplicationRoute::factory()->for($this->environment)->create(['application' => 'hello']);
     $lpod = fakeLpod()->respond('proxy routes --json', proxyWithoutLpodRoutes());
 
     $this->actingAs($this->owner)
-        ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'wildcard', 'domain' => 'home.example.com', 'dns_provider' => 'cloudflare', 'http_port' => 80, 'https_port' => 443])
+        ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'wildcard', 'domain' => 'home.example.com', 'dns_provider' => 'cloudflare', 'dns_token' => 'cf-token', 'http_port' => 80, 'https_port' => 443])
         ->assertInertiaFlash('type', 'success');
 
     expect(siteWrittenFor($lpod, 'hello')['file'])->toBe('hello.caddy')
-        ->and(ranAt($lpod, fn (array $arguments): bool => $arguments[0] === 'container' && last($arguments) === 'hello.caddy'))
-        ->toBeLessThan(ranAt($lpod, fn (array $arguments): bool => $arguments === ['proxy', 'settings', 'set', '--stdin', '--json']));
-    expect(collect($lpod->recorded())->pluck('arguments'))->not->toContain(['pods-proxy', 'reload', '--json']);
+        ->and(mountWriteAt($lpod, '/etc/caddy/sites/hello.caddy'))
+        ->toBeLessThan(mountWriteAt($lpod, '/etc/caddy/.Caddyfile.pods'))
+        ->and(collect($lpod->recorded())->where('arguments', ['pods-proxy', 'reload', '--json']))->toHaveCount(1);
 });
 
 it('leaves the routes where they are when the settings keep their layout', function () {
@@ -256,7 +261,7 @@ it('takes a removed application\'s routes off the proxy before removing it', fun
         ->assertInertiaFlash('type', 'success');
 
     expect(siteWrittenFor($lpod, 'immich')['file'])->toBe('none')
-        ->and(ranAt($lpod, fn (array $arguments): bool => $arguments[0] === 'container' && last($arguments) === 'none'))
+        ->and(ranAt($lpod, fn (array $arguments): bool => array_slice($arguments, 0, 3) === ['pods-proxy', 'mount', 'remove']))
         ->toBeLessThan(ranAt($lpod, fn (array $arguments): bool => $arguments[0] === 'immich' && $arguments[1] === 'remove'));
 });
 

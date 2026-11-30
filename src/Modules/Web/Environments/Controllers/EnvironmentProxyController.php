@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Modules\Web\Environments\Controllers;
 
+use Domain\Applications\Actions\ConfigureProxy;
 use Domain\Applications\Actions\DeliverRoutes;
 use Domain\Applications\Actions\ImportRoutes;
 use Domain\Applications\Actions\InstallProxy;
-use Domain\Applications\Actions\RenderProxySite;
+use Domain\Applications\Actions\ReadProxyCertificate;
+use Domain\Applications\Exceptions\CannotConfigureProxyException;
 use Domain\Environments\Models\Environment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
@@ -30,10 +32,10 @@ class EnvironmentProxyController implements HasMiddleware
     }
 
     /**
-     * Installs the Pods proxy, saves its settings, then starts it, so it comes up on the right ports.
-     * Then it gets the routes Pods keeps for the host's applications.
+     * Installs the Pods proxy, gives it its settings, which starts it on the right ports, then the
+     * routes Pods keeps for the host's applications.
      */
-    public function store(ProxySettingsRequest $request, Environment $environment, InstallProxy $installProxy, LpodClient $lpod, ImportRoutes $importRoutes, DeliverRoutes $deliverRoutes): RedirectResponse
+    public function store(ProxySettingsRequest $request, Environment $environment, InstallProxy $installProxy, ConfigureProxy $configureProxy, ImportRoutes $importRoutes, DeliverRoutes $deliverRoutes, LpodClient $lpod): RedirectResponse
     {
         Gate::authorize('operate', $environment);
 
@@ -45,25 +47,12 @@ class EnvironmentProxyController implements HasMiddleware
             return back();
         }
 
-        $failure = null;
+        $lpod->proxyChanged($environment);
 
         try {
-            $backup = $lpod->updateProxySettings($environment, $request->settings(), $request->dnsToken());
-        } catch (LpodException $exception) {
-            $backup = null;
-            $failure = $exception->getMessage();
-        }
-
-        try {
-            $lpod->up($environment, InstallProxy::Application);
-        } catch (LpodException $exception) {
-            toast(title: __('Proxy installed, but not started'), description: $exception->getMessage(), type: 'error');
-
-            return back();
-        }
-
-        if ($failure !== null) {
-            toast(title: __('Proxy installed, but its settings weren\'t saved'), description: $failure, type: 'error');
+            $backup = $configureProxy($environment, $request->settings(), $request->dnsToken());
+        } catch (CannotConfigureProxyException|LpodException $exception) {
+            toast(title: __('Proxy installed, but its settings weren\'t saved'), description: $exception->getMessage(), type: 'error');
 
             return back();
         }
@@ -83,41 +72,22 @@ class EnvironmentProxyController implements HasMiddleware
     }
 
     /**
-     * Saves the proxy's settings, which lpod writes into its Caddyfile before restarting it. When they
-     * move the routes into or out of a wildcard site, the routes are written in that layout first; a
-     * failure there doesn't stop the settings, which may be what keeps the proxy from starting.
+     * Saves the proxy's settings, which Pods keeps and writes into its Caddyfile and drop-in, moving the
+     * routes into or out of the wildcard site when the mode does.
      */
-    public function update(ProxySettingsRequest $request, Environment $environment, LpodClient $lpod, DeliverRoutes $deliverRoutes): RedirectResponse
+    public function update(ProxySettingsRequest $request, Environment $environment, ConfigureProxy $configureProxy): RedirectResponse
     {
         Gate::authorize('operate', $environment);
 
-        $settings = $request->settings();
-        $layout = $settings['mode'] === 'wildcard' ? RenderProxySite::HandlersLayout : RenderProxySite::SitesLayout;
-        $routesFailure = null;
-
         try {
-            if ($lpod->proxyRoutes($environment)->layout !== $layout) {
-                $deliverRoutes->all($environment, $layout, reload: false);
-            }
-        } catch (LpodException $exception) {
-            $routesFailure = $exception->getMessage();
-        }
-
-        try {
-            $backup = $lpod->updateProxySettings($environment, $settings, $request->dnsToken());
-        } catch (LpodException $exception) {
+            $backup = $configureProxy($environment, $request->settings(), $request->dnsToken());
+        } catch (CannotConfigureProxyException|LpodException $exception) {
             toast(title: __('Proxy settings not saved'), description: $exception->getMessage(), type: 'error');
 
             return back();
         }
 
-        if ($routesFailure !== null) {
-            toast(title: __('Proxy settings saved, but the routes weren\'t moved'), description: __('Save each application\'s routes again. :error', ['error' => $routesFailure]), type: 'error');
-
-            return back();
-        }
-
-        toast(title: __('Proxy settings saved'), description: $this->saved($backup, __('lpod rewrote the Caddyfile and restarted the proxy.')));
+        toast(title: __('Proxy settings saved'), description: $this->saved($backup, __('Pods wrote the Caddyfile and the drop-in of the proxy, and reloaded it.')));
 
         return back();
     }
@@ -125,12 +95,12 @@ class EnvironmentProxyController implements HasMiddleware
     /**
      * Downloads the root certificate of the proxy's local certificate authority, for trusting it.
      */
-    public function certificate(Environment $environment, LpodClient $lpod): Response|RedirectResponse
+    public function certificate(Environment $environment, ReadProxyCertificate $readProxyCertificate): Response|RedirectResponse
     {
         Gate::authorize('view', $environment);
 
         try {
-            $certificate = $lpod->proxyCertificate($environment);
+            $certificate = $readProxyCertificate($environment);
         } catch (LpodException $exception) {
             toast(title: __('No certificate'), description: $exception->getMessage(), type: 'error');
 

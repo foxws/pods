@@ -15,8 +15,11 @@ StartLimitBurst=5
 Image=docker.io/library/caddy:2
 AutoUpdate=registry
 # The configuration lives on the host, so routes can be added without
-# reinstalling the proxy. The first start writes a default Caddyfile.
-Volume=%h/.config/pods-proxy:/etc/caddy:rw,z
+# reinstalling the proxy. The first start writes a default Caddyfile. Caddy
+# only reads it: it's read-only in the container, so the proxy can't change
+# its own config or plant a symlink in it, while Pods writes it on the host
+# with "lpod pods-proxy mount write".
+Volume=%h/.config/pods-proxy:/etc/caddy:ro,z
 Volume=pods-proxy-data.volume:/data:rw,Z
 Volume=pods-proxy-config.volume:/config:rw,Z
 # The proxy listens on 80 and 443 inside the container, but publishes no

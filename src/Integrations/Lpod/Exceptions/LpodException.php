@@ -57,11 +57,11 @@ class LpodException extends RuntimeException
     }
 
     /**
-     * The proxy's container ran the command that writes a site file, and the command failed.
+     * The Caddyfile Pods rendered didn't pass caddy validate in the proxy's container, so it wasn't used.
      */
-    public static function siteNotWritten(string $file, string $error): self
+    public static function caddyfileInvalid(string $error): self
     {
-        return new self("The proxy couldn't write sites/{$file}: ".(trim($error) ?: 'the command failed').'.');
+        return new self('The proxy refused its new Caddyfile: '.(trim($error) ?: 'caddy validate failed').'.');
     }
 
     /**

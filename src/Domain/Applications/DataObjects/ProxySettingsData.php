@@ -9,14 +9,15 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
  * How the Pods proxy of a host gets its certificates, which ports it publishes and which image
- * it runs. When lpod didn't write the proxy's Caddyfile ($managed is false), the settings are
- * read from it as far as they can be, so the form can start from a hand-written setup.
+ * it runs, as Pods keeps them (ProxyConfiguration), with what the host says about the proxy. While
+ * the Caddyfile is a hand-written one ( is false), the settings are the ones Pods read from
+ * it as far as they could be, so the form can start from that setup.
  */
 #[TypeScript]
 class ProxySettingsData extends Data
 {
     /**
-     * The mode lpod writes the Caddyfile for, which also decides how routes are written.
+     * The modes Pods writes the Caddyfile for, which also decide how routes are written.
      */
     public const array Modes = ['letsencrypt', 'local', 'wildcard', 'http'];
 
@@ -24,6 +25,26 @@ class ProxySettingsData extends Data
      * The DNS providers ghcr.io/foxws/pods-proxy has a plugin for.
      */
     public const array DnsProviders = ['cloudflare'];
+
+    /**
+     * The variable each DNS provider's plugin reads its API token from.
+     */
+    public const array DnsEnvironment = ['cloudflare' => 'CLOUDFLARE_API_TOKEN'];
+
+    /**
+     * The image with the DNS plugins, which the wildcard mode runs unless the settings name another.
+     */
+    public const string DnsImage = 'ghcr.io/foxws/pods-proxy:main';
+
+    /**
+     * The image of the other modes, as the proxy's Quadlet names it.
+     */
+    public const string DefaultImage = 'docker.io/library/caddy:2';
+
+    /**
+     * The Podman secret the DNS token is kept in, on the host only.
+     */
+    public const string DnsSecret = 'pods-proxy-dns-token';
 
     /**
      * @param  string|null  $mode  letsencrypt, local, wildcard or http, or null without a Caddyfile

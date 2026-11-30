@@ -80,6 +80,11 @@ function fakeLpod(): FakeHostRunner
         'secret create *' => $fixture('ok'),
         '* secret add *' => $fixture('ok'),
         'secret rm *' => $fixture('ok'),
+        // Before "* remove*--json", which would match "APP mount remove" too.
+        '* mount read * --json' => $fixture('app-mount-read'),
+        '* mount write * --stdin --json' => $fixture('app-mount-write'),
+        '* mount rename * --json' => $fixture('ok'),
+        '* mount remove * --json' => $fixture('app-mount-remove'),
         '* remove*--json' => $fixture('ok'),
         'containers --json' => $fixture('containers'),
         'container * inspect --json' => $fixture('container-inspect'),
@@ -88,6 +93,8 @@ function fakeLpod(): FakeHostRunner
         'container * stop --json' => $fixture('ok'),
         'container * restart --json' => $fixture('ok'),
         'container * stats --json' => $fixture('container-stats'),
+        // What Pods writes into the proxy's container prints nothing, unless it keeps a backup.
+        'container systemd-pods-proxy exec *' => json_encode(['contract' => 1, 'exit_code' => 0, 'stdout' => '', 'stderr' => '']),
         'container * exec *' => $fixture('container-exec'),
         'containers prune --json' => $fixture('container-prune'),
         'pods --json' => $fixture('pods'),
@@ -115,8 +122,6 @@ function fakeLpod(): FakeHostRunner
         'quadlet head *' => $fixture('quadlet-head'),
         'proxy routes --json' => $fixture('proxy-routes'),
         'proxy settings --json' => $fixture('proxy-settings'),
-        'proxy settings set --stdin --json' => $fixture('proxy-settings-saved'),
-        'proxy certificate --json' => $fixture('proxy-certificate'),
         '* timers --json' => $fixture('app-timers'),
         '* timers set --stdin --json' => $fixture('ok'),
         '* timers run * --json' => $fixture('ok'),
@@ -172,15 +177,32 @@ function routesKeptFor(Environment $environment, string $application): array
 }
 
 /**
- * The site file Pods last wrote into the proxy's sites folder for an application, and what it wrote:
- * the exec that writes it ends with the application and the file, or "none" when it removes them.
+ * The site file Pods last wrote into the proxy's sites folder for an application, and what it wrote,
+ * with lpod's "pods-proxy mount write", or "none" when it last removed both of its files.
  *
  * @return array{file: string, content: ?string}|null
  */
 function siteWrittenFor(FakeHostRunner $lpod, string $application): ?array
 {
-    $call = collect($lpod->recorded())->last(fn (array $call): bool => array_slice($call['arguments'], 0, 3) === ['container', 'systemd-pods-proxy', 'exec']
-        && array_slice($call['arguments'], -2, 1) === [$application]);
+    $sites = ["/etc/caddy/sites/{$application}.Caddyfile", "/etc/caddy/sites/{$application}.caddy"];
 
-    return $call !== null ? ['file' => (string) last($call['arguments']), 'content' => $call['input']] : null;
+    $call = collect($lpod->recorded())->last(fn (array $call): bool => ($call['arguments'][1] ?? null) === 'mount'
+        && (($call['arguments'][2] === 'write' && in_array($call['arguments'][3], $sites, true))
+            || ($call['arguments'][2] === 'remove' && array_diff($sites, $call['arguments']) === [])));
+
+    if ($call === null) {
+        return null;
+    }
+
+    return $call['arguments'][2] === 'write'
+        ? ['file' => basename($call['arguments'][3]), 'content' => $call['input']]
+        : ['file' => 'none', 'content' => null];
+}
+
+/**
+ * Where lpod first wrote the file at path inside the proxy's container, with "pods-proxy mount write".
+ */
+function mountWriteAt(FakeHostRunner $lpod, string $path): int|false
+{
+    return collect($lpod->recorded())->pluck('arguments')->search(fn (array $arguments): bool => $arguments === ['pods-proxy', 'mount', 'write', $path, '--stdin', '--json']);
 }
