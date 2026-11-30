@@ -50,16 +50,19 @@ class ApplicationSetupController implements HasMiddleware
             return back();
         }
 
+        $stdout = $this->withoutAnsi($result->stdout);
+        $stderr = $this->withoutAnsi($result->stderr);
+
         Inertia::flash('setup', [
             'step' => $setupStep->name,
             'exit_code' => $result->exit_code,
-            'output' => trim($result->stdout."\n".$result->stderr),
+            'output' => trim($stdout."\n".$stderr),
         ]);
 
         if (! $result->successful()) {
             toast(
                 title: __(':step failed', ['step' => $setupStep->label]),
-                description: Str::of($result->stderr ?: $result->stdout)->trim()->explode("\n")->last() ?: __('It exited with code :code.', ['code' => $result->exit_code]),
+                description: Str::of($stderr ?: $stdout)->trim()->explode("\n")->last() ?: __('It exited with code :code.', ['code' => $result->exit_code]),
                 type: 'error',
             );
 
@@ -72,5 +75,14 @@ class ApplicationSetupController implements HasMiddleware
         );
 
         return back();
+    }
+
+    /**
+     * Removes the colors and other terminal escape sequences a command prints, such as Artisan's, which a page
+     * would show as text.
+     */
+    protected function withoutAnsi(string $output): string
+    {
+        return (string) preg_replace('/\e\[[0-?]*[ -\/]*[@-~]|\e\][^\a\e]*(?:\a|\e\\\\)/', '', $output);
     }
 }

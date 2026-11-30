@@ -213,3 +213,14 @@ it('refuses a pods.yml whose setup steps could put a password in the arguments, 
     'password with an option after an update' => ["after_update:\n  admin:\n    container: app\n    command: app reset-admin\n    inputs:\n      password:\n        type: password\n        option: --password\n", "can't have an option"],
     'a name in both lists' => ["after_install:\n  migrate:\n    container: app\n    command: app migrate\nafter_update:\n  migrate:\n    container: app\n    command: app migrate\n", 'is in both after_install and after_update'],
 ]);
+
+it('shows what the command printed without its terminal colors', function () {
+    fakeLpod()
+        ->respond('containers --json', setupContainers())
+        ->respond('container * exec *', json_encode(['contract' => 1, 'exit_code' => 1, 'stdout' => "\e[32mUser has been created.\e[39m\n", 'stderr' => "\e[1;31mThe email has already been taken.\e[0m\n"]));
+
+    $this->actingAs($this->owner)
+        ->post(action([ApplicationSetupController::class, 'store'], [$this->environment, 'immich', 'migrate']))
+        ->assertInertiaFlash('description', 'The email has already been taken.')
+        ->assertInertiaFlash('setup.output', "User has been created.\n\nThe email has already been taken.");
+});
