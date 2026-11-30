@@ -36,7 +36,7 @@ Still open for the optional per-host proxy (see [Proxy](proxy.md)):
 
 Suspend replaces on-demand (foxws/pods#135). Still open:
 
-- **Pods itself:** `install.sh` still puts Pods on demand through `lpod pods ondemand`, which lpod 5.0.0 removes.
+- **lpod 5.0.0 and contract 2.** Pods 2.0.0 ships with lpod 4.4.0 (contract 1), whose `APP routes --json`, `proxy settings --json` and `APP ondemand status --json` let each host import its routes, proxy settings and on-demand applications once. lpod 5.0.0 removes them, with the bash script and on-demand, as contract 2. A later Pods 2.x moves to it, with contract 2's fixtures, once hosts have run 2.0.
 
 ## More of pods.yml
 
