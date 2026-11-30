@@ -580,4 +580,6 @@ export type VolumeFolderData = {
   description: string | null
   folder: string
   build: string | null
+  current: string | null
+  overridden_by: string | null
 }

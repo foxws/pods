@@ -68,7 +68,7 @@ class InstallQuadletsRequest extends QuadletFilesRequest
             ...RouteData::rules('routes'),
             'volumes' => ['array', 'max:10', 'prohibited_if_accepted:edit'],
             'volumes.*.name' => ['required', 'string', 'distinct', 'regex:'.HostResource::Volume->regex()],
-            'volumes.*.folder' => ['required', 'string', 'max:1024', 'regex:'.VolumeFolderData::FolderPattern, 'not_regex:#(^|/)\.\.?(/|$)#'],
+            'volumes.*.folder' => ['required', 'string', 'max:1024', 'regex:'.VolumeFolderData::FolderPattern, 'not_regex:'.VolumeFolderData::RelativeSegmentPattern],
         ];
     }
 
