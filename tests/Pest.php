@@ -64,6 +64,7 @@ function fakeLpod(): FakeHostRunner
         '* suspend status --json' => $fixture('suspend-status'),
         '* suspend enable --stdin --json' => $fixture('ok'),
         '* suspend disable --json' => $fixture('ok'),
+        '* ondemand disable --json' => $fixture('ok'),
         '* status --json' => $fixture('app-status'),
         '* files --json' => $fixture('app-files'),
         '* files remove *' => $fixture('app-files-remove'),

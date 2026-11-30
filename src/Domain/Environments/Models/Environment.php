@@ -49,6 +49,7 @@ class Environment extends Model
         'last_seen_at',
         'routes_imported_at',
         'proxy_imported_at',
+        'ondemand_moved_at',
     ];
 
     /**
@@ -67,6 +68,7 @@ class Environment extends Model
             'last_seen_at' => AsDateTime::class,
             'routes_imported_at' => AsDateTime::class,
             'proxy_imported_at' => AsDateTime::class,
+            'ondemand_moved_at' => AsDateTime::class,
             'created_at' => AsDateTime::class,
             'updated_at' => AsDateTime::class,
         ];
