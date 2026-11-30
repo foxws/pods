@@ -232,7 +232,7 @@ class ConfigureProxy
         if (! $validation->successful()) {
             $this->lpod->removeMountedFiles($environment, $proxy, [self::NewCaddyfile]);
 
-            throw LpodException::caddyfileInvalid($validation->stderr ?: $validation->stdout);
+            throw LpodException::caddyfileInvalid($validation->plainStderr() ?: $validation->plainStdout());
         }
 
         $current = $this->lpod->readMountedFile($environment, $proxy, self::Caddyfile);

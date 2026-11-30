@@ -35,4 +35,29 @@ class ContainerExecResultData extends Data
     {
         return $this->exit_code === 0;
     }
+
+    /**
+     * What the command printed on stdout, without the colors and other terminal escape sequences that a page
+     * would show as text, such as Artisan's.
+     */
+    public function plainStdout(): string
+    {
+        return self::withoutEscapes($this->stdout);
+    }
+
+    /**
+     * What the command printed on stderr, without terminal escape sequences (see plainStdout()).
+     */
+    public function plainStderr(): string
+    {
+        return self::withoutEscapes($this->stderr);
+    }
+
+    /**
+     * Removes CSI sequences (colors, cursor movement) and OSC sequences (titles, links).
+     */
+    protected static function withoutEscapes(string $output): string
+    {
+        return (string) preg_replace('/\e\[[0-?]*[ -\/]*[@-~]|\e\][^\a\e]*(?:\a|\e\\\\)/', '', $output);
+    }
 }

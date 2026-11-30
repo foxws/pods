@@ -27,7 +27,7 @@ class ReloadProxy
         $result = $this->lpod->exec($environment, InstallProxy::Container, ['caddy', 'reload', '--config', ConfigureProxy::Caddyfile], timeout: 60);
 
         if (! $result->successful()) {
-            throw LpodException::proxyNotReloaded($result->stderr ?: $result->stdout);
+            throw LpodException::proxyNotReloaded($result->plainStderr() ?: $result->plainStdout());
         }
     }
 }
