@@ -1,5 +1,12 @@
-import { formatPercent, formatRate, percentOf } from '@/utils/format'
+import { formatPercent, formatPort, formatRate, percentOf } from '@/utils/format'
 import { expect, test } from 'vite-plus/test'
+
+test('shows a published port by its host side, with its protocol unless it is tcp', () => {
+  expect(formatPort('0.0.0.0:443->443/tcp')).toBe('443')
+  expect(formatPort('0.0.0.0:443->443/udp')).toBe('443/udp')
+  expect(formatPort('127.0.0.1:9393->8000/tcp')).toBe('127.0.0.1:9393')
+  expect(formatPort('0.0.0.0:8000-8001->8000-8001/tcp')).toBe('8000-8001')
+})
 
 test('rounds the cpu share podman reports', () => {
   expect(formatPercent(3.3117374108025945)).toBe('3.3%')
