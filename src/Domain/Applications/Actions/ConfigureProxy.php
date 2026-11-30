@@ -45,6 +45,7 @@ class ConfigureProxy
         protected DeliverRoutes $deliverRoutes,
         protected RenderProxyCaddyfile $renderProxyCaddyfile,
         protected RenderProxyDropIn $renderProxyDropIn,
+        protected ReloadProxy $reloadProxy,
     ) {}
 
     /**
@@ -96,7 +97,7 @@ class ConfigureProxy
             }
 
             $backup = $this->writeCaddyfile($environment, $configuration);
-            $this->lpod->reload($environment, InstallProxy::Application);
+            ($this->reloadProxy)($environment);
 
             return $backup;
         }
@@ -113,7 +114,7 @@ class ConfigureProxy
         if ($dropInChanged) {
             $this->lpod->restartAndWait($environment, InstallProxy::Application);
         } else {
-            $this->lpod->reload($environment, InstallProxy::Application);
+            ($this->reloadProxy)($environment);
         }
 
         return $backup;

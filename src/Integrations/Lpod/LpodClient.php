@@ -793,14 +793,6 @@ class LpodClient
     }
 
     /**
-     * Reloads the application's main unit, which runs its Quadlet's ReloadCmd=, such as caddy reload.
-     */
-    public function reload(Environment $environment, string $application): void
-    {
-        $this->json($environment, [$application, 'reload', '--json'], timeout: 60);
-    }
-
-    /**
      * Removes the routes lpod kept itself for the application: its site file and network drop-in, from
      * before Pods wrote them. lpod reloads Caddy, or restarts the proxy without waiting.
      */

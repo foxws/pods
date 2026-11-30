@@ -20,7 +20,7 @@ use Integrations\Lpod\LpodClient;
  * 3. a running proxy whose networks changed restarts, once for all of them;
  * 4. the site file goes into its sites folder (APP mount write, on the host, through the proxy's
  *    read-only /etc/caddy), in the layout of its Caddyfile, and the other layout's file goes;
- * 5. a running proxy reloads once (APP reload, the proxy Quadlet's ReloadCmd=), keeping open
+ * 5. a running proxy reloads once (ReloadProxy, caddy reload in its container), keeping open
  *    connections up. A stopped one reads the files when it starts, so it stays stopped.
  *
  * Without a proxy on the host there's nothing to deliver: Pods keeps the routes, and installing the proxy
@@ -33,6 +33,7 @@ class DeliverRoutes
     public function __construct(
         protected LpodClient $lpod,
         protected RenderProxySite $renderProxySite,
+        protected ReloadProxy $reloadProxy,
     ) {}
 
     /**
@@ -67,7 +68,7 @@ class DeliverRoutes
         }
 
         if ($reload && $proxy->running) {
-            $this->lpod->reload($environment, InstallProxy::Application);
+            ($this->reloadProxy)($environment);
         }
 
         return true;

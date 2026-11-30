@@ -65,6 +65,14 @@ class LpodException extends RuntimeException
     }
 
     /**
+     * caddy reload failed in the proxy's container, so it still serves what it loaded before.
+     */
+    public static function proxyNotReloaded(string $error): self
+    {
+        return new self('The proxy couldn\'t reload: '.(trim($error) ?: 'caddy reload failed').'.');
+    }
+
+    /**
      * The application has no container from that Quadlet on the host, so there's nothing to run a command in.
      */
     public static function containerMissing(string $application, string $quadlet): self

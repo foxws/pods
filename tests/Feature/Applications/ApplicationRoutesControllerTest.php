@@ -283,14 +283,14 @@ it('refuses routes lpod would refuse', function (array $route, string $field) {
 ]);
 
 it('shows the error when the proxy cannot take the routes', function () {
-    fakeLpod()->respond('* reload --json', new HostResult(1, '', 'Job for pods-proxy.service failed.'));
+    failProxyReload(fakeLpod(), 'Error: adapting config using caddyfile: ambiguous site definition: hello.home.arpa');
 
     $this->actingAs($this->owner)
         ->put(action([ApplicationRoutesController::class, 'update'], [$this->environment, 'hello']), ['routes' => [
             ['role' => 'app', 'host' => 'hello.home.arpa', 'upstream' => 'systemd-hello:8000'],
         ]])
         ->assertInertiaFlash('type', 'error')
-        ->assertInertiaFlash('description', 'lpod pods-proxy reload --json failed: Job for pods-proxy.service failed.');
+        ->assertInertiaFlash('description', 'The proxy couldn\'t reload: Error: adapting config using caddyfile: ambiguous site definition: hello.home.arpa.');
 });
 
 it('forbids users who are not the owner to change routes', function () {
@@ -323,7 +323,7 @@ it('routes the hostnames entered when installing, after the install', function (
 });
 
 it('still opens the installed application when its routes cannot be saved', function () {
-    fakeLpod()->respond('* reload --json', new HostResult(1, '', 'caddy reload failed'));
+    failProxyReload(fakeLpod());
 
     $this->actingAs($this->owner)
         ->post(action([QuadletController::class, 'store'], $this->environment), [
@@ -426,7 +426,7 @@ it('keeps the saved routes in place of the application\'s old ones, and the host
 });
 
 it('keeps the old routes when the proxy cannot take the new ones', function () {
-    fakeLpod()->respond('* reload --json', new HostResult(1, '', 'caddy reload failed'));
+    failProxyReload(fakeLpod());
 
     $this->actingAs($this->owner)
         ->put(action([ApplicationRoutesController::class, 'update'], [$this->environment, 'hello']), ['routes' => []])

@@ -77,7 +77,6 @@ function fakeLpod(): FakeHostRunner
         '* redeploy --no-block --json' => $fixture('ok'),
         '* up --json' => $fixture('ok'),
         '* restart --json' => $fixture('ok'),
-        '* reload --json' => $fixture('ok'),
         'secret create *' => $fixture('ok'),
         '* secret add *' => $fixture('ok'),
         'secret rm *' => $fixture('ok'),
@@ -206,4 +205,14 @@ function siteWrittenFor(FakeHostRunner $lpod, string $application): ?array
 function mountWriteAt(FakeHostRunner $lpod, string $path): int|false
 {
     return collect($lpod->recorded())->pluck('arguments')->search(fn (array $arguments): bool => $arguments === ['pods-proxy', 'mount', 'write', $path, '--stdin', '--json']);
+}
+
+/**
+ * Has caddy reload in the proxy's container fail with the error, as it does for a site Caddy refuses.
+ */
+function failProxyReload(FakeHostRunner $lpod, string $error = 'Error: caddy reload failed'): FakeHostRunner
+{
+    return $lpod->respond('container systemd-pods-proxy exec --json -- caddy reload *', json_encode([
+        'contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => $error,
+    ]));
 }
