@@ -226,6 +226,25 @@ it('keeps an idle check that ran as the container\'s own user as the idle comman
         && json_decode((string) $input, true)['idle_command'] === ['container' => 'hello-horizon', 'command' => 'php artisan app:idle']);
 });
 
+it('moves an on-demand application to the suspend block of its stored pods.yml, not its on-demand settings', function () {
+    $this->environment->update(['facts' => ['home' => '/home/blue']]);
+    Installation::factory()->for($this->environment)->create([
+        'application' => 'hello',
+        'manifest' => "suspend:\n  containers: [hello-horizon]\n  after: 1h\n  idle_command:\n    container: hello-horizon\n    command: php artisan podman:idle\n",
+    ]);
+    $lpod = onDemandHello(['idle_check' => ['container' => 'hello-horizon', 'user' => null, 'command' => 'php artisan app:idle']]);
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    $lpod->assertRan(['hello', 'ondemand', 'disable', '--json']);
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['hello', 'suspend', 'enable', '--stdin', '--json'] && json_decode((string) $input, true) === [
+        'containers' => ['hello-horizon'],
+        'after' => '1h',
+        'idle_command' => ['container' => 'hello-horizon', 'command' => 'php artisan podman:idle'],
+        'visits' => '/home/blue/.local/state/pods/visits/hello.log',
+    ]);
+});
+
 it('turns suspend on with the kept settings on the next run when it failed after taking the application off on-demand', function () {
     $this->environment->update(['facts' => ['home' => '/home/blue']]);
     $lpod = onDemandHello()->respond('hello suspend enable --stdin --json', new HostResult(1, '', 'Error: systemctl failed'));
