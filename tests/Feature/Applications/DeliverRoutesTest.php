@@ -121,7 +121,7 @@ it('writes a site per hostname into the proxy, the ones via the main route shari
         }
 
         CADDY]);
-    $lpod->assertRan(['pods-proxy', 'reload', '--json']);
+    $lpod->assertRan(['container', 'systemd-pods-proxy', 'exec', '--json', '--', 'caddy', 'reload', '--config', '/etc/caddy/Caddyfile']);
 });
 
 it('writes matchers inside the wildcard site of a proxy in the handlers layout', function () use ($helloRoutes) {
@@ -223,7 +223,7 @@ it('writes the sites of a stopped proxy without starting or reloading it, since 
         ->and(collect($lpod->recorded())->pluck('arguments'))
         ->not->toContain(['pods-proxy', 'up', '--json'])
         ->not->toContain(['pods-proxy', 'restart', '--json'])
-        ->not->toContain(['pods-proxy', 'reload', '--json']);
+        ->not->toContain(['container', 'systemd-pods-proxy', 'exec', '--json', '--', 'caddy', 'reload', '--config', '/etc/caddy/Caddyfile']);
 });
 
 it('removes the routes lpod kept itself for the application first', function () use ($helloRoutes) {
@@ -269,7 +269,7 @@ it('gives a newly installed proxy every route Pods keeps, and reloads it once', 
 
     expect(siteWrittenFor($lpod, 'hello')['file'])->toBe('hello.Caddyfile')
         ->and(siteWrittenFor($lpod, 'immich')['file'])->toBe('immich.Caddyfile')
-        ->and(collect($lpod->recorded())->where('arguments', ['pods-proxy', 'reload', '--json']))->toHaveCount(1);
+        ->and(collect($lpod->recorded())->where('arguments', ['container', 'systemd-pods-proxy', 'exec', '--json', '--', 'caddy', 'reload', '--config', '/etc/caddy/Caddyfile']))->toHaveCount(1);
 });
 
 it('moves the routes into the wildcard site before the new Caddyfile, and reloads once', function () {
@@ -283,7 +283,7 @@ it('moves the routes into the wildcard site before the new Caddyfile, and reload
     expect(siteWrittenFor($lpod, 'hello')['file'])->toBe('hello.caddy')
         ->and(mountWriteAt($lpod, '/etc/caddy/sites/hello.caddy'))
         ->toBeLessThan(mountWriteAt($lpod, '/etc/caddy/.Caddyfile.pods'))
-        ->and(collect($lpod->recorded())->where('arguments', ['pods-proxy', 'reload', '--json']))->toHaveCount(1);
+        ->and(collect($lpod->recorded())->where('arguments', ['container', 'systemd-pods-proxy', 'exec', '--json', '--', 'caddy', 'reload', '--config', '/etc/caddy/Caddyfile']))->toHaveCount(1);
 });
 
 it('leaves the routes where they are when the settings keep their layout', function () {
@@ -312,9 +312,7 @@ it('takes a removed application\'s routes off the proxy before removing it', fun
 
 it('still removes the application when the proxy cannot take its routes off, and says so', function () {
     ApplicationRoute::factory()->for($this->environment)->create(['application' => 'immich']);
-    fakeLpod()
-        ->respond('proxy routes --json', proxyWithoutLpodRoutes())
-        ->respond('* reload --json', new HostResult(1, '', 'Job for pods-proxy.service failed.'));
+    failProxyReload(fakeLpod()->respond('proxy routes --json', proxyWithoutLpodRoutes()));
 
     $this->actingAs($this->owner)
         ->delete(action([ApplicationController::class, 'destroy'], [$this->environment, 'immich']), ['confirmation' => 'immich'])
