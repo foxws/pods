@@ -18,11 +18,13 @@ class ManifestVolumeData extends Data
     /**
      * @param  string  $name  the volume Quadlet, without .volume
      * @param  string|null  $build  a build Quadlet, without .build, whose paths in that folder move with it
+     * @param  string|null  $follows  another of the volumes, which this one moves along with while its folder is inside that one's
      */
     public function __construct(
         public string $name,
         public ?string $label,
         public ?string $description,
         public ?string $build,
+        public ?string $follows = null,
     ) {}
 }

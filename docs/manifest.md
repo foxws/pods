@@ -97,6 +97,9 @@ volumes: # bind volumes whose folder on the host Pods asks for when installing
         label: Checkout
         description: Your checkout of hello, mounted as /app
         build: hello # optional: a build Quadlet, without .build, whose paths in that folder move with it
+    hello-videos:
+        label: Videos
+        follows: hello-source # optional: moves along with hello-source while its folder is inside that one's
 ```
 
 Every key is optional. When you fetch a directory, Pods reads the nearest `pods.yml`: the one in that directory, or else in a directory above it. Secret values stay in the browser until you install, and go to the host on stdin like any other secret. After an update, the application page asks for the new release's `after_update` steps, which take inputs like setup steps, and only counts a step as done once it ran since that update. A step's inputs aren't stored; at most one input goes on stdin, and a password always does, so it never shows in the arguments. A manifest Pods can't read is shown as a warning and ignored, so the files can still be installed.
@@ -108,6 +111,8 @@ Pods sets up the `timers` after installing and after each update, so they follow
 `volumes` names the bind volumes whose folder on the host is the user's to choose, such as the checkout a development setup mounts and builds from. The install page asks for each one's folder, with the volume's `Device=` filled in (`%h/` shows as `~/`). A volume that isn't a bind volume with a `Device=` (`Type=none`, `Options=bind`) isn't asked about.
 
 Another folder goes in a local drop-in, `VOLUME.volume.d/folder.local.conf`, with that `Device=`. With `build`, the build's `SetWorkingDirectory=`, `File=` and `IgnoreFile=` that are in the old folder move along in `BUILD.build.d/folder.local.conf`. Pods writes them after installing the files and before the units start, so the volume is created at the right folder. Like other local drop-ins, updates keep them, and they can be edited on the application's Quadlet files tab. The Quadlet files themselves never change, so they still install with plain `podman quadlet install`, at the default folder.
+
+A volume with `follows` names another of the volumes, such as a library kept inside a checkout. When that one moves, at install or later, the follower moves along to the same place inside the new folder, as long as its folder is inside the old one. A follower you pointed somewhere else, such as your real library, stays where it is, and a folder entered for the follower itself wins. The install page fills the follower in as you type. A volume that follows another can't be followed itself.
 
 `volumes` only points existing bind volumes at another folder: it never adds volumes, mounts or containers.
 

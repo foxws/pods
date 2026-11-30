@@ -39,6 +39,7 @@ class VolumeFolderData extends Data
      * @param  string  $folder  the volume's Device=, such as %h/projects/stry
      * @param  string|null  $current  the Device= a drop-in gives it instead, once installed elsewhere
      * @param  string|null  $overridden_by  a drop-in other than Pods' that sets Device= after it, so a move wouldn't count
+     * @param  string|null  $follows  another of the volumes, which this one moves along with while its folder is inside that one's
      */
     public function __construct(
         public string $volume,
@@ -48,6 +49,7 @@ class VolumeFolderData extends Data
         public ?string $build,
         public ?string $current = null,
         public ?string $overridden_by = null,
+        public ?string $follows = null,
     ) {}
 
     /**
@@ -105,10 +107,42 @@ class VolumeFolderData extends Data
                 build: $volume->build,
                 current: $current !== null && $current !== $device ? $current : null,
                 overridden_by: $setBy !== null && $setBy !== "{$volume->name}.volume.d/".self::DropIn ? $setBy : null,
+                follows: $volume->follows,
             );
         }
 
         return $folders;
+    }
+
+    /**
+     * The folders chosen, by volume, with the volumes that follow a moved one and were in its
+     * folder moved along, to the same place inside the new folder. A folder chosen for a
+     * follower itself wins.
+     *
+     * @param  list<self>  $folders
+     * @param  array<string, string>  $chosen
+     * @return array<string, string>
+     */
+    public static function withFollowers(array $folders, array $chosen): array
+    {
+        $chosen = array_map(self::normalize(...), $chosen);
+        $byVolume = collect($folders)->keyBy('volume');
+
+        foreach ($folders as $folder) {
+            $leader = $byVolume->get((string) $folder->follows);
+
+            if (! $leader instanceof self || isset($chosen[$folder->volume]) || ! isset($chosen[$leader->volume])) {
+                continue;
+            }
+
+            $from = $leader->currentFolder();
+
+            if ($chosen[$leader->volume] !== $from && str_starts_with($folder->currentFolder(), "{$from}/")) {
+                $chosen[$folder->volume] = $chosen[$leader->volume].substr($folder->currentFolder(), strlen($from));
+            }
+        }
+
+        return $chosen;
     }
 
     /**

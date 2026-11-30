@@ -694,7 +694,7 @@ it('asks for the folder of each bind volume its pods.yml names', function () {
             'reference' => 'main',
         ])
         ->assertOk()
-        ->assertJsonPath('data.manifest.volumes.0', ['name' => 'stry-dev-source', 'label' => 'Checkout', 'description' => 'Your checkout of stry', 'build' => 'stry-dev'])
+        ->assertJsonPath('data.manifest.volumes.0', ['name' => 'stry-dev-source', 'label' => 'Checkout', 'description' => 'Your checkout of stry', 'build' => 'stry-dev', 'follows' => null])
         ->assertJsonPath('data.folders', [[
             'volume' => 'stry-dev-source',
             'label' => 'Checkout',
@@ -703,6 +703,7 @@ it('asks for the folder of each bind volume its pods.yml names', function () {
             'build' => 'stry-dev',
             'current' => null,
             'overridden_by' => null,
+            'follows' => null,
         ]]);
 });
 
@@ -788,4 +789,63 @@ it('refuses a folder for a volume the pods.yml does not ask about, or that is no
     'a folder out of its parent' => [['name' => 'stry-dev-source', 'folder' => '%h/../etc'], 'volumes.0.folder'],
     'another specifier' => [['name' => 'stry-dev-source', 'folder' => '%t/stry'], 'volumes.0.folder'],
     'a new line' => [['name' => 'stry-dev-source', 'folder' => "%h/stry\nExec=reboot"], 'volumes.0.folder'],
+]);
+
+/**
+ * A development setup whose library is a folder in the checkout, and follows it.
+ *
+ * @return array{manifest: string, files: list<array{name: string, content: string}>}
+ */
+function followingSource(string $videos = '%h/projects/stry/storage/videos'): array
+{
+    return [
+        'manifest' => "volumes:\n  stry-dev-source: {}\n  stry-dev-videos:\n    follows: stry-dev-source\n",
+        'files' => [
+            ['name' => 'stry-dev.container', 'content' => "[Container]\nImage=localhost/stry-dev\n"],
+            ['name' => 'stry-dev-source.volume', 'content' => "[Volume]\nType=none\nOptions=bind\nDevice=%h/projects/stry\n"],
+            ['name' => 'stry-dev-videos.volume', 'content' => "[Volume]\nType=none\nOptions=bind\nDevice={$videos}\n"],
+        ],
+    ];
+}
+
+it('moves a volume that follows another along to the same place in the new folder, unless a folder is entered for it', function (array $volumes, string $videos, ?string $expected) {
+    $lpod = fakeLpod();
+    $source = followingSource($videos);
+
+    $this->actingAs($this->owner)
+        ->post(action([QuadletController::class, 'store'], $this->environment), [
+            'application' => 'stry-dev',
+            'files' => $source['files'],
+            'source' => ['repository' => 'https://github.com/francoism90/stry', 'reference' => 'main', 'manifest' => $source['manifest']],
+            'volumes' => [['name' => 'stry-dev-source', 'folder' => '~/Code/stry'], ...$volumes],
+        ])
+        ->assertSessionHasNoErrors();
+
+    $written = collect($lpod->recorded())
+        ->filter(fn (array $call): bool => ($call['arguments'][3] ?? null) === 'stry-dev-videos.volume.d/folder.local.conf')
+        ->pluck('input')
+        ->first();
+
+    expect($written)->toBe($expected === null ? null : "# Written by Pods: the folder chosen for stry-dev-videos when installing.\n[Volume]\nDevice={$expected}\n");
+})->with([
+    'inside the folder it follows' => [[], '%h/projects/stry/storage/videos', '%h/Code/stry/storage/videos'],
+    'with a folder of its own' => [[['name' => 'stry-dev-videos', 'folder' => '/srv/videos']], '%h/projects/stry/storage/videos', '/srv/videos'],
+    'outside the folder it follows' => [[], '/srv/videos', null],
+]);
+
+it('refuses a pods.yml whose volume follows one it cannot follow', function (string $volumes) {
+    fakeLpod()->respond('quadlet fetch *', new HostResult(0, json_encode([...json_decode(lpodFixture('quadlet-fetch'), true), 'manifest' => "volumes:\n{$volumes}"]), ''));
+
+    $this->actingAs($this->owner)
+        ->postJson(action(QuadletFetchController::class, $this->environment), [
+            'repository' => 'https://github.com/foxws/quadlets',
+            'reference' => 'main',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.manifest', null)
+        ->assertJsonPath('data.manifest_error', fn (string $message) => str_contains($message, 'which must be another of the volumes, and one that follows none'));
+})->with([
+    'itself' => ["  app-source:\n    follows: app-source\n"],
+    'a volume it does not name' => ["  app-videos:\n    follows: app-source\n"],
+    'a volume that follows another' => ["  app-source: {}\n  app-library:\n    follows: app-source\n  app-videos:\n    follows: app-library\n"],
 ]);

@@ -197,12 +197,15 @@ class InstallQuadletsRequest extends QuadletFilesRequest
     {
         $files = $this->files();
 
-        /** @var array<string, string> $chosen */
-        $chosen = array_column($this->validated('volumes', []), 'folder', 'name');
+        $folders = VolumeFolderData::fromFiles($this->manifest, $files);
+
+        /** @var array<string, string> $entered */
+        $entered = array_column($this->validated('volumes', []), 'folder', 'name');
+        $chosen = VolumeFolderData::withFollowers($folders, $entered);
 
         $dropIns = [];
 
-        foreach (VolumeFolderData::fromFiles($this->manifest, $files) as $folder) {
+        foreach ($folders as $folder) {
             if (isset($chosen[$folder->volume])) {
                 $dropIns = [...$dropIns, ...$folder->dropIns($chosen[$folder->volume], $files)];
             }

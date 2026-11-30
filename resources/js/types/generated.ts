@@ -353,6 +353,7 @@ export type ManifestVolumeData = {
   label: string | null
   description: string | null
   build: string | null
+  follows: string | null
 }
 export type MountedFileData = {
   path: string
@@ -582,4 +583,5 @@ export type VolumeFolderData = {
   build: string | null
   current: string | null
   overridden_by: string | null
+  follows: string | null
 }
