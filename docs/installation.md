@@ -29,23 +29,20 @@ Pods runs on a host as rootless Podman Quadlets, for the user whose applications
 curl -fsSL https://raw.githubusercontent.com/foxws/pods/v1.5.1/install.sh | bash
 ```
 
-It installs lpod, checks the host with `lpod doctor` (Podman and Quadlet, cgroups, the systemd user manager, lingering, subordinate IDs, the ports and the rest lpod knows), stopping on a problem and showing how to fix it, then checks what only Pods needs (catatonit and an SSH server), installs Pods' units from `containers/quadlets/production` and its image from `ghcr.io/foxws/pods`, adds Pods' SSH key to your `~/.ssh/authorized_keys` so the host shows up as the local environment, and prints a one-time setup code. Open Pods, which sends you to its setup page, and enter the code to create the owner (or pass `--name`, `--email` and `PODS_OWNER_PASSWORD` to create the owner from the terminal instead). Pods listens on `127.0.0.1:9393` (`--port` picks another; Cockpit has 9090): open it on the host, or through an SSH tunnel (`ssh -L 9393:127.0.0.1:9393 HOST`). To update it later, see [Update](#update).
+It installs lpod, checks the host with `lpod doctor` (Podman and Quadlet, cgroups, the systemd user manager, lingering, subordinate IDs, the ports and the rest lpod knows), stopping on a problem and showing how to fix it, then checks what only Pods needs (catatonit and an SSH server), installs Pods' units from `containers/quadlets/production` of its release, fetched with `lpod quadlet fetch`, and its image from `ghcr.io/foxws/pods`, all through lpod (`quadlet install`, `image pull`, `secret create`, `pods restart`, and `container systemd-pods exec` for its setup commands), adds Pods' SSH key to your `~/.ssh/authorized_keys` so the host shows up as the local environment, and prints a one-time setup code. Open Pods, which sends you to its setup page, and enter the code to create the owner (or pass `--name`, `--email` and `PODS_OWNER_PASSWORD` to create the owner from the terminal instead). Pods listens on `127.0.0.1:9393` (`--port` picks another; Cockpit has 9090): open it on the host, or through an SSH tunnel (`ssh -L 9393:127.0.0.1:9393 HOST`). To update it later, see [Update](#update).
 
-### Pods only runs while you use it
+### Pods runs all the time
 
-Pods is a container like any of your applications, not a service your host depends on. Your applications are systemd units, so they keep running, restarting and updating whether Pods is up or not.
-
-By default, `install.sh` doesn't keep Pods running. Like `cockpit.socket`, a systemd socket (`pods-ondemand.socket`) listens on `127.0.0.1:9393` and starts Pods on the first request. Pods stops again after 10 minutes without one, and its scheduler only wakes for a moment at 01:00 UTC for the daily housekeeping. While Pods has a route through the [proxy](proxy.md), the socket listens on every address instead, and the route goes through it, so a request through the proxy wakes Pods too. You can also start and stop it yourself:
+Pods is a container like any of your applications, not a service your host depends on. Your applications are systemd units, so they keep running, restarting and updating whether Pods is up or not. Stop and start it as any application:
 
 ```bash
-lpod pods down                                # stop Pods now; the next request starts it again
-systemctl --user stop pods-ondemand.socket    # keep it off, even when something connects
-systemctl --user start pods-ondemand.socket   # let the next request start it again
+lpod pods down   # stop Pods
+lpod pods up     # start it again
 ```
 
-Pass `--no-idle` to keep Pods running all the time, and start and stop it as `pods.service` instead. Updates keep it that way; `--idle` lets Pods sleep again.
+Pods 1.x could sleep on demand, behind a systemd socket. lpod 5.0.0 removes on-demand, so Pods 2.0 runs all the time: updating an on-demand Pods turns that off, and `--idle` and `--no-idle` are ignored with a warning. Your applications' background work can still pause while nobody visits them, with [suspend](suspend.md).
 
-**Behind the proxy**, with `--proxy` or a route set in Pods (even when `install.sh` runs again without `--proxy`), the proxy container reaches the host as `host.containers.internal`, which isn't `127.0.0.1`. So `pods-ondemand.socket` listens on port 9393 on every address, and lpod points Pods' route at it. That port is then reachable from your network too, so check that the host's firewall blocks it (Fedora Server's default firewalld zone only opens the services it lists, but Fedora Workstation's opens every port from 1025 up), or pass `--no-idle` to keep Pods on `127.0.0.1`. A unix socket for the proxy doesn't work instead: SELinux doesn't let a container connect to a socket the user's systemd holds, and a user's socket units can't limit who connects.
+**Behind the proxy**, with `--proxy --host`, Pods sets the proxy up itself (`php artisan pods:proxy`, run in its container): it installs `pods-proxy`, gives it the mode and ports the first time, and routes the hostname to Pods while it has no routes yet. Running it again keeps what you changed in Pods since. The proxy reaches Pods' container on `pods.network`, so Pods stays on `127.0.0.1`.
 
 ### Update
 
@@ -55,7 +52,7 @@ Pass `--no-idle` to keep Pods running all the time, and start and stop it as `po
 pods-update
 ```
 
-It fetches that release's `install.sh` and runs it, which keeps the setup it finds on the host: the port, whether Pods sleeps, and the proxy with Pods' route as you set it in Pods (its ports and certificates live in the Proxy section of the host's settings). Pods' data and its `pods-env` secret stay, and lpod is updated when it's older than the release needs. Options go to `install.sh` and change the setup, such as `pods-update --no-idle`. `PODS_REF=v1.0.0 pods-update` installs that release instead, or `PODS_REF=main` the development branch.
+It fetches that release's `install.sh` and runs it, which keeps the setup it finds on the host: the port, and the proxy with its settings and Pods' route as you set them in Pods. Pods' data and its `pods-env` secret stay, and lpod is updated when it's older than the release needs. Options go to `install.sh` and change the setup, such as `pods-update --port 9494`. `PODS_REF=v1.0.0 pods-update` installs that release instead, or `PODS_REF=main` the development branch.
 
 Running a release's `install.sh` again with `curl` does the same, and installs `pods-update` on an install from before it existed.
 
