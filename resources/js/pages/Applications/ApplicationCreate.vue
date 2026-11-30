@@ -1123,7 +1123,7 @@ const serverErrors = computed(() =>
                     :model-modifiers="{ trim: true }"
                     :placeholder="homeFolder(folder.folder)"
                     @update:model-value="setFolder(folder, String($event))"
-                    class="w-full font-mono sm:w-80"
+                    class="w-full font-mono"
                   />
                 </UFormField>
               </div>

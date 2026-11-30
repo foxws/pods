@@ -50,16 +50,19 @@ class ApplicationSetupController implements HasMiddleware
             return back();
         }
 
+        $stdout = $result->plainStdout();
+        $stderr = $result->plainStderr();
+
         Inertia::flash('setup', [
             'step' => $setupStep->name,
             'exit_code' => $result->exit_code,
-            'output' => trim($result->stdout."\n".$result->stderr),
+            'output' => trim($stdout."\n".$stderr),
         ]);
 
         if (! $result->successful()) {
             toast(
                 title: __(':step failed', ['step' => $setupStep->label]),
-                description: Str::of($result->stderr ?: $result->stdout)->trim()->explode("\n")->last() ?: __('It exited with code :code.', ['code' => $result->exit_code]),
+                description: Str::of($stderr ?: $stdout)->trim()->explode("\n")->last() ?: __('It exited with code :code.', ['code' => $result->exit_code]),
                 type: 'error',
             );
 
