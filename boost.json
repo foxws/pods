@@ -14,7 +14,8 @@
         "foxws/laravel-essentials",
         "foxws/laravel-ddd",
         "foxws/laravel-scout-builder",
-        "foxws/laravel-pwa"
+        "foxws/laravel-pwa",
+        "foxws/laravel-podman"
     ],
     "sail": false,
     "skills": [
@@ -32,6 +33,7 @@
         "tailwindcss-development",
         "laravel-ddd-development",
         "laravel-essentials-development",
+        "podman-upgrade",
         "pwa-development",
         "scout-builder-development",
         "laravel-permission-development",
