@@ -433,6 +433,18 @@ install_pods() {
 
     info "Starting Pods..."
     "$LPOD" pods restart --json > /dev/null || fail "Pods didn't start. See: journalctl --user -u pods -n 50"
+
+    restart_queue_worker
+}
+
+# pods-queue isn't part of pods.container, so restarting Pods leaves it on
+# the unit, and the image, it started with. queue:restart lets the worker
+# finish its job and exit, and systemd starts it again (Restart=always) from
+# the unit just installed. A worker that isn't running, such as one suspend
+# paused, starts from it anyway.
+restart_queue_worker() {
+    artisan queue:restart --no-interaction > /dev/null \
+        || warn "pods-queue still runs the version it started with. Restart it with: systemctl --user restart pods-queue.service"
 }
 
 # Where the Quadlet NAME (such as pods.container) is installed, or nothing

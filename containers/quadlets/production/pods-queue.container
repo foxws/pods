@@ -1,9 +1,9 @@
 [Unit]
 Description=Pods queue worker
 # Runs long jobs, such as volume exports, outside a request. It isn't part
-# of pods.container, so an on-demand Pods can sleep while an export runs:
-# lpod's idle check stops the worker once the queue is empty
-# (pods:queue-idle), and Pods starts it again when it wakes.
+# of pods.container, so restarting Pods doesn't cut a running export off.
+# install.sh moves it to a new release with "php artisan queue:restart",
+# which lets the worker finish its job first.
 After=pods.container
 StartLimitIntervalSec=300
 StartLimitBurst=5
