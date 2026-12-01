@@ -31,16 +31,38 @@ curl -fsSL https://raw.githubusercontent.com/foxws/pods/v2.0.2/install.sh | bash
 
 It installs lpod, checks the host with `lpod doctor` (Podman and Quadlet, cgroups, the systemd user manager, lingering, subordinate IDs, the ports and the rest lpod knows), stopping on a problem and showing how to fix it, then checks what only Pods needs (catatonit and an SSH server), installs Pods' units from `containers/quadlets/production` of its release, fetched with `lpod quadlet fetch`, and its image from `ghcr.io/foxws/pods`, through lpod (`quadlet install`, `image pull`, `secret create`, `pods restart`), runs its setup commands with `podman exec`, adds Pods' SSH key to your `~/.ssh/authorized_keys` so the host shows up as the local environment, and prints a one-time setup code. Open Pods, which sends you to its setup page, and enter the code to create the owner (or pass `--name`, `--email` and `PODS_OWNER_PASSWORD` to create the owner from the terminal instead). Pods listens on `127.0.0.1:9393` (`--port` picks another; Cockpit has 9090): open it on the host, or through an SSH tunnel (`ssh -L 9393:127.0.0.1:9393 HOST`). To update it later, see [Update](#update).
 
-### Pods runs all the time
+### Keep it running, stop it, or remove it
 
-Pods is a container like any of your applications, not a service your host depends on. Your applications are systemd units, so they keep running, restarting and updating whether Pods is up or not. Stop and start it as any application:
+Pods is a tool for setting up and looking after Podman Quadlets: install applications from the catalog or a Git repository, give them secrets, routes and volumes, update them, and see what they're doing. It isn't a service your host depends on. What it installs are plain systemd units, so your applications keep running, restarting at boot and updating with `podman auto-update` whether Pods is up or not. That leaves three ways to run it, and you can switch between them at any time.
+
+**Keep it running**, as on a homelab, where you open it often to try applications, check on them and update them. This is what `install.sh` sets up, and it starts at boot.
+
+**Stop it**, as on a live server, once the applications are set up. Pods then uses no memory, and a web UI that can change your applications isn't running. Start it when you need it again, such as to install or update an application:
 
 ```bash
 lpod pods down   # stop Pods
 lpod pods up     # start it again
 ```
 
-Pods 1.x could sleep on demand, behind a systemd socket. Pods 2.0 runs all the time, since suspend replaces on-demand (and lpod 5.0.0 removes it): updating an on-demand Pods turns that off, and `--idle` and `--no-idle` are ignored with a warning. Your applications' background work can still pause while nobody visits them, with [suspend](suspend.md).
+**Remove it**, when you don't need it on that host any more:
+
+```bash
+pods-update --uninstall
+```
+
+This removes Pods' units and `pods-update`, and keeps its data: the `pods-data` volume (its database and SSH key) and the `pods-env` secret. Installing again picks them up, with your hosts, users and applications' sources as they were. Add `--purge` to remove those too. Either way, Pods' SSH key stays in `~/.ssh/authorized_keys` of each host it managed; remove the line ending in `pods@…` there to take its access away. On a host with the [proxy](proxy.md), `--uninstall` takes Pods' own route off it and leaves the proxy and your applications' routes running (`--proxy` removes the proxy too).
+
+What keeps working without Pods, and what doesn't:
+
+| Without Pods, still works                                          | Needs Pods                                                                      |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Your applications, with systemd starting and restarting them       | The web UI, and installing, updating or changing applications from it           |
+| `podman auto-update` (enable `podman-auto-update.timer`)           | Updates from Git, which Pods checks against the source it keeps of each install |
+| [Suspend](suspend.md): paused workers start again on a visit       | Pods' daily jobs: verifying and syncing hosts, and pruning volume exports       |
+| Timers from a `pods.yml`, and the proxy with its routes            | Volume exports, and the notifications Pods sends                                |
+| `lpod`, `podman quadlet`, `systemctl` and `journalctl` on the host | Changing routes or proxy settings, which Pods keeps in its database             |
+
+Pods 1.x could sleep on demand, behind a systemd socket. Pods 2.0 runs until you stop it, since suspend replaces on-demand (and lpod 5.0.0 removes it): updating an on-demand Pods turns that off, and `--idle` and `--no-idle` are ignored with a warning. Your applications' background work can still pause while nobody visits them, with [suspend](suspend.md).
 
 **Behind the proxy**, with `--proxy --host`, Pods sets the proxy up itself (`php artisan pods:proxy`, run in its container): it installs `pods-proxy`, gives it the mode and ports the first time, and routes the hostname to Pods while it has no routes yet. Running it again keeps what you changed in Pods since. The proxy reaches Pods' container on `pods.network`, so Pods stays on `127.0.0.1`.
 
