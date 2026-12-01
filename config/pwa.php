@@ -83,7 +83,7 @@ return [
         'id' => env('PWA_ID', '/'),
         'name' => env('APP_NAME', 'Pods'),
         'short_name' => env('PWA_SHORT_NAME', 'Pods'),
-        'description' => env('PWA_DESCRIPTION', 'A self-hosted web UI for Podman Quadlet, made for homelabs.'),
+        'description' => env('PWA_DESCRIPTION', 'A self-hosted web UI for Podman Quadlet, for your servers or homelab.'),
         'start_url' => env('PWA_START_URL', '/'),
         'scope' => env('PWA_SCOPE', '/'),
         'display_override' => ['standalone', 'minimal-ui'],

@@ -7,7 +7,7 @@
 version: 1
 name: pods
 label: Pods
-description: A self-hosted web UI for Podman Quadlet, made for homelabs
+description: A self-hosted web UI for Podman Quadlet, for your servers or homelab
 author: foxws
 icon: i-lucide-box
 category: Management

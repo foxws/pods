@@ -2,14 +2,16 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "foxws/pods",
     "type": "project",
-    "description": "A self-hosted web UI for Podman Quadlet, made for homelabs. It manages Podman hosts over SSH through lpod.",
+    "description": "A self-hosted web UI for Podman Quadlet. It manages your servers or homelab over SSH through lpod, from the host itself or your own computer.",
     "keywords": [
         "laravel",
         "podman",
         "quadlet",
         "systemd",
         "homelab",
-        "self-hosted"
+        "self-hosted",
+        "rootless-containers",
+        "ssh"
     ],
     "license": "MIT",
     "require": {
