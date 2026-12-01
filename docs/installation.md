@@ -48,11 +48,11 @@ Pods 1.x could sleep on demand, behind a systemd socket. Pods 2.0 runs all the t
 
 Pods' web server is Laravel Octane on FrankenPHP. Each worker keeps a booted copy of Pods in memory and serves one request at a time. FrankenPHP's own default starts two per CPU core, so Pods starts 4: enough for a page to load its parts in parallel, at a fraction of the memory on a host with many cores.
 
-| Setting | Default | What it does |
-| --- | --- | --- |
-| `OCTANE_WORKERS` | `4` | The number of workers, or `auto` for two per CPU core |
-| `OCTANE_MAX_REQUESTS` | `500` | Requests a worker serves before it restarts, which frees memory it has grown |
-| `PHP_MEMORY_LIMIT` | `512M` | PHP's memory limit, per process, or `-1` for none |
+| Setting               | Default | What it does                                                                 |
+| --------------------- | ------- | ---------------------------------------------------------------------------- |
+| `OCTANE_WORKERS`      | `4`     | The number of workers, or `auto` for two per CPU core                        |
+| `OCTANE_MAX_REQUESTS` | `500`   | Requests a worker serves before it restarts, which frees memory it has grown |
+| `PHP_MEMORY_LIMIT`    | `512M`  | PHP's memory limit, per process, or `-1` for none                            |
 
 Set them in a drop-in for `pods.container`, which updates keep, then restart Pods:
 
