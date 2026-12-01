@@ -33,10 +33,33 @@ log() {
     echo "[$1] $2"
 }
 
+# A setting from the container's environment (a unit's Environment=), else
+# from /app/.env (the pods-env secret), else DEFAULT.
+env_setting() {
+    local name="$1" default="$2"
+    local value="${!name:-}"
+
+    if [ -z "${value}" ]; then
+        value="$(grep -E "^${name}=" /app/.env | tail -n 1 | cut -d= -f2- | tr -d "\"' " || true)"
+    fi
+
+    echo "${value:-${default}}"
+}
+
 if [ ! -f "/app/.env" ]; then
     log "ERROR" "Missing /app/.env. Pods reads it from the pods-env secret; install.sh creates it."
     exit 1
 fi
+
+# PHP's memory limit, which php-production.ini reads from PHP_MEMORY_LIMIT.
+PHP_MEMORY_LIMIT="$(env_setting PHP_MEMORY_LIMIT 512M)"
+
+if [[ ! "${PHP_MEMORY_LIMIT}" =~ ^([1-9][0-9]*[KMG]?|-1)$ ]]; then
+    log "ERROR" "PHP_MEMORY_LIMIT must be a size such as 512M, or -1 for no limit."
+    exit 1
+fi
+
+export PHP_MEMORY_LIMIT
 
 if ! grep -q '^APP_KEY=.' /app/.env; then
     log "ERROR" "APP_KEY is missing from /app/.env. Add it to the pods-env secret."
@@ -76,6 +99,23 @@ fi
 if [ "${APP_OPTIMIZE:-true}" = "true" ]; then
     log "INFO" "Optimizing..."
     ${PHP_CLI} optimize
+fi
+
+# Every Octane worker holds a booted Pods and serves one request at a time,
+# and FrankenPHP's default ("auto") starts two per CPU core. Pods has one
+# owner, but a page loads its deferred props in parallel, each waiting on
+# SSH, so four keep pages quick and its memory low on hosts with many cores.
+# A worker restarts after OCTANE_MAX_REQUESTS, which returns what it grew.
+if [[ "${APP_COMMAND}" == *octane:frankenphp* ]]; then
+    OCTANE_WORKERS="$(env_setting OCTANE_WORKERS 4)"
+    OCTANE_MAX_REQUESTS="$(env_setting OCTANE_MAX_REQUESTS 500)"
+
+    if [[ ! "${OCTANE_WORKERS}" =~ ^([1-9][0-9]*|auto)$ ]] || [[ ! "${OCTANE_MAX_REQUESTS}" =~ ^[1-9][0-9]*$ ]]; then
+        log "ERROR" "OCTANE_WORKERS must be a positive number or auto, and OCTANE_MAX_REQUESTS a positive number."
+        exit 1
+    fi
+
+    APP_COMMAND+=" --workers=${OCTANE_WORKERS} --max-requests=${OCTANE_MAX_REQUESTS}"
 fi
 
 log "INFO" "Starting..."

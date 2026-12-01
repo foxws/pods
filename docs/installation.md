@@ -29,7 +29,7 @@ Pods runs on a host as rootless Podman Quadlets, for the user whose applications
 curl -fsSL https://raw.githubusercontent.com/foxws/pods/v2.0.1/install.sh | bash
 ```
 
-It installs lpod, checks the host with `lpod doctor` (Podman and Quadlet, cgroups, the systemd user manager, lingering, subordinate IDs, the ports and the rest lpod knows), stopping on a problem and showing how to fix it, then checks what only Pods needs (catatonit and an SSH server), installs Pods' units from `containers/quadlets/production` of its release, fetched with `lpod quadlet fetch`, and its image from `ghcr.io/foxws/pods`, all through lpod (`quadlet install`, `image pull`, `secret create`, `pods restart`, and `container systemd-pods exec` for its setup commands), adds Pods' SSH key to your `~/.ssh/authorized_keys` so the host shows up as the local environment, and prints a one-time setup code. Open Pods, which sends you to its setup page, and enter the code to create the owner (or pass `--name`, `--email` and `PODS_OWNER_PASSWORD` to create the owner from the terminal instead). Pods listens on `127.0.0.1:9393` (`--port` picks another; Cockpit has 9090): open it on the host, or through an SSH tunnel (`ssh -L 9393:127.0.0.1:9393 HOST`). To update it later, see [Update](#update).
+It installs lpod, checks the host with `lpod doctor` (Podman and Quadlet, cgroups, the systemd user manager, lingering, subordinate IDs, the ports and the rest lpod knows), stopping on a problem and showing how to fix it, then checks what only Pods needs (catatonit and an SSH server), installs Pods' units from `containers/quadlets/production` of its release, fetched with `lpod quadlet fetch`, and its image from `ghcr.io/foxws/pods`, through lpod (`quadlet install`, `image pull`, `secret create`, `pods restart`), runs its setup commands with `podman exec`, adds Pods' SSH key to your `~/.ssh/authorized_keys` so the host shows up as the local environment, and prints a one-time setup code. Open Pods, which sends you to its setup page, and enter the code to create the owner (or pass `--name`, `--email` and `PODS_OWNER_PASSWORD` to create the owner from the terminal instead). Pods listens on `127.0.0.1:9393` (`--port` picks another; Cockpit has 9090): open it on the host, or through an SSH tunnel (`ssh -L 9393:127.0.0.1:9393 HOST`). To update it later, see [Update](#update).
 
 ### Pods runs all the time
 
@@ -43,6 +43,27 @@ lpod pods up     # start it again
 Pods 1.x could sleep on demand, behind a systemd socket. Pods 2.0 runs all the time, since suspend replaces on-demand (and lpod 5.0.0 removes it): updating an on-demand Pods turns that off, and `--idle` and `--no-idle` are ignored with a warning. Your applications' background work can still pause while nobody visits them, with [suspend](suspend.md).
 
 **Behind the proxy**, with `--proxy --host`, Pods sets the proxy up itself (`php artisan pods:proxy`, run in its container): it installs `pods-proxy`, gives it the mode and ports the first time, and routes the hostname to Pods while it has no routes yet. Running it again keeps what you changed in Pods since. The proxy reaches Pods' container on `pods.network`, so Pods stays on `127.0.0.1`.
+
+### Workers and memory
+
+Pods' web server is Laravel Octane on FrankenPHP. Each worker keeps a booted copy of Pods in memory and serves one request at a time. FrankenPHP's own default starts two per CPU core, so Pods starts 4: enough for a page to load its parts in parallel, at a fraction of the memory on a host with many cores.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `OCTANE_WORKERS` | `4` | The number of workers, or `auto` for two per CPU core |
+| `OCTANE_MAX_REQUESTS` | `500` | Requests a worker serves before it restarts, which frees memory it has grown |
+| `PHP_MEMORY_LIMIT` | `512M` | PHP's memory limit, per process, or `-1` for none |
+
+Set them in a drop-in for `pods.container`, which updates keep, then restart Pods:
+
+```bash
+printf '[Container]\nEnvironment=OCTANE_WORKERS=2\n' | lpod pods files write pods.container.d/workers.conf --stdin --json
+lpod pods restart --json
+```
+
+Pods also reads them from its `pods-env` secret, when the unit doesn't set them. A wrong value stops the container with an error in its log (`journalctl --user -u pods`).
+
+`PHP_MEMORY_LIMIT` in a drop-in for `pods.container` applies to the web server only. In `pods-env`, it applies to the queue worker, Reverb and the scheduler too, since they read the same secret. Commands run with `podman exec` get 512M either way.
 
 ### Update
 
