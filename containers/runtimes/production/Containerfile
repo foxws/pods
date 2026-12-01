@@ -18,10 +18,9 @@ FROM docker.io/dunglas/frankenphp:1-php${PHP_VERSION}-trixie AS base
 ENV TZ=UTC
 ENV LANG=C.UTF-8
 ENV PHP_CLI="php -d variables_order=EGPCS /app/artisan"
-# Octane's "auto" starts two workers per CPU core, each holding a booted
-# Laravel app. Pods has one owner, so four workers are plenty and keep its
-# idle memory low on hosts with many cores.
-ENV APP_COMMAND="${PHP_CLI} octane:frankenphp --host=0.0.0.0 --port=8000 --workers=4"
+# The entrypoint adds --workers and --max-requests (OCTANE_WORKERS and
+# OCTANE_MAX_REQUESTS) to this.
+ENV APP_COMMAND="${PHP_CLI} octane:frankenphp --host=0.0.0.0 --port=8000"
 
 WORKDIR /app
 
