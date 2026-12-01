@@ -405,6 +405,13 @@ export type PodData = {
   networks: string[]
   created_at: string | null
 }
+export type PodsSleepData = {
+  sleeps: boolean
+  after: string | null
+  port: number | null
+  since: string | null
+  routed: boolean
+}
 export type ProxyRoutesData = {
   installed: boolean
   running: boolean

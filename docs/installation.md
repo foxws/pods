@@ -31,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/foxws/pods/v2.0.2/install.sh | bash
 
 It installs lpod, checks the host with `lpod doctor` (Podman and Quadlet, cgroups, the systemd user manager, lingering, subordinate IDs, the ports and the rest lpod knows), stopping on a problem and showing how to fix it, then checks what only Pods needs (catatonit and an SSH server), installs Pods' units from `containers/quadlets/production` of its release, fetched with `lpod quadlet fetch`, and its image from `ghcr.io/foxws/pods`, through lpod (`quadlet install`, `image pull`, `secret create`, `pods restart`), runs its setup commands with `podman exec`, adds Pods' SSH key to your `~/.ssh/authorized_keys` so the host shows up as the local environment, and prints a one-time setup code. Open Pods, which sends you to its setup page, and enter the code to create the owner (or pass `--name`, `--email` and `PODS_OWNER_PASSWORD` to create the owner from the terminal instead). Pods listens on `127.0.0.1:9393` (`--port` picks another; Cockpit has 9090): open it on the host, or through an SSH tunnel (`ssh -L 9393:127.0.0.1:9393 HOST`). To update it later, see [Update](#update).
 
-### Pods runs all the time
+### Pods runs all the time, or sleeps
 
 Pods is a container like any of your applications, not a service your host depends on. Your applications are systemd units, so they keep running, restarting and updating whether Pods is up or not. Stop and start it as any application:
 
@@ -40,7 +40,23 @@ lpod pods down   # stop Pods
 lpod pods up     # start it again
 ```
 
-Pods 1.x could sleep on demand, behind a systemd socket. Pods 2.0 runs all the time, since suspend replaces on-demand (and lpod 5.0.0 removes it): updating an on-demand Pods turns that off, and `--idle` and `--no-idle` are ignored with a warning. Your applications' background work can still pause while nobody visits them, with [suspend](suspend.md).
+By default, Pods runs all the time. On a host where you rarely open it, `--sleep` lets it sleep while nobody has it open, like `cockpit.socket`, so its web server and Reverb don't stay in memory:
+
+```bash
+pods-update --sleep          # sleep after 15 minutes without a connection
+pods-update --sleep=1h       # or after another time, in minutes or hours
+pods-update --no-sleep       # run all the time again
+```
+
+A socket, `pods-socket.socket`, then listens on Pods' port, and Pods itself moves 10000 ports up (9393 becomes 19393). The first connection starts Pods and waits until it answers, so the first page after a sleep takes a few seconds. An open tab keeps Pods awake, since Reverb's WebSocket stays connected; a tab hidden for a minute lets go. After the idle time without a connection, Pods and `pods-reverb` stop. The scheduler (`pods-schedule`) and the queue worker (`pods-queue`) keep running, so syncing hosts, daily checks and volume exports go on while Pods sleeps.
+
+- `install.sh` writes `pods-socket.socket` and `pods-socket.service` in `~/.config/systemd/user`, and `pods.container.d/install-sleep.conf`, which moves Pods' port and stops Pods with the socket's proxy. `pods-update` keeps what it finds, as it does for the port; `--sleep` alone keeps the time an install has.
+- It needs `systemd-socket-proxyd`, which systemd ships, and a `--port` of 55535 or lower.
+- Pods only sleeps behind its own port, on the host or through an SSH tunnel. The proxy can't wake it yet, and would answer 502, so `--sleep` is refused while the `pods` application has a route through the proxy (and with `--proxy`). Adding a route later turns sleep off at the next `pods-update`, with a warning.
+- The local environment's settings in Pods show whether it sleeps, after how long, and since when.
+- `lpod pods down` stops Pods, but the socket still wakes it. To keep it stopped, stop the socket too: `systemctl --user stop pods-socket.socket`. `--uninstall` removes the socket's units.
+
+Pods 1.x could sleep on demand, through lpod's on-demand socket, which suspend replaces (and lpod 5.0.0 removes). Updating an on-demand Pods turns that off, and `--idle` and `--no-idle` are ignored with a warning. Your applications' background work can still pause while nobody visits them, with [suspend](suspend.md).
 
 **Behind the proxy**, with `--proxy --host`, Pods sets the proxy up itself (`php artisan pods:proxy`, run in its container): it installs `pods-proxy`, gives it the mode and ports the first time, and routes the hostname to Pods while it has no routes yet. Running it again keeps what you changed in Pods since. The proxy reaches Pods' container on `pods.network`, so Pods stays on `127.0.0.1`.
 
@@ -73,7 +89,7 @@ Pods also reads them from its `pods-env` secret, when the unit doesn't set them.
 pods-update
 ```
 
-It fetches that release's `install.sh` and runs it, which keeps the setup it finds on the host: the port, and the proxy with its settings and Pods' route as you set them in Pods. Pods' data and its `pods-env` secret stay, and lpod is updated when it's older than the release needs. Options go to `install.sh` and change the setup, such as `pods-update --port 9494`. `PODS_REF=v1.0.0 pods-update` installs that release instead, or `PODS_REF=main` the development branch.
+It fetches that release's `install.sh` and runs it, which keeps the setup it finds on the host: the port, whether Pods sleeps, and the proxy with its settings and Pods' route as you set them in Pods. Pods' data and its `pods-env` secret stay, and lpod is updated when it's older than the release needs. Options go to `install.sh` and change the setup, such as `pods-update --port 9494`. `PODS_REF=v1.0.0 pods-update` installs that release instead, or `PODS_REF=main` the development branch.
 
 Running a release's `install.sh` again with `curl` does the same, and installs `pods-update` on an install from before it existed.
 

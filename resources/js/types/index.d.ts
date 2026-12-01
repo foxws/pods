@@ -95,6 +95,7 @@ export type {
   NotificationData,
   NotificationLevel,
   PinData,
+  PodsSleepData,
   PinType,
   PodData,
   ProxyRoutesData,

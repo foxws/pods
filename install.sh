@@ -38,6 +38,16 @@ HOST=""
 HTTP_PORT=80
 HTTPS_PORT=443
 BEHIND_PROXY=false
+# Empty keeps what the install has, like the port: install.sh reads it back
+# from Pods' sleep drop-in.
+SLEEP=""
+SLEEP_AFTER=""
+DEFAULT_SLEEP_AFTER=15min
+SLEEP_DROPIN=pods.container.d/install-sleep.conf
+SLEEP_UNITS=(pods-socket.socket pods-socket.service)
+# What the install had, read before its units are replaced.
+SLEPT=""
+SLEEP_SINCE=""
 UNINSTALL=false
 PURGE=false
 OWNER_NAME="${PODS_OWNER_NAME:-}"
@@ -64,6 +74,10 @@ Usage: install.sh [options]
   --behind-proxy        Another proxy in front handles HTTPS: the Pods proxy serves plain HTTP
   --port PORT           The port Pods listens on, on 127.0.0.1 (default 9393, or the one an
                         existing install has)
+  --sleep[=TIME]        Let Pods sleep after TIME without a connection to its port (default
+                        15min, or such as 30min or 2h), and start on the next one, like
+                        cockpit.socket. Not while Pods has a route through the proxy
+  --no-sleep            Run Pods all the time again (the default)
   --name NAME           With --email and PODS_OWNER_PASSWORD, create the owner here
   --email EMAIL         instead of on Pods' setup page
   --uninstall           Remove Pods (and with --proxy, the proxy). Keeps its data
@@ -74,9 +88,9 @@ Environment: PODS_REF (default v2.0.2) and LPOD_REF (default v4.5.1) pick the
 versions to install. PODS_OWNER_PASSWORD is the owner's password, with --name
 and --email, for unattended installs.
 
-Running this again keeps the install's setup: its port, and the proxy with
-its settings and Pods' route as set in Pods. Options given again change the
-port; the proxy's settings are changed in Pods.
+Running this again keeps the install's setup: its port, whether it sleeps,
+and the proxy with its settings and Pods' route as set in Pods. Options given
+again change the port or the sleep; the proxy's settings are changed in Pods.
 To update, run pods-update (in ~/.local/bin), which runs the newest release's
 install.sh with the options you give it.
 
@@ -106,7 +120,10 @@ parse_arguments() {
                 ;;
             --behind-proxy) BEHIND_PROXY=true ;;
             --port) LOCAL_PORT="${2:-}"; shift ;;
-            --no-idle|--idle) warn "$1 is gone: Pods runs all the time since 2.0, and lpod no longer runs on demand." ;;
+            --sleep) SLEEP=true ;;
+            --sleep=*) SLEEP=true; SLEEP_AFTER="${1#--sleep=}" ;;
+            --no-sleep) SLEEP=false ;;
+            --no-idle|--idle) warn "$1 is gone: it meant 1.x's on-demand, which lpod no longer has. To let Pods sleep while nobody uses it, use --sleep." ;;
             --no-pods) PODS=false ;;
             --authorized-key) AUTHORIZED_KEY="${2:-}"; shift ;;
             --name) OWNER_NAME="${2:-}"; shift ;;
@@ -121,7 +138,7 @@ parse_arguments() {
     done
 
     if [ "$PODS" = false ]; then
-        if [ "$PROXY" = true ] || [ "$UNINSTALL" = true ] || [ -n "$HOST" ] || [ -n "$OWNER_NAME" ] || [ -n "$OWNER_EMAIL" ]; then
+        if [ "$PROXY" = true ] || [ "$UNINSTALL" = true ] || [ -n "$HOST" ] || [ -n "$OWNER_NAME" ] || [ -n "$OWNER_EMAIL" ] || [ -n "$SLEEP" ]; then
             fail "--no-pods only installs lpod (and --authorized-key). Install the proxy from Pods, in the host's settings."
         fi
     fi
@@ -137,6 +154,18 @@ parse_arguments() {
 
     if [ -n "$LOCAL_PORT" ] && { ! [[ "$LOCAL_PORT" =~ ^[1-9][0-9]{0,4}$ ]] || [ "$LOCAL_PORT" -lt 1024 ] || [ "$LOCAL_PORT" -gt 65535 ]; }; then
         fail "--port takes a port number from 1024 to 65535, e.g. --port 9393"
+    fi
+
+    # A systemd time span that systemd-socket-proxyd's --exit-idle-time reads
+    # too, without spaces, which would split its ExecStart=. Minutes at
+    # least: the install's own steps run in Pods' container right after it
+    # starts, which no connection keeps awake.
+    if [ -n "$SLEEP_AFTER" ] && ! [[ "$SLEEP_AFTER" =~ ^[1-9][0-9]{0,3}(min|h)$ ]]; then
+        fail "--sleep takes a time such as 15min, 30min or 2h, e.g. --sleep=15min"
+    fi
+
+    if [ "$SLEEP" = true ] && [ "$PROXY" = true ] && [ "$UNINSTALL" = false ]; then
+        fail "Pods can't sleep behind the proxy yet: the proxy would answer 502 while Pods sleeps. Leave out --sleep or --proxy."
     fi
 
     for port in "$HTTP_PORT" "$HTTPS_PORT"; do
@@ -430,11 +459,209 @@ install_pods() {
     "$LPOD" image pull "$image" --json > /dev/null
 
     publish_port
+    configure_sleep
 
     info "Starting Pods..."
     "$LPOD" pods restart --json > /dev/null || fail "Pods didn't start. See: journalctl --user -u pods -n 50"
 
     restart_queue_worker
+    restart_scheduler
+}
+
+# pods-schedule isn't part of pods.container either, so it keeps running
+# while Pods sleeps, and restarting Pods leaves it on the unit, and the image,
+# it started with.
+restart_scheduler() {
+    systemctl --user restart pods-schedule.service \
+        || warn "pods-schedule didn't restart. See: journalctl --user -u pods-schedule -n 50"
+}
+
+# Where systemd keeps this user's own units, which Pods' sleep units are:
+# they're Pods' install, not an application's Quadlets.
+user_unit_dir() {
+    echo "${XDG_CONFIG_HOME:-${HOME}/.config}/systemd/user"
+}
+
+# Pods' sleep drop-in, when it has one.
+sleep_dropin_path() {
+    local unit
+    unit="$(quadlet_path pods.container)"
+
+    if [ -n "$unit" ] && [ -f "$(dirname "$unit")/${SLEEP_DROPIN}" ]; then
+        echo "$(dirname "$unit")/${SLEEP_DROPIN}"
+    fi
+}
+
+# A setting of the sleep drop-in's "# pods-sleep:" line, such as after, port
+# or since, or nothing without one. Pods reads the same line for the host's
+# settings.
+installed_sleep() {
+    local dropin
+    dropin="$(sleep_dropin_path)"
+
+    if [ -z "$dropin" ]; then
+        return
+    fi
+
+    sed -n 's/^# pods-sleep:.* '"$1"'=\([^ ]*\).*$/\1/p' "$dropin" | head -n 1
+}
+
+# Where systemd-socket-proxyd is, which isn't on the PATH.
+socket_proxy() {
+    local path
+
+    for path in /usr/lib/systemd/systemd-socket-proxyd /lib/systemd/systemd-socket-proxyd /usr/libexec/systemd/systemd-socket-proxyd; do
+        if [ -x "$path" ]; then
+            echo "$path"
+
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# Whether Pods has a route through the proxy: the proxy reads the routes Pods
+# delivers from its site file, which would answer 502 while Pods sleeps.
+has_proxy_route() {
+    local sites="${HOME}/.config/pods-proxy/sites"
+
+    [ -f "${sites}/pods.Caddyfile" ] || [ -f "${sites}/pods.caddy" ]
+}
+
+# Decides whether Pods sleeps, and after how long: what was asked, or else
+# what the install has. Pods only sleeps behind its own port, since the proxy
+# can't wake it yet, so a route through the proxy refuses --sleep, and turns
+# a sleep the install had off. Run it before the install replaces the unit.
+resolve_sleep() {
+    local installed
+    installed="$(installed_sleep after)"
+    SLEPT="$installed"
+    SLEEP_SINCE="$(installed_sleep since)"
+
+    if [ -z "$SLEEP" ]; then
+        SLEEP=false
+
+        if [ -n "$installed" ]; then
+            SLEEP=true
+
+            if has_proxy_route; then
+                warn "Pods has a route through the proxy now, which would answer 502 while Pods sleeps, so Pods runs all the time again."
+                SLEEP=false
+            fi
+        fi
+    elif [ "$SLEEP" = true ] && has_proxy_route; then
+        fail "Pods has a route through the proxy, which would answer 502 while Pods sleeps. Remove it on the Routes card of the pods application first, or leave out --sleep."
+    fi
+
+    if [ "$SLEEP" = false ]; then
+        return
+    fi
+
+    SLEEP_AFTER="${SLEEP_AFTER:-${installed:-$DEFAULT_SLEEP_AFTER}}"
+
+    # Pods itself moves 10000 ports up, behind the socket.
+    if [ "$LOCAL_PORT" -gt 55535 ]; then
+        fail "Pods sleeps behind its port and listens 10000 ports higher, so --sleep needs a --port of 55535 or lower."
+    fi
+
+    socket_proxy > /dev/null || fail "Pods sleeps through systemd-socket-proxyd, which this host doesn't have. Install systemd's socket proxy first, or leave out --sleep."
+}
+
+# Lets Pods sleep, or makes it run all the time again. Sleeping, the socket
+# pods-socket.socket listens on Pods' port, and its first connection starts
+# pods-socket.service, which needs Pods (Notify=healthy, so it waits until
+# Pods answers /up) and forwards to Pods 10000 ports up. That proxy exits
+# after the idle time without a connection, and Pods with it (BindsTo= in the
+# drop-in), and pods-reverb with Pods (PartOf=). An open tab keeps Reverb's
+# WebSocket open, and so Pods awake. pods-queue and pods-schedule keep running.
+configure_sleep() {
+    local dir
+    dir="$(user_unit_dir)"
+
+    # The old units let go of the port first: Pods publishes it without
+    # sleep, the socket with it, and either may change. Stopping the socket's
+    # service stops a sleeping Pods with it, which the restart starts again.
+    systemctl --user stop "${SLEEP_UNITS[@]}" 2> /dev/null || true
+
+    if [ "$SLEEP" = false ]; then
+        if [ -n "$SLEPT" ]; then
+            info "Running Pods all the time..."
+        fi
+
+        if [ -n "$(sleep_dropin_path)" ]; then
+            "$LPOD" pods files remove "$SLEEP_DROPIN" --json > /dev/null
+        fi
+
+        remove_sleep_units
+
+        return
+    fi
+
+    info "Letting Pods sleep after ${SLEEP_AFTER} without a connection..."
+
+    # Pods publishes its port while it doesn't sleep yet, which the socket
+    # can only take once Pods let go of it.
+    if [ -z "$SLEPT" ]; then
+        systemctl --user stop pods.service 2> /dev/null || true
+    fi
+
+    local since="${SLEEP_SINCE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+    local port=$((LOCAL_PORT + 10000))
+
+    mkdir -p "$dir"
+
+    cat > "${dir}/pods-socket.socket" <<EOF
+# Written by Pods' install.sh --sleep, and removed by --no-sleep. Listens on
+# Pods' port while Pods sleeps, and wakes it on the next connection.
+[Unit]
+Description=Pods' port, which wakes Pods
+
+[Socket]
+ListenStream=127.0.0.1:${LOCAL_PORT}
+EOF
+
+    cat > "${dir}/pods-socket.service" <<EOF
+# Written by Pods' install.sh --sleep, and removed by --no-sleep. Forwards
+# Pods' port to Pods, which it starts and waits for, and exits after
+# ${SLEEP_AFTER} without a connection, which lets Pods sleep.
+[Unit]
+Description=Pods, woken by a connection to its port
+Requires=pods.service pods-socket.socket
+After=pods.service pods-socket.socket
+
+[Service]
+ExecStart=$(socket_proxy) --exit-idle-time=${SLEEP_AFTER} 127.0.0.1:${port}
+EOF
+
+    # lpod reloads systemd after writing it, which loads the units above too.
+    cat <<EOF | "$LPOD" pods files write "$SLEEP_DROPIN" --stdin --json > /dev/null
+# Written by install.sh --sleep, and removed by --no-sleep. Pods sleeps after
+# ${SLEEP_AFTER} without a connection to 127.0.0.1:${LOCAL_PORT}, which
+# pods-socket.socket listens on, and wakes on the next one, which
+# pods-socket.service forwards to Pods ${port}.
+# pods-sleep: after=${SLEEP_AFTER} port=${LOCAL_PORT} since=${since}
+[Unit]
+BindsTo=pods-socket.service
+
+[Container]
+PublishPort=
+PublishPort=127.0.0.1:${port}:8000
+EOF
+}
+
+# Removes Pods' sleep units, when it has them.
+remove_sleep_units() {
+    local dir
+    dir="$(user_unit_dir)"
+
+    if [ ! -f "${dir}/pods-socket.socket" ] && [ ! -f "${dir}/pods-socket.service" ]; then
+        return
+    fi
+
+    systemctl --user stop "${SLEEP_UNITS[@]}" 2> /dev/null || true
+    rm -f "${dir}/pods-socket.socket" "${dir}/pods-socket.service"
+    systemctl --user daemon-reload
 }
 
 # pods-queue isn't part of pods.container, so restarting Pods leaves it on
@@ -456,12 +683,20 @@ quadlet_path() {
     awk -v name="$1" '$1 == name { sub(/^[^ ]+ /, ""); print; exit }' <<< "$list"
 }
 
-# The port an earlier install publishes Pods on: the on-demand socket's,
-# from Pods 1.x, else the last PublishPort= of its unit and drop-ins. Run it
-# before the install replaces the unit. It prints nothing, and succeeds, when
-# it finds none.
+# The port an earlier install publishes Pods on: the sleep socket's, the
+# on-demand socket's, from Pods 1.x, else the last PublishPort= of its unit
+# and drop-ins. Run it before the install replaces the unit. It prints
+# nothing, and succeeds, when it finds none.
 installed_port() {
     local listen
+
+    listen="$(installed_sleep port)"
+
+    if [ -n "$listen" ]; then
+        echo "$listen"
+
+        return
+    fi
 
     if is_on_demand; then
         # Such as "127.0.0.1:9393 (Stream)".
@@ -672,6 +907,7 @@ uninstall() {
 
     turn_off_on_demand
     remove_pods_routes
+    remove_sleep_units
 
     local remove=(pods remove --json)
 
@@ -748,6 +984,7 @@ main() {
         warn "Pods moves from port $(installed_port) to ${LOCAL_PORT}. The APP_URL in the pods-env secret still has the old one."
     fi
 
+    resolve_sleep
     turn_off_on_demand
     fetch_units
     create_env_secret
@@ -774,6 +1011,10 @@ main() {
         info "Point ${HOST} at this host first."
     else
         info "It only listens on this host. From elsewhere, tunnel to it: ssh -L ${LOCAL_PORT}:127.0.0.1:${LOCAL_PORT} $(hostname)"
+    fi
+
+    if [ "$SLEEP" = true ]; then
+        info "It sleeps after ${SLEEP_AFTER} without a connection, and starts on the next one, which waits until it's up."
     fi
 
     if [ -n "$SETUP_CODE" ]; then

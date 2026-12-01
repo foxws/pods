@@ -30,6 +30,7 @@ Open questions:
 Still open for the optional per-host proxy (see [Proxy](proxy.md)):
 
 - **More DNS providers** for the wildcard mode, each a `--with` line in `containers/runtimes/proxy/Containerfile`, a name in `ProxySettingsData::DnsProviders` and its token variable in lpod.
+- **Waking a sleeping Pods through the proxy** (foxws/pods#175, step 2). `install.sh --sleep` only wakes Pods on its own port, so it's refused while Pods has a route. An idea without a socket: Caddy's `handle_errors` shows a self-refreshing "Pods is starting" page on a 502, its visit line wakes Pods through a path unit, like suspend's. If it works for any application, it could live in lpod as a sleep next to suspend.
 - **An application's own health checks** for suspend's visits: the proxy leaves out a fixed list of health paths and uptime monitors. A `pods.yml` could name more, such as `suspend.health_paths`, for an application whose checks are elsewhere.
 
 ## Pods 2.0

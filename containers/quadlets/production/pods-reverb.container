@@ -3,7 +3,8 @@ Description=Pods Reverb
 # Tells open pages when Pods changes something on a host, so they reload it
 # (live props). Pods forwards Reverb's WebSocket path to it, so browsers
 # reach it on Pods' own address. It starts and stops with Pods, so it sleeps
-# with an on-demand Pods too.
+# with Pods too (install.sh --sleep). Its WebSocket keeps Pods awake while a
+# tab is open.
 After=pods.container
 PartOf=pods.container
 StartLimitIntervalSec=300

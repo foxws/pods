@@ -1,9 +1,12 @@
 [Unit]
 Description=Pods scheduler
-# Runs Pods' daily housekeeping (pruning tags, password resets and
-# expired tokens).
+# Runs Pods' daily work: verifying and syncing hosts (pods:verify, pods:sync),
+# pruning volume exports, and housekeeping (tags, password resets and expired
+# tokens). It
+# isn't part of pods.container, so it keeps running while Pods sleeps
+# (install.sh --sleep); "lpod pods down" still stops it, with every unit of
+# Pods. install.sh restarts it after an update, since restarting Pods doesn't.
 After=pods.container
-PartOf=pods.container
 StartLimitIntervalSec=300
 StartLimitBurst=5
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Web\Environments\Controllers;
 
 use Domain\Applications\Actions\ReadProxySettings;
+use Domain\Environments\Actions\ReadPodsSleep;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\DataObjects\LpodVersionData;
 use Domain\Environments\Models\Environment;
@@ -33,7 +34,7 @@ class EnvironmentSettingsController implements HasMiddleware
         ];
     }
 
-    public function show(Environment $environment, LpodClient $lpod, ProxySettings $proxyDefaults, ReadProxySettings $readProxySettings): Response
+    public function show(Environment $environment, LpodClient $lpod, ProxySettings $proxyDefaults, ReadProxySettings $readProxySettings, ReadPodsSleep $readPodsSleep): Response
     {
         Gate::authorize('view', $environment);
 
@@ -43,6 +44,7 @@ class EnvironmentSettingsController implements HasMiddleware
             'settings' => $this->deferFromHost(fn () => $lpod->hostSettings($environment), live: $this->changesTo($environment, 'settings')),
             'proxy' => $this->deferFromHost(fn () => $readProxySettings($environment), 'proxy', live: $this->changesTo($environment, 'proxy.settings', 'proxy.routes', 'secrets')),
             'proxyDefaults' => $proxyDefaults->toArray(),
+            'sleep' => $this->deferFromHost(fn () => $readPodsSleep($environment), 'sleep'),
         ]);
     }
 

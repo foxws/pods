@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Domain\Applications\Models\ApplicationRoute;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
 use Integrations\Ssh\HostResult;
+use Integrations\Ssh\Testing\FakeHostRunner;
 use Modules\Web\Environments\Controllers\EnvironmentSettingsController;
 
 beforeEach(function () {
@@ -133,6 +135,89 @@ it('forbids users who are not the owner', function () {
             'linger' => true,
         ])
         ->assertForbidden();
+
+    $lpod->assertNothingRan();
+});
+
+/**
+ * A host where Pods is installed as the pods application, with the sleep drop-in install.sh --sleep
+ * writes when given.
+ */
+function fakePodsInstalled(?string $sleepDropIn = null): FakeHostRunner
+{
+    $apps = json_decode(lpodFixture('apps'), true);
+    $apps['applications'][] = ['name' => 'pods', 'unit' => 'pods.service', 'kind' => 'container', 'status' => 'running'];
+
+    $files = [['name' => 'pods.container', 'path' => '/home/blue/.config/containers/systemd/pods/pods.container', 'content' => "[Container]\nPublishPort=127.0.0.1:9393:8000\n"]];
+
+    if ($sleepDropIn !== null) {
+        $files[] = ['name' => 'pods.container.d/install-sleep.conf', 'path' => '/home/blue/.config/containers/systemd/pods/pods.container.d/install-sleep.conf', 'content' => $sleepDropIn];
+    }
+
+    return fakeLpod()
+        ->respond('apps --json', json_encode($apps))
+        ->respond('pods files --json', json_encode(['contract' => 1, 'files' => $files]));
+}
+
+it('shows that Pods sleeps on the local host, after how long and since when', function () {
+    $environment = Environment::factory()->local()->create();
+    $lpod = fakePodsInstalled("# pods-sleep: after=30min port=9494 since=2026-12-01T10:00:00Z\n[Unit]\nBindsTo=pods-socket.service\n");
+
+    $this->actingAs($this->owner)
+        ->get(action([EnvironmentSettingsController::class, 'show'], $environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('sleep', fn ($reload) => $reload
+            ->where('sleep.error', null)
+            ->where('sleep.data.sleeps', true)
+            ->where('sleep.data.after', '30min')
+            ->where('sleep.data.port', 9494)
+            ->where('sleep.data.since', '2026-12-01T10:00:00Z')
+            ->where('sleep.data.routed', false)));
+
+    $lpod->assertRan(['pods', 'files', '--json']);
+});
+
+it('shows that Pods runs all the time without the sleep drop-in', function () {
+    $environment = Environment::factory()->local()->create();
+    fakePodsInstalled();
+
+    $this->actingAs($this->owner)
+        ->get(action([EnvironmentSettingsController::class, 'show'], $environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('sleep', fn ($reload) => $reload
+            ->where('sleep.data.sleeps', false)
+            ->where('sleep.data.after', null)));
+});
+
+it('warns that the proxy cannot wake a sleeping Pods that has a route', function () {
+    $environment = Environment::factory()->local()->create();
+    ApplicationRoute::factory()->for($environment)->create(['application' => 'pods', 'host' => 'pods.example.com']);
+    fakePodsInstalled("# pods-sleep: after=15min port=9393 since=2026-12-01T10:00:00Z\n");
+
+    $this->actingAs($this->owner)
+        ->get(action([EnvironmentSettingsController::class, 'show'], $environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('sleep', fn ($reload) => $reload
+            ->where('sleep.data.routed', true)));
+});
+
+it('leaves the sleep out where Pods is not installed', function () {
+    $environment = Environment::factory()->local()->create();
+    $lpod = fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->get(action([EnvironmentSettingsController::class, 'show'], $environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('sleep', fn ($reload) => $reload
+            ->where('sleep.data', null)));
+
+    $lpod->assertRan(['apps', '--json']);
+    expect(collect($lpod->recorded())->pluck('arguments'))->not->toContain(['pods', 'files', '--json']);
+});
+
+it('leaves the sleep out on a host other than the local one', function () {
+    $lpod = fakePodsInstalled();
+
+    $this->actingAs($this->owner)
+        ->get(action([EnvironmentSettingsController::class, 'show'], $this->environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('sleep', fn ($reload) => $reload
+            ->where('sleep.data', null)));
 
     $lpod->assertNothingRan();
 });

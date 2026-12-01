@@ -4,6 +4,7 @@ import FormRow from '@/components/Ui/FormRow.vue'
 import { update } from '@/actions/Modules/Web/Environments/Controllers/EnvironmentSettingsController'
 import HostError from '@/components/Environments/HostError.vue'
 import LpodVersionCard from '@/components/Environments/LpodVersionCard.vue'
+import PodsSleepCard from '@/components/Environments/PodsSleepCard.vue'
 import ProxySettingsCard from '@/components/Environments/ProxySettingsCard.vue'
 import SettingsLayout from '@/components/Settings/SettingsLayout.vue'
 import type {
@@ -11,6 +12,7 @@ import type {
   HostProperty,
   HostSettingsData,
   LpodVersionData,
+  PodsSleepData,
   ProxyDefaults,
   ProxySettingsData,
 } from '@/types'
@@ -25,6 +27,7 @@ const props = defineProps<{
   settings?: HostProperty<HostSettingsData>
   proxy?: HostProperty<ProxySettingsData>
   proxyDefaults: ProxyDefaults
+  sleep?: HostProperty<PodsSleepData | null>
 }>()
 
 const form = useForm({
@@ -233,6 +236,11 @@ const submit = (): void => {
       :environment="environment"
       :proxy="proxy"
       :defaults="proxyDefaults"
+    />
+
+    <PodsSleepCard
+      v-if="environment.is_local"
+      :sleep="sleep"
     />
   </SettingsLayout>
 </template>
