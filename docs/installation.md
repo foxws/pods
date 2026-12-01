@@ -66,6 +66,26 @@ Pods 1.x could sleep on demand, behind a systemd socket. Pods 2.0 runs until you
 
 **Behind the proxy**, with `--proxy --host`, Pods sets the proxy up itself (`php artisan pods:proxy`, run in its container): it installs `pods-proxy`, gives it the mode and ports the first time, and routes the hostname to Pods while it has no routes yet. Running it again keeps what you changed in Pods since. The proxy reaches Pods' container on `pods.network`, so Pods stays on `127.0.0.1`.
 
+### Run it on your own computer
+
+Pods doesn't have to run on the hosts it manages. Every host is an SSH target, the one Pods runs on too, so you can install Pods on your own computer, such as a desktop or laptop with Podman, and add your servers as environments. The servers then only need lpod and Pods' key, and never run Pods or its web UI:
+
+1. Install Pods on your computer with `install.sh`, as above. Your computer becomes the local environment, where you can try applications before they go to a server.
+2. On each server, as the user that owns its Quadlets, install lpod and add Pods' public key (**Environments**, **Copy public key**):
+
+    ```bash
+    curl -fsSL https://raw.githubusercontent.com/foxws/pods/v2.0.4/install.sh | bash -s -- --no-pods --authorized-key 'ssh-ed25519 AAAA… pods'
+    ```
+
+3. In Pods, use **Add environment** with each server's hostname and that user, and install the proxy from the environment's settings if it needs one.
+
+Your computer has to reach each server over SSH, directly or through a VPN such as WireGuard or Tailscale. Nothing on the servers needs your computer: their applications, the proxy, suspend and `podman auto-update` keep working while it's off. Pods' daily jobs, which check each host's lpod and move older installs along (`pods:verify` and `pods:sync`, at 01:00 UTC), only run while it's on, and a missed run isn't made up. Run them yourself after a while away:
+
+```bash
+podman exec --user docker systemd-pods php artisan pods:verify
+podman exec --user docker systemd-pods php artisan pods:sync
+```
+
 ### Workers and memory
 
 Pods' web server is Laravel Octane on FrankenPHP. Each worker keeps a booted copy of Pods in memory and serves one request at a time. FrankenPHP's own default starts two per CPU core, so Pods starts 4: enough for a page to load its parts in parallel, at a fraction of the memory on a host with many cores.

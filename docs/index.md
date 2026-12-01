@@ -15,7 +15,7 @@ metadata:
 
 # Documentation
 
-**Pods** is a self-hosted web UI for [Podman Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html): install applications from a catalog or a Git repository, set them up, and look after them on one or more Podman hosts, over SSH. It manages their containers, pods, images, volumes, networks, secrets and journal too. Keep it running on your homelab, or stop or remove it on a live server once your applications are set up: they're plain systemd units that don't need it.
+**Pods** is a self-hosted web UI for [Podman Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html): install applications from a catalog or a Git repository, set them up, and look after them on one or more Podman hosts, over SSH. It manages their containers, pods, images, volumes, networks, secrets and journal too. Keep it running on your homelab, stop or remove it on a live server once your applications are set up (they're plain systemd units that don't need it), or run it on your own computer and manage your servers from there.
 
 :::note
 Upgrades within Pods 1.x keep your data: `pods-update` migrates the database and keeps your setup, and Pods 1.x stays on version 1 of lpod's JSON contract. An install has one owner. Pods exports volumes but doesn't restore them yet. See [Backups](backups.md) to restore an archive on the host.
@@ -26,7 +26,7 @@ Upgrades within Pods 1.x keep your data: `pods-update` migrates the database and
 - **Your applications are plain Quadlet files.** A `.container`, `.volume` or `.network` file is a systemd unit that Podman ships with. Pods installs them, starts them and shows what they're doing, but it never adds a format of its own on top. Delete Pods and every application keeps running, managed by systemd as before. You can always edit, install or debug them with `podman quadlet`, `systemctl` and `journalctl`.
 - **systemd does the work.** Starting at boot, restarting on failure, logs, timers, dependencies and `podman auto-update` all come from systemd and Podman. Pods adds no daemon or agent of its own on the host. [lpod](https://github.com/foxws/lpod) is a command-line tool that Pods runs over SSH.
 - **Pods doesn't have to keep running.** Use it to install and set up your applications, then keep it running, stop it, or remove it (see [Keep it running, stop it, or remove it](installation.md#keep-it-running-stop-it-or-remove-it)). Your applications' own background work, such as a queue worker, can pause too while nobody visits them, and start again on the next visit (see [Pausing background work](suspend.md)).
-- **One UI for several hosts.** Every host is an SSH target, the one Pods runs on too.
+- **One UI for several hosts.** Every host is an SSH target, the one Pods runs on too, so Pods can also run on your own computer and manage your servers over SSH (see [Run it on your own computer](installation.md#run-it-on-your-own-computer)).
 
 ### Compared with
 
