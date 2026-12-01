@@ -9,7 +9,7 @@ StartLimitBurst=5
 # comes with pods-update, which also changes the units, the pods-env secret
 # and lpod. AutoUpdate=registry only takes the weekly rebuild of this tag,
 # with Debian's and PHP's security fixes.
-Image=ghcr.io/foxws/pods:2.0.1
+Image=ghcr.io/foxws/pods:2.0.2
 AutoUpdate=registry
 Environment=PUID=%U
 Environment=PGID=%G

@@ -8,7 +8,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=ghcr.io/foxws/pods:2.0.1
+Image=ghcr.io/foxws/pods:2.0.2
 AutoUpdate=registry
 HealthCmd=none
 Environment=PUID=%U
