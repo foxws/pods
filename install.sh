@@ -22,7 +22,7 @@ set -euo pipefail
 # Set PODS_REF=main to follow Pods' development, and LPOD_REF to an lpod
 # pre-release (vX.Y.Z-rc.N) to follow lpod's: lpod installs releases only.
 PODS_REF="${PODS_REF:-v2.0.1}"
-LPOD_REF="${LPOD_REF:-v4.4.0}"
+LPOD_REF="${LPOD_REF:-v4.5.0}"
 
 REPOSITORY="https://github.com/foxws/pods"
 LPOD_REPOSITORY="https://github.com/foxws/lpod"
@@ -70,7 +70,7 @@ Usage: install.sh [options]
   --purge               With --uninstall, also remove Pods' data and its pods-env secret
   -h, --help            Show this help
 
-Environment: PODS_REF (default v2.0.1) and LPOD_REF (default v4.4.0) pick the
+Environment: PODS_REF (default v2.0.1) and LPOD_REF (default v4.5.0) pick the
 versions to install. PODS_OWNER_PASSWORD is the owner's password, with --name
 and --email, for unattended installs.
 
