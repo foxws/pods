@@ -5,8 +5,10 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-# A pre-release only has its full tag; the first release moves this to the
-# major tag (ghcr.io/foxws/pods:1).
+# The full tag of this release, not the major one (pods:2): a new release
+# comes with pods-update, which also changes the units, the pods-env secret
+# and lpod. AutoUpdate=registry only takes the weekly rebuild of this tag,
+# with Debian's and PHP's security fixes.
 Image=ghcr.io/foxws/pods:2.0.1
 AutoUpdate=registry
 Environment=PUID=%U
