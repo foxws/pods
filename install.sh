@@ -153,38 +153,29 @@ check_requirements() {
         fail "Run this as the user that should own Pods (or with --no-pods, its applications), not as root."
     fi
 
-    # What this script needs itself, before lpod is there to check the host...
-    local command
-    for command in curl jq; do
-        command -v "$command" > /dev/null 2>&1 || fail "$command is required. Install it first."
-    done
+    # What this script needs itself, before lpod is there to check the host.
+    # The rest it reads as text, so it needs no jq.
+    command -v curl > /dev/null 2>&1 || fail "curl is required. Install it first."
 }
 
 # Checks the host with lpod's doctor, once lpod is installed: Podman and
 # Quadlet, cgroups, the systemd user manager, lingering, subordinate IDs,
-# the ports and the rest it knows, with how to fix each problem. A failing
-# check stops here, and a warning is shown. Then what only Pods needs:
-# catatonit for its units (RunInit=true), and an SSH server to reach the
-# host through.
+# the ports and the rest it knows, with how to fix each problem. Its report
+# is shown when a check fails, which stops here, or warns. Then what only
+# Pods needs: catatonit for its units (RunInit=true), and an SSH server to
+# reach the host through.
 check_host() {
     local report
-    report="$("$LPOD" doctor --json 2> /dev/null || true)"
 
-    if ! jq -e '.contract == 1 and (.checks | type == "array")' <<< "$report" > /dev/null 2>&1; then
-        warn "This lpod can't check the host (lpod doctor --json). Update lpod for its checks."
-    else
-        local check
-        while IFS= read -r check; do
-            warn "$check"
-        done < <(jq -r '.checks[] | select(.status == "warn") | .message + (if .fix != "" then ". Fix it with: " + (.fix | gsub("\n"; "; ")) else "" end)' <<< "$report")
+    if ! report="$("$LPOD" doctor 2>&1)"; then
+        printf '%s\n' "$report" >&2
+        fail "lpod doctor found problems that keep Pods' units from running. Fix them, then run this again."
+    fi
 
-        if jq -e 'any(.checks[]; .status == "fail")' <<< "$report" > /dev/null; then
-            while IFS= read -r check; do
-                printf '\033[1;31merror:\033[0m %s\n' "$check" >&2
-            done < <(jq -r '.checks[] | select(.status == "fail") | .message + (if .fix != "" then ". Fix it with: " + (.fix | gsub("\n"; "; ")) else "" end)' <<< "$report")
-
-            fail "lpod doctor found problems that keep Pods' units from running. Fix them, then run this again."
-        fi
+    # A warning is a line marked "!", followed by its fix.
+    if grep -q '^  ! ' <<< "$report"; then
+        printf '%s\n' "$report" >&2
+        warn "lpod doctor found warnings. Pods runs, but fix them when you can."
     fi
 
     if [ "$PODS" = true ]; then
@@ -261,16 +252,16 @@ fetch_lpod() {
     LPOD="${BIN_DIR}/lpod"
 }
 
-# Pods needs an lpod that speaks contract 1, which lpod 4 does, at LPOD_REF
-# or newer. An older release, or a plain copy that reports "dev" (as earlier
-# install.sh versions installed it), is upgraded. A git checkout, or a build
-# of a branch ("dev-main"), is kept as it is.
+# Pods needs lpod at LPOD_REF or newer. An older release, or a plain copy that
+# reports "dev" (as earlier install.sh versions installed it), is upgraded. A
+# git checkout, or a build of a branch ("dev-main"), is kept as it is. Every
+# lpod prints "lpod VERSION" for --version, the bash script of 4.x too.
 install_lpod() {
     local installed=""
 
-    if command -v lpod > /dev/null 2>&1 && lpod version --json 2> /dev/null | jq -e '.contract == 1' > /dev/null 2>&1; then
+    if command -v lpod > /dev/null 2>&1; then
         LPOD="$(command -v lpod)"
-        installed="$("$LPOD" version --json | jq -r .lpod)"
+        installed="$("$LPOD" --version 2> /dev/null | sed -n 's/^lpod //p' | head -n 1)"
     fi
 
     if [ -z "$installed" ]; then
@@ -378,7 +369,7 @@ use_queue_worker() {
 
 # Whether the secret NAME is on the host.
 has_secret() {
-    "$LPOD" secrets --json 2> /dev/null | jq -e --arg name "$1" 'any(.secrets[]; .name == $name)' > /dev/null 2>&1
+    podman secret exists "$1" 2> /dev/null
 }
 
 # The app's .env, as the pods-env secret. It's only created once: run with
@@ -428,10 +419,12 @@ ENV
 # and restart, with the port's drop-in in between.
 install_pods() {
     info "Installing Pods' units..."
-    jq '{files: .files}' <<< "$UNITS" | "$LPOD" quadlet install pods --stdin --replace --json > /dev/null
+    # quadlet install reads the "files" of what quadlet fetch printed, and
+    # leaves its other keys.
+    "$LPOD" quadlet install pods --stdin --replace --json <<< "$UNITS" > /dev/null
 
     local image
-    image="$(jq -r '.files[] | select(.name == "pods.container") | .content' <<< "$UNITS" | sed -n 's/^Image=//p' | tail -n 1)"
+    image="$(sed -n 's/^Image=//p' "$(quadlet_path pods.container)" | tail -n 1)"
 
     info "Pulling the Pods image..."
     "$LPOD" image pull "$image" --json > /dev/null
@@ -442,27 +435,39 @@ install_pods() {
     "$LPOD" pods restart --json > /dev/null || fail "Pods didn't start. See: journalctl --user -u pods -n 50"
 }
 
-# The files of Pods' application, its Quadlets and their drop-ins, as JSON,
-# or nothing before it's installed.
-pods_files() {
-    "$LPOD" pods files --json 2> /dev/null || true
+# Where the Quadlet NAME (such as pods.container) is installed, or nothing
+# when it isn't. Its drop-ins are in the NAME.d folder next to it.
+quadlet_path() {
+    local list
+    list="$(podman quadlet list --format '{{.Name}} {{.Path}}' 2> /dev/null || true)"
+
+    awk -v name="$1" '$1 == name { sub(/^[^ ]+ /, ""); print; exit }' <<< "$list"
 }
 
 # The port an earlier install publishes Pods on: the on-demand socket's,
 # from Pods 1.x, else the last PublishPort= of its unit and drop-ins. Run it
-# before the install replaces the unit.
+# before the install replaces the unit. It prints nothing, and succeeds, when
+# it finds none.
 installed_port() {
-    local status
+    local listen
 
-    status="$("$LPOD" pods ondemand status --json 2> /dev/null || true)"
-
-    if jq -e '.ondemand.enabled' > /dev/null 2>&1 <<< "$status"; then
-        jq -r '.ondemand.port' <<< "$status"
+    if is_on_demand; then
+        # Such as "127.0.0.1:9393 (Stream)".
+        listen="$(systemctl --user show --property=Listen --value pods-ondemand.socket 2> /dev/null || true)"
+        sed -n 's/^\(.*:\)\{0,1\}\([0-9]\{1,5\}\) (Stream).*$/\2/p' <<< "$listen" | head -n 1
 
         return
     fi
 
-    pods_files | jq -r '.files[]? | select(.name == "pods.container" or (.name | startswith("pods.container.d/"))) | .content' 2> /dev/null \
+    local unit
+    unit="$(quadlet_path pods.container)"
+
+    if [ -z "$unit" ]; then
+        return
+    fi
+
+    # A unit without drop-ins leaves the glob as it is, which cat can't read.
+    { cat "$unit" "${unit}.d"/*.conf 2> /dev/null || true; } \
         | sed -n 's/^PublishPort=127\.0\.0\.1:\([0-9]*\):8000$/\1/p' | tail -n 1
 }
 
@@ -472,7 +477,7 @@ publish_port() {
     local dropin=pods.container.d/install-port.conf
 
     if [ "$LOCAL_PORT" = "$DEFAULT_PORT" ]; then
-        if pods_files | jq -e --arg name "$dropin" 'any(.files[]?; .name == $name)' > /dev/null 2>&1; then
+        if [ -f "$(dirname "$(quadlet_path pods.container)")/${dropin}" ]; then
             "$LPOD" pods files remove "$dropin" --json > /dev/null
         fi
 
@@ -483,15 +488,16 @@ publish_port() {
         | "$LPOD" pods files write "$dropin" --stdin --json > /dev/null
 }
 
-# Whether an application is installed for this user, such as pods-proxy.
+# Whether an application is installed for this user, such as pods-proxy, by
+# its main Quadlet.
 is_installed() {
-    "$LPOD" apps --json 2> /dev/null | jq -e --arg name "$1" 'any(.applications[]; .name == $name)' > /dev/null 2>&1
+    [ -n "$(quadlet_path "${1}.container")" ]
 }
 
-# Whether Pods runs on demand, from Pods 1.x: lpod 4 has on-demand, and 5 no
-# longer does, so this is false there.
+# Whether Pods runs on demand, from Pods 1.x: lpod 4.x wrote a socket for
+# it, which systemd still listens on.
 is_on_demand() {
-    "$LPOD" pods ondemand status --json 2> /dev/null | jq -e '.ondemand.enabled' > /dev/null 2>&1
+    [ -n "$(systemctl --user show --property=Listen --value pods-ondemand.socket 2> /dev/null)" ]
 }
 
 # Pods runs all the time since 2.0, so an on-demand Pods from 1.x goes back
@@ -521,7 +527,7 @@ set -euo pipefail
 ref="${PODS_REF:-}"
 
 if [ -z "$ref" ]; then
-    ref="$(curl -fsSL 'https://api.github.com/repos/foxws/pods/releases?per_page=1' | jq -r '.[0].tag_name // empty')"
+    ref="$(curl -fsSL 'https://api.github.com/repos/foxws/pods/releases?per_page=1' | sed -n 's/^ *"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)"
 fi
 
 if [ -z "$ref" ]; then
@@ -541,22 +547,16 @@ UPDATE
     mv -f "${BIN_DIR}/pods-update.new" "${BIN_DIR}/pods-update"
 }
 
-# Runs a command in Pods' container as its user, through lpod, and prints
-# what it printed. With ARTISAN_INPUT set, the command reads it on stdin, so
-# a password never shows in the arguments. Its exit code is the command's.
+# Runs a command in Pods' container as its user. With ARTISAN_INPUT set, the
+# command reads it on stdin, so a password never shows in the arguments. Its
+# output and exit code are the command's. This is podman's own exec: lpod's
+# prints JSON only, which this script would need jq to read.
 pods_exec() {
-    local result
-
     if [ -n "${ARTISAN_INPUT:-}" ]; then
-        result="$(printf '%s' "$ARTISAN_INPUT" | "$LPOD" container systemd-pods exec --stdin --user docker --json -- "$@")" || return 1
+        printf '%s' "$ARTISAN_INPUT" | podman exec --interactive --user docker systemd-pods "$@"
     else
-        result="$("$LPOD" container systemd-pods exec --user docker --json -- "$@")" || return 1
+        podman exec --user docker systemd-pods "$@" < /dev/null
     fi
-
-    jq -j '.stdout' <<< "$result"
-    jq -j '.stderr' <<< "$result" >&2
-
-    return "$(jq -r '.exit_code' <<< "$result")"
 }
 
 artisan() {
@@ -593,7 +593,7 @@ connect_local_host() {
 
     authorize_key "$(pods_exec cat /app/storage/app/private/ssh/id_ed25519.pub 2> /dev/null)"
 
-    artisan pods:install --no-interaction || warn "The local environment isn't connected yet. Fix the problem above, then run: lpod container systemd-pods exec --user docker --json -- php artisan pods:verify"
+    artisan pods:install --no-interaction || warn "The local environment isn't connected yet. Fix the problem above, then run: podman exec --user docker systemd-pods php artisan pods:verify"
 }
 
 # Without --name, --email and PODS_OWNER_PASSWORD, the owner is created on
@@ -641,7 +641,7 @@ remove_pods_routes() {
 
     "$LPOD" pods-proxy mount remove /etc/caddy/sites/pods.Caddyfile /etc/caddy/sites/pods.caddy --json > /dev/null 2>&1 || true
 
-    if "$LPOD" pods-proxy files --json 2> /dev/null | jq -e 'any(.files[]?; .name == "pods-proxy.container.d/pods-routes-pods.conf")' > /dev/null 2>&1; then
+    if [ -f "$(dirname "$(quadlet_path pods-proxy.container)")/pods-proxy.container.d/pods-routes-pods.conf" ]; then
         "$LPOD" pods-proxy files remove pods-proxy.container.d/pods-routes-pods.conf --json > /dev/null 2>&1 || true
         "$LPOD" pods-proxy restart --no-block --json > /dev/null 2>&1 || true
     else
