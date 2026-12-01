@@ -24,11 +24,10 @@ ENV APP_COMMAND="${PHP_CLI} octane:frankenphp --host=0.0.0.0 --port=8000"
 
 WORKDIR /app
 
-# Pods reaches every host, the local one included, over SSH, and the
-# entrypoint drops from root to the "docker" user with gosu. The image
+# Pods reaches every host, the local one included, over SSH. The image
 # already has curl, which the quadlets' health checks use.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends openssh-client gosu \
+    && apt-get install -y --no-install-recommends openssh-client \
     && apt-get -y autoremove \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
@@ -53,8 +52,8 @@ RUN ln -snf /usr/share/zoneinfo/${TZ} /etc/localtime && echo ${TZ} > /etc/timezo
 
 COPY containers/runtimes/production/php-production.ini ${PHP_INI_DIR}/conf.d/xx-php-user.ini
 
-# The entrypoint renumbers it to the host user's PUID/PGID. /config and
-# /data are where FrankenPHP's Caddy keeps its state (XDG_CONFIG_HOME and
+# The units map your host user onto it (UserNS=keep-id:uid=1000,gid=1000).
+# /config and /data are where FrankenPHP's Caddy keeps its state (XDG_CONFIG_HOME and
 # XDG_DATA_HOME in the official image).
 RUN groupadd -g 1000 docker \
     && useradd -u 1000 -g docker -d /home/docker -s /bin/bash -m docker \
@@ -89,9 +88,9 @@ RUN --mount=type=cache,target=/home/docker/.cache/composer,uid=1000,gid=1000 \
 RUN ${PHP_CLI} key:generate && ${PHP_CLI} storage:link
 
 # Installs Octane's worker script into public/, which "octane:frankenphp" would
-# otherwise do on start. At runtime the "docker" user may be renumbered to the
-# host's UID, which can't write to the image's public/. The binary is the
-# official image's, and the config/octane.php of the repository is kept.
+# otherwise do on start, so the image's public/ never has to be written at
+# runtime. The binary is the official image's, and the config/octane.php of
+# the repository is kept.
 RUN ${PHP_CLI} octane:install --server=frankenphp --no-interaction
 
 RUN --mount=type=cache,target=/home/docker/.local/share/pnpm/store,uid=1000,gid=1000 \
@@ -111,8 +110,7 @@ COPY --chmod=755 containers/runtimes/production/entrypoint.sh /usr/local/bin/ent
 # their own.
 HEALTHCHECK NONE
 
-# Root, so the entrypoint can renumber the "docker" user to PUID/PGID first.
-USER root
+USER docker
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD []
