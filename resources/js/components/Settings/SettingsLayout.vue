@@ -86,7 +86,7 @@ const flatItems = computed(() => groups.value.flat().filter((item) => item.type 
             orientation="horizontal"
             variant="pill"
             class="-mx-4 overflow-x-auto px-4 lg:hidden"
-            :ui="{ link: 'shrink-0 whitespace-nowrap' }"
+            :ui="{ list: 'w-max', item: 'shrink-0', link: 'whitespace-nowrap' }"
           />
         </nav>
 
