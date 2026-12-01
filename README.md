@@ -10,7 +10,7 @@
 
 [Screenshots](docs/screenshots.md) • [Documentation](docs/index.md) • [Install](#install)
 
-A self-hosted web UI for [Podman Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html), made for homelabs. Pods manages the applications, containers, pods, images, volumes, networks, secrets and journal of one or more Podman hosts, over SSH.
+A self-hosted web UI for [Podman Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html): install applications from a catalog or a Git repository, set them up, and look after them on one or more Podman hosts, over SSH. Pods manages their containers, pods, images, volumes, networks, secrets and journal too. Keep it running on your homelab, or stop or remove it on a live server once your applications are set up: they're plain systemd units that don't need it.
 
 > [!NOTE]
 > Upgrades within Pods 1.x keep your data: `pods-update` migrates the database and keeps your setup, and Pods 1.x stays on version 1 of lpod's JSON contract. An install has one owner. Pods exports volumes but doesn't restore them yet. See [Backups](docs/backups.md) to restore an archive on the host.
@@ -18,15 +18,15 @@ A self-hosted web UI for [Podman Quadlet](https://docs.podman.io/en/latest/markd
 ## Why Pods
 
 - **Your applications are plain Quadlet files.** A `.container`, `.volume` or `.network` file is a systemd unit that Podman ships with. Pods installs them, starts them and shows what they're doing, but it never adds a format of its own on top. Delete Pods and every application keeps running, managed by systemd as before. You can always edit, install or debug them with `podman quadlet`, `systemctl` and `journalctl`.
-- **systemd does the work.** Starting at boot, restarting on failure, logs, timers, dependencies and `podman auto-update` all come from systemd and Podman. Pods adds no daemon or agent of its own on the host. [lpod](https://github.com/foxws/lpod) is a shell script that Pods runs over SSH.
-- **Nothing has to keep running.** Background work, such as a queue worker, pauses while nobody visits an application, and starts again on the next visit (see [Pausing background work](docs/suspend.md)). Pods itself does the same: it's a container that starts when you open it and stops when you leave.
+- **systemd does the work.** Starting at boot, restarting on failure, logs, timers, dependencies and `podman auto-update` all come from systemd and Podman. Pods adds no daemon or agent of its own on the host. [lpod](https://github.com/foxws/lpod) is a command-line tool that Pods runs over SSH.
+- **Pods doesn't have to keep running.** Use it to install and set up your applications, then keep it running, stop it, or remove it (see [Keep it running, stop it, or remove it](docs/installation.md#keep-it-running-stop-it-or-remove-it)). Your applications' own background work, such as a queue worker, can pause too while nobody visits them, and start again on the next visit (see [Pausing background work](docs/suspend.md)).
 - **One UI for several hosts.** Every host is an SSH target, the one Pods runs on too.
 
 ### Compared with
 
 |                                               | What it is                                                                                 | How Pods differs                                                                                                                                                                                                                                      |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Cockpit](https://cockpit-project.org)        | A web console for a whole Linux server, with a Podman page for containers, pods and images | Pods is only about the applications on a host, and treats them as groups of Quadlet units: install from Git, routes, secrets, setup steps and updates. It runs fine next to Cockpit, and sleeps through a socket the same way `cockpit.socket` does.  |
+| [Cockpit](https://cockpit-project.org)        | A web console for a whole Linux server, with a Podman page for containers, pods and images | Pods is only about the applications on a host, and treats them as groups of Quadlet units: install from Git, routes, secrets, setup steps and updates. It runs fine next to Cockpit.                                                                  |
 | [lerd](https://lerd.sh)                       | A local PHP development environment on rootless Podman                                     | lerd is for developing on your own machine. Pods runs applications on your servers and homelab. An application you develop with lerd can ship Quadlet files and a `pods.yml` to be installed with Pods. See [Compared with lerd](docs/comparison.md). |
 | [Laravel Sail](https://laravel.com/docs/sail) | A Docker Compose development environment for one Laravel project                           | Sail is for development, with Docker and Compose. Pods is for running applications, with Podman and systemd, and isn't tied to Laravel.                                                                                                               |
 | [Laravel Cloud](https://cloud.laravel.com)    | Managed hosting for Laravel applications                                                   | Laravel Cloud runs and scales your application for you. Pods runs any containerized application on hardware you own, and you're responsible for the host.                                                                                             |
@@ -86,7 +86,7 @@ curl -fsSL https://raw.githubusercontent.com/foxws/pods/v2.0.2/install.sh | bash
 
 It checks Podman, systemd, lingering and SSH, installs lpod, installs Pods' units from `containers/quadlets/production` and its image from `ghcr.io/foxws/pods`, adds Pods' SSH key to your `~/.ssh/authorized_keys` so the host shows up as the local environment, and prints a one-time setup code. Open Pods, which sends you to its setup page, and enter the code to create the owner (or pass `--name`, `--email` and `PODS_OWNER_PASSWORD` to create the owner from the terminal instead). Pods listens on `127.0.0.1:9393` (`--port` picks another; Cockpit has 9090): open it on the host, or through an SSH tunnel (`ssh -L 9393:127.0.0.1:9393 HOST`). To update it later, run `pods-update`, which keeps your setup.
 
-See [Installation](docs/installation.md) for running Pods only while you use it, giving it a hostname, and preparing other hosts, then [Getting Started](docs/getting-started.md) for your first application.
+See [Installation](docs/installation.md) for keeping Pods running, stopping it or removing it, giving it a hostname, and preparing other hosts, then [Getting Started](docs/getting-started.md) for your first application.
 
 ## Documentation
 
