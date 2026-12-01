@@ -1,31 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Renumber the "docker" user to the host user's PUID/PGID, then drop to it.
-# The image is built with 1000:1000; this lets one prebuilt image write
-# correctly owned files on hosts where the user isn't 1000.
-if [ "$(id -u)" = '0' ]; then
-    PUID=${PUID:-1000}
-    PGID=${PGID:-1000}
-
-    if [ "$(id -g docker)" != "${PGID}" ]; then
-        groupmod -o -g "${PGID}" docker
-    fi
-
-    if [ "$(id -u docker)" != "${PUID}" ]; then
-        usermod -o -u "${PUID}" docker
-    fi
-
-    # /config and /data are where FrankenPHP's Caddy saves its runtime config
-    # and state (XDG_CONFIG_HOME and XDG_DATA_HOME in the base image).
-    for dir in /app/storage /app/bootstrap/cache /config /data; do
-        if [ -d "${dir}" ] && [ "$(stat -c '%u:%g' "${dir}")" != "${PUID}:${PGID}" ]; then
-            chown -R docker:docker "${dir}"
-        fi
-    done
-
-    exec gosu docker "$0" "$@"
-fi
+# The image ends as USER docker (1000:1000), and the units map your host
+# user onto it with UserNS=keep-id:uid=1000,gid=1000, so the image's own
+# folders and the pods-data volume line up whatever your user's ID is.
 
 APP_COMMAND=${APP_COMMAND:-'/usr/bin/bash'}
 

@@ -13,11 +13,11 @@ StartLimitBurst=5
 Image=ghcr.io/foxws/pods:2.0.3
 AutoUpdate=registry
 HealthCmd=none
-Environment=PUID=%U
-Environment=PGID=%G
 Environment=APP_COMMAND="php -d variables_order=EGPCS /app/artisan reverb:start --host=0.0.0.0 --port=8080"
-UserNS=keep-id
-Secret=pods-env,target=/app/.env,mode=0400,uid=%U,gid=%G
+# Maps your host user onto the image's "docker" user (1000), whatever your
+# user's ID is, so files on the pods-data volume stay yours on the host.
+UserNS=keep-id:uid=1000,gid=1000
+Secret=pods-env,target=/app/.env,mode=0400,uid=1000,gid=1000
 Volume=pods-data.volume:/app/storage:rw
 Network=pods.network
 
