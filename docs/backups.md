@@ -1,7 +1,7 @@
 ---
 title: Backups
 section: Configuration
-order: 4
+order: 8
 tags:
     - backups
     - volumes

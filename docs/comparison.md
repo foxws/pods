@@ -1,19 +1,33 @@
 ---
-title: Compared with lerd
+title: Comparison
 section: Getting Started
 order: 4
 tags:
-    - lerd
     - comparison
+    - lerd
+    - cockpit
+    - portainer
     - postgres
     - development
 ---
 
-# Pods compared with lerd
+# Comparison
 
-[lerd](https://lerd.sh) and Pods both run applications as rootless Podman containers under systemd, without a daemon of their own, and both can let services sleep while nobody uses them. They aim at different machines, though. lerd is a local development environment for PHP projects on your own computer, while Pods runs applications on your servers and homelab, over SSH. This page compares the two, and shows how to set up in Pods what lerd sets up for you, such as one PostgreSQL shared by several applications.
+How Pods compares with tools it's often mentioned with. Pods runs applications as plain Podman Quadlet units under systemd, on hosts it reaches over SSH, and most differences come from that.
 
-## At a glance
+|                                               | What it is                                                                                 | How Pods differs                                                                                                                                                                                                                 |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Cockpit](https://cockpit-project.org)        | A web console for a whole Linux server, with a Podman page for containers, pods and images | Pods is only about the applications on a host, and treats them as groups of Quadlet units: install from Git, routes, secrets, setup steps and updates. It runs fine next to Cockpit.                                             |
+| [lerd](https://lerd.sh)                       | A local PHP development environment on rootless Podman                                     | lerd is for developing on your own machine. Pods runs applications on your servers and homelab. An application you develop with lerd can ship Quadlet files and a `pods.yml` to be installed with Pods. See [lerd](#lerd) below. |
+| [Laravel Sail](https://laravel.com/docs/sail) | A Docker Compose development environment for one Laravel project                           | Sail is for development, with Docker and Compose. Pods is for running applications, with Podman and systemd, and isn't tied to Laravel.                                                                                          |
+| [Laravel Cloud](https://cloud.laravel.com)    | Managed hosting for Laravel applications                                                   | Laravel Cloud runs and scales your application for you. Pods runs any containerized application on hardware you own, and you're responsible for the host.                                                                        |
+| [Portainer](https://www.portainer.io)         | A container UI for Docker, Swarm and Kubernetes, built around Compose stacks               | Pods doesn't support Docker or Compose. Its applications are systemd units, so they behave like the rest of the host.                                                                                                            |
+
+## lerd
+
+[lerd](https://lerd.sh) and Pods both run applications as rootless Podman containers under systemd, without a daemon of their own, and both can let services sleep while nobody uses them. They aim at different machines, though. lerd is a local development environment for PHP projects on your own computer, while Pods runs applications on your servers and homelab, over SSH. This section compares the two, and shows how to set up in Pods what lerd sets up for you, such as one PostgreSQL shared by several applications.
+
+### At a glance
 
 |                        | lerd                                                                                             | Pods                                                                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
@@ -29,13 +43,13 @@ tags:
 | Developer extras       | `lerd init`, worktrees with their own domain and database, SPX profiling, a TUI, an MCP server   | None of these: Pods manages what runs, not your editor or checkout                                                        |
 | Removing it            | `lerd uninstall` removes its units, network and binary                                           | Remove Pods and every application keeps running: the Quadlet files stay systemd units                                     |
 
-## When to use which
+### When to use which
 
 - **Developing a PHP project on your laptop:** lerd. It detects the framework, runs Composer and npm, gives the project a `.test` domain with a trusted certificate, and switches PHP versions per project. Pods has none of that.
 - **Running applications on a server or homelab:** Pods. It installs them from Git, keeps their secrets on the host, gives them hostnames and certificates, runs their setup steps, and updates them to new releases, on as many hosts as you add.
 - **Both:** develop with lerd, and ship Quadlet files and a `pods.yml` in the repository so Pods can install the release. Pods' own repository does this: the root [`pods.yml`](https://github.com/foxws/pods/blob/main/pods.yml) installs the published image, and the one in `containers/quadlets/development` runs a checkout as `pods-dev`, with routes for the app, Vite, Reverb and Mailpit.
 
-## One PostgreSQL for several applications
+### One PostgreSQL for several applications
 
 lerd starts one PostgreSQL that every project uses, each with its own database. Pods doesn't do this for you, but it takes three steps, using plain Quadlet features:
 

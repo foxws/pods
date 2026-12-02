@@ -24,13 +24,13 @@ A self-hosted web UI for [Podman Quadlet](https://docs.podman.io/en/latest/markd
 
 ### Compared with
 
-|                                               | What it is                                                                                 | How Pods differs                                                                                                                                                                                                                                      |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Cockpit](https://cockpit-project.org)        | A web console for a whole Linux server, with a Podman page for containers, pods and images | Pods is only about the applications on a host, and treats them as groups of Quadlet units: install from Git, routes, secrets, setup steps and updates. It runs fine next to Cockpit.                                                                  |
-| [lerd](https://lerd.sh)                       | A local PHP development environment on rootless Podman                                     | lerd is for developing on your own machine. Pods runs applications on your servers and homelab. An application you develop with lerd can ship Quadlet files and a `pods.yml` to be installed with Pods. See [Compared with lerd](docs/comparison.md). |
-| [Laravel Sail](https://laravel.com/docs/sail) | A Docker Compose development environment for one Laravel project                           | Sail is for development, with Docker and Compose. Pods is for running applications, with Podman and systemd, and isn't tied to Laravel.                                                                                                               |
-| [Laravel Cloud](https://cloud.laravel.com)    | Managed hosting for Laravel applications                                                   | Laravel Cloud runs and scales your application for you. Pods runs any containerized application on hardware you own, and you're responsible for the host.                                                                                             |
-| [Portainer](https://www.portainer.io)         | A container UI for Docker, Swarm and Kubernetes, built around Compose stacks               | Pods doesn't support Docker or Compose. Its applications are systemd units, so they behave like the rest of the host.                                                                                                                                 |
+|                                               | What it is                                                                                 | How Pods differs                                                                                                                                                                                                                                   |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Cockpit](https://cockpit-project.org)        | A web console for a whole Linux server, with a Podman page for containers, pods and images | Pods is only about the applications on a host, and treats them as groups of Quadlet units: install from Git, routes, secrets, setup steps and updates. It runs fine next to Cockpit.                                                               |
+| [lerd](https://lerd.sh)                       | A local PHP development environment on rootless Podman                                     | lerd is for developing on your own machine. Pods runs applications on your servers and homelab. An application you develop with lerd can ship Quadlet files and a `pods.yml` to be installed with Pods. See [Comparison](docs/comparison.md#lerd). |
+| [Laravel Sail](https://laravel.com/docs/sail) | A Docker Compose development environment for one Laravel project                           | Sail is for development, with Docker and Compose. Pods is for running applications, with Podman and systemd, and isn't tied to Laravel.                                                                                                            |
+| [Laravel Cloud](https://cloud.laravel.com)    | Managed hosting for Laravel applications                                                   | Laravel Cloud runs and scales your application for you. Pods runs any containerized application on hardware you own, and you're responsible for the host.                                                                                          |
+| [Portainer](https://www.portainer.io)         | A container UI for Docker, Swarm and Kubernetes, built around Compose stacks               | Pods doesn't support Docker or Compose. Its applications are systemd units, so they behave like the rest of the host.                                                                                                                              |
 
 ## How it works
 
@@ -90,19 +90,19 @@ See [Installation](docs/installation.md) for keeping Pods running, stopping it o
 
 ## Documentation
 
-| Guide                                      | What it covers                                                            |
-| ------------------------------------------ | ------------------------------------------------------------------------- |
-| [Screenshots](docs/screenshots.md)         | What Pods looks like                                                      |
-| [Installation](docs/installation.md)       | Requirements, `install.sh` and its options, a hostname for Pods           |
-| [Getting Started](docs/getting-started.md) | The owner, the catalog, and making your own repository installable        |
-| [Compared with lerd](docs/comparison.md)   | What each is for, and one PostgreSQL shared by several applications       |
-| [Application Manifest](docs/manifest.md)   | `pods.yml`: secrets, setup steps, routes, suspend, timers and the catalog |
-| [Proxy](docs/proxy.md)                     | Hostnames and certificates for applications, with Caddy                   |
-| [Pausing Background Work](docs/suspend.md) | Pausing a quiet application's queue worker or Horizon                     |
-| [Backups](docs/backups.md)                 | Volume sizes, exporting volumes and restoring them by hand                |
-| [Health Checks](docs/health-checks.md)     | Checking that Pods itself is up                                           |
-| [Development](docs/development.md)         | Working on Pods: setup, running it under Podman, commands and tests       |
-| [Architecture](docs/architecture.md)       | How Pods talks to hosts through lpod and SSH                              |
+| Guide                                      | What it covers                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| [Screenshots](docs/screenshots.md)         | What Pods looks like                                                                  |
+| [Installation](docs/installation.md)       | Requirements, `install.sh` and its options, a hostname for Pods                       |
+| [Getting Started](docs/getting-started.md) | The owner, the catalog, and making your own repository installable                    |
+| [Comparison](docs/comparison.md)           | How Pods compares with other tools, and one PostgreSQL shared by several applications |
+| [Application Manifest](docs/manifest.md)   | `pods.yml`: secrets, setup steps, routes, suspend, timers and the catalog             |
+| [Proxy](docs/proxy.md)                     | Hostnames and certificates for applications, with Caddy                               |
+| [Pausing Background Work](docs/suspend.md) | Pausing a quiet application's queue worker or Horizon                                 |
+| [Backups](docs/backups.md)                 | Volume sizes, exporting volumes and restoring them by hand                            |
+| [Health Checks](docs/health-checks.md)     | Checking that Pods itself is up                                                       |
+| [Development](docs/development.md)         | Working on Pods: setup, running it under Podman, commands and tests                   |
+| [Architecture](docs/architecture.md)       | How Pods talks to hosts through lpod and SSH                                          |
 
 ## Development
 

@@ -1,7 +1,7 @@
 ---
 title: Application Manifest
 section: Configuration
-order: 1
+order: 5
 tags:
     - pods.yml
     - manifest

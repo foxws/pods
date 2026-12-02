@@ -1,7 +1,7 @@
 ---
 title: Proxy
 section: Configuration
-order: 2
+order: 6
 tags:
     - proxy
     - caddy

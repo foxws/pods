@@ -28,22 +28,14 @@ Upgrades within Pods 1.x keep your data: `pods-update` migrates the database and
 - **Pods doesn't have to keep running.** Use it to install and set up your applications, then keep it running, stop it, or remove it (see [Keep it running, stop it, or remove it](installation.md#keep-it-running-stop-it-or-remove-it)). Your applications' own background work, such as a queue worker, can pause too while nobody visits them, and start again on the next visit (see [Pausing background work](suspend.md)).
 - **One UI for several hosts.** Every host is an SSH target, the one Pods runs on too, so Pods can also run on your own computer and manage your servers over SSH (see [Run it on your own computer](installation.md#run-it-on-your-own-computer)).
 
-### Compared with
-
-|                                               | What it is                                                                                 | How Pods differs                                                                                                                                                                                                                                 |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Cockpit](https://cockpit-project.org)        | A web console for a whole Linux server, with a Podman page for containers, pods and images | Pods is only about the applications on a host, and treats them as groups of Quadlet units: install from Git, routes, secrets, setup steps and updates. It runs fine next to Cockpit.                                                             |
-| [lerd](https://lerd.sh)                       | A local PHP development environment on rootless Podman                                     | lerd is for developing on your own machine. Pods runs applications on your servers and homelab. An application you develop with lerd can ship Quadlet files and a `pods.yml` to be installed with Pods. See [Compared with lerd](comparison.md). |
-| [Laravel Sail](https://laravel.com/docs/sail) | A Docker Compose development environment for one Laravel project                           | Sail is for development, with Docker and Compose. Pods is for running applications, with Podman and systemd, and isn't tied to Laravel.                                                                                                          |
-| [Laravel Cloud](https://cloud.laravel.com)    | Managed hosting for Laravel applications                                                   | Laravel Cloud runs and scales your application for you. Pods runs any containerized application on hardware you own, and you're responsible for the host.                                                                                        |
-| [Portainer](https://www.portainer.io)         | A container UI for Docker, Swarm and Kubernetes, built around Compose stacks               | Pods doesn't support Docker or Compose. Its applications are systemd units, so they behave like the rest of the host.                                                                                                                            |
+See [Comparison](comparison.md) for how Pods compares with Cockpit, lerd, Laravel Sail, Laravel Cloud and Portainer.
 
 ## Getting started
 
 - **[Screenshots](screenshots.md)**: see what Pods looks like before you install it.
 - **[Installation](installation.md)**: the requirements, and installing Pods on a host with one command.
 - **[Getting Started](getting-started.md)**: create the owner, install an application from the catalog, and make your own repository installable.
-- **[Compared with lerd](comparison.md)**: what each is for, and one PostgreSQL shared by several applications in Pods.
+- **[Comparison](comparison.md)**: how Pods compares with Cockpit, lerd, Laravel Sail, Laravel Cloud and Portainer, and one PostgreSQL shared by several applications.
 
 ## Guides
 

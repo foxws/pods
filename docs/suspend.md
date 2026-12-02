@@ -1,7 +1,7 @@
 ---
 title: Pausing Background Work
 section: Configuration
-order: 3
+order: 7
 tags:
     - suspend
     - idle
