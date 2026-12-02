@@ -101,6 +101,7 @@ export type {
   ProxySettingsData,
   QuadletCheckData,
   QuadletFileData,
+  QuadletHostAccessData,
   QuadletPathChangeData,
   QuadletType,
   QuadletSourceData,

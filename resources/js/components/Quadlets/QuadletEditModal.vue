@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import QuadletCheckStatus from '@/components/Quadlets/QuadletCheckStatus.vue'
+import QuadletHostAccess from '@/components/Quadlets/QuadletHostAccess.vue'
 import FormModal from '@/components/Ui/FormModal.vue'
 import { useQuadletCheck, useQuadletInstall } from '@/composables/quadlets'
 import type { EnvironmentData, QuadletFileData } from '@/types'
@@ -85,6 +86,11 @@ const onSubmit = (close: () => void): void => {
         <QuadletCheckStatus
           :result="result"
           :checking="checking"
+        />
+
+        <QuadletHostAccess
+          v-if="result?.data?.host_access.length"
+          :access="result.data.host_access"
         />
 
         <USwitch

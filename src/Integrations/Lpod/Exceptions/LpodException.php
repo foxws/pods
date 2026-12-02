@@ -49,6 +49,23 @@ class LpodException extends RuntimeException
         return new UnsupportedCommandException("The lpod on this host doesn't support \"lpod {$command}\" yet. Update lpod to a release that implements the whole of contract 1.");
     }
 
+    /**
+     * The pattern of lpod's refusal (4.7.0) to remove something its lpod.conf protects, such as
+     * "Removing volumes is turned off: protect has volumes in ~/.config/lpod/lpod.conf.".
+     */
+    public const string ProtectedPattern = '/^Removing .+ is turned off: protect has .+$/m';
+
+    /**
+     * lpod refused, before touching the host, to remove something its lpod.conf protects. Its own
+     * sentence says what and where, so it's the whole message.
+     */
+    public static function protectedOnHost(HostResult $result): self
+    {
+        preg_match(self::ProtectedPattern, $result->errorOutput, $matches);
+
+        return new self(trim($matches[0] ?? $result->errorOutput));
+    }
+
     public static function commandFailed(string $command, HostResult $result): self
     {
         $error = trim($result->errorOutput) ?: trim($result->output) ?: "exit code {$result->exitCode}";

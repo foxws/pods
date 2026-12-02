@@ -174,6 +174,7 @@ export type HostSettingsData = {
   linger: boolean | null
   quadlet_dir: string | null
   editable: boolean
+  protect: string[] | null
 }
 export type HostStatsData = {
   cpu_cores: number
@@ -436,11 +437,18 @@ export type QuadletCheckData = {
   valid: boolean
   errors: string[]
   units: string[]
+  host_access: QuadletHostAccessData[]
 }
 export type QuadletFileData = {
   name: string
   path: string
   content: string
+}
+export type QuadletHostAccessData = {
+  file: string
+  kind: string
+  key: string
+  value: string
 }
 export type QuadletPathChangeData = {
   path: string

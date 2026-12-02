@@ -9,7 +9,8 @@ use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
- * The settings of a host that lpod manages: the podman-auto-update timer and lingering.
+ * The settings of a host that lpod manages: the podman-auto-update timer and lingering, and what
+ * lpod.conf's protect keeps lpod from removing (null when the host's lpod doesn't say).
  */
 #[TypeScript]
 class HostSettingsData extends Data
@@ -23,6 +24,8 @@ class HostSettingsData extends Data
         public ?bool $linger,
         public ?string $quadlet_dir,
         public bool $editable,
+        /** @var list<string>|null */
+        public ?array $protect = null,
     ) {}
 
     /**
@@ -41,6 +44,7 @@ class HostSettingsData extends Data
             linger: (bool) ($payload['linger'] ?? false),
             quadlet_dir: $payload['quadlet_dir'] ?? null,
             editable: true,
+            protect: is_array($payload['protect'] ?? null) ? array_values(array_map(strval(...), $payload['protect'])) : null,
         );
     }
 

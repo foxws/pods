@@ -329,7 +329,12 @@ it('checks files with a dry run and gives the result as json', function () {
     $this->actingAs($this->owner)
         ->postJson(action(QuadletCheckController::class, $this->environment), ['files' => $this->files])
         ->assertOk()
-        ->assertExactJson(['data' => ['valid' => true, 'errors' => [], 'units' => ['uptime-kuma.service']], 'error' => null]);
+        ->assertExactJson(['data' => [
+            'valid' => true,
+            'errors' => [],
+            'units' => ['uptime-kuma.service'],
+            'host_access' => [['file' => 'uptime-kuma.container', 'kind' => 'bind', 'key' => 'Volume', 'value' => '%h/uptime-kuma:/app/data:Z']],
+        ], 'error' => null]);
 
     $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments === ['quadlet', 'check', '--stdin', '--json']
         && json_decode($input, true) === ['files' => $this->files]);

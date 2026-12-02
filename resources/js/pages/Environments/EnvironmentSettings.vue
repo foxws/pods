@@ -15,6 +15,7 @@ import type {
   ProxySettingsData,
 } from '@/types'
 import { formatRelative } from '@/utils/format'
+import { protectedLabel } from '@/utils/protect'
 import { useLiveVisit } from '@/composables/hostActions'
 import { Head, useForm } from '@inertiajs/vue3'
 import { computed, watch } from 'vue'
@@ -181,6 +182,32 @@ const submit = (): void => {
             description="Where podman quadlet install puts the files."
           >
             <code class="font-mono text-sm">{{ settings.data.quadlet_dir ?? '–' }}</code>
+          </FormRow>
+
+          <USeparator />
+
+          <FormRow
+            label="Protected from removal"
+            description="What lpod refuses to remove on this host, set with protect in lpod.conf. It guards against mistakes, not against someone who can run lpod."
+          >
+            <div
+              v-if="settings.data.protect?.length"
+              class="flex flex-wrap justify-end gap-1.5"
+            >
+              <UBadge
+                v-for="category in settings.data.protect"
+                :key="category"
+                color="neutral"
+                variant="subtle"
+                icon="i-lucide-shield"
+                :label="protectedLabel(category)"
+              />
+            </div>
+            <span
+              v-else
+              class="text-sm text-muted"
+              >{{ settings.data.protect ? 'Nothing' : 'Unknown' }}</span
+            >
           </FormRow>
 
           <USeparator />
