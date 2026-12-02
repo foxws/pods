@@ -6,7 +6,9 @@ use Domain\Applications\Models\Installation;
 use Domain\Environments\DataObjects\LpodVersionData;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
+use Illuminate\Support\Collection;
 use Integrations\Ssh\HostResult;
+use Integrations\Ssh\Testing\FakeHostRunner;
 use Modules\Web\Applications\Controllers\ApplicationController;
 use Modules\Web\Applications\Controllers\ApplicationUpdateController;
 
@@ -50,32 +52,121 @@ it('offers the newer tags of the repository an application was installed at', fu
     'the newest release' => ['v3.2.0', []],
 ]);
 
-it('offers the newest commit of the branch an application was installed from', function () {
-    $lpod = fakeLpod();
+/**
+ * What lpod quadlet changes prints for the branch main of foxws/quadlets.
+ *
+ * @param  list<array{path: string, since: string, changed: bool, commit: string|null}>  $paths
+ */
+function quadletChanges(array $paths): string
+{
+    return json_encode(['contract' => 1, 'branch' => 'main', 'commit' => 'c41e9a2d7f0b6e3a9c85d1f4b2e7a6c3d9f08e15', 'paths' => $paths]);
+}
+
+/**
+ * The lpod calls that asked which directories of a branch changed.
+ *
+ * @return Collection<int, array{arguments: list<string>, input: string|null}>
+ */
+function quadletChangesCalls(FakeHostRunner $lpod): Collection
+{
+    return collect($lpod->recorded())->filter(fn (array $call): bool => array_slice($call['arguments'], 0, 2) === ['quadlet', 'changes'])->values();
+}
+
+it('offers the branch an application was installed from at the newest commit that changed its directory', function () {
+    $lpod = fakeLpod()->respond('quadlet changes *', quadletChanges([
+        ['path' => 'immich', 'since' => 'a41f9c2', 'changed' => true, 'commit' => '6d41e3e0c2b1a9f87d6e5c4b3a29180f7e6d5c4b'],
+    ]));
     Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'immich', 'reference' => 'main', 'commit' => 'a41f9c2']);
 
     $this->actingAs($this->owner)
         ->get(action([ApplicationController::class, 'show'], [$this->environment, 'immich']))
         ->assertInertia(fn ($page) => $page->loadDeferredProps('updates', fn ($reload) => $reload
-            ->where('updates.data', [['name' => 'main', 'commit' => 'c41e9a2']])));
+            ->where('updates.data', [['name' => 'main', 'commit' => '6d41e3e']])));
 
     $lpod->assertRan(['quadlet', 'head', 'https://github.com/foxws/quadlets', '--ref', 'main', '--json']);
+    $lpod->assertRan(['quadlet', 'changes', 'https://github.com/foxws/quadlets', '--ref', 'main', '--stdin', '--json']);
+    expect(json_decode((string) quadletChangesCalls($lpod)->sole()['input'], true))->toBe(['paths' => [['path' => 'immich', 'since' => 'a41f9c2']]]);
 });
 
-it('offers no update when the branch has no newer commit, or the reference is no branch', function (?string $head) {
-    fakeLpod()->respond('quadlet head *', json_encode(['contract' => 1, 'branch' => 'main', 'commit' => $head]));
+it('offers no update when the branch moved but the application\'s directory did not change, or is gone', function (bool $changed, ?string $commit) {
+    fakeLpod()->respond('quadlet changes *', quadletChanges([
+        ['path' => 'immich', 'since' => 'a41f9c2', 'changed' => $changed, 'commit' => $commit],
+    ]));
     Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'immich', 'reference' => 'main', 'commit' => 'a41f9c2']);
 
     $this->actingAs($this->owner)
         ->get(action([ApplicationController::class, 'show'], [$this->environment, 'immich']))
         ->assertInertia(fn ($page) => $page->loadDeferredProps('updates', fn ($reload) => $reload->where('updates.data', [])));
 })->with([
+    'unchanged' => [false, '1f0c9e2a7b3d4c5e6f708192a3b4c5d6e7f80912'],
+    'gone from the branch' => [true, null],
+]);
+
+it('offers the newest commit of the branch when the host\'s lpod cannot tell which directories changed', function () {
+    fakeLpod()->respond('quadlet changes *', new HostResult(1, '', 'Error: unknown flag: --ref'));
+    Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'immich', 'reference' => 'main', 'commit' => 'a41f9c2']);
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'immich']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('updates', fn ($reload) => $reload
+            ->where('updates.data', [['name' => 'main', 'commit' => 'c41e9a2']])));
+});
+
+it('offers no update when the branch has no newer commit, or the reference is no branch', function (?string $head) {
+    $lpod = fakeLpod()->respond('quadlet head *', json_encode(['contract' => 1, 'branch' => 'main', 'commit' => $head]));
+    Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'immich', 'reference' => 'main', 'commit' => 'a41f9c2']);
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'immich']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('updates', fn ($reload) => $reload->where('updates.data', [])));
+
+    expect(quadletChangesCalls($lpod))->toBeEmpty();
+})->with([
     'the installed commit' => ['a41f9c2b8e0d6f4a1c3e5b7d9f2a4c6e8b0d1f3a'],
     'no such branch' => [null],
 ]);
 
+it('marks the applications with an update in the list, asking once for every application on a branch', function () {
+    $lpod = fakeLpod()->respond('quadlet changes *', quadletChanges([
+        ['path' => 'immich', 'since' => 'a41f9c2', 'changed' => true, 'commit' => '6d41e3e0c2b1a9f87d6e5c4b3a29180f7e6d5c4b'],
+        ['path' => 'memos', 'since' => 'a41f9c2', 'changed' => false, 'commit' => '1f0c9e2a7b3d4c5e6f708192a3b4c5d6e7f80912'],
+    ]));
+    Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'immich', 'reference' => 'main', 'commit' => 'a41f9c2']);
+    Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'memos', 'path' => 'memos', 'reference' => 'main', 'commit' => 'a41f9c2']);
+    Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'paperless', 'path' => 'paperless', 'reference' => 'v3.1.0']);
+    Installation::factory()->for($this->environment)->create(['application' => 'vaultwarden']);
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'index'], $this->environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('updates', fn ($reload) => $reload
+            ->where('updates.data', [
+                'immich' => ['name' => 'main', 'commit' => '6d41e3e'],
+                'paperless' => ['name' => 'v3.2.0', 'commit' => 'c41e9a2'],
+            ])));
+
+    expect(json_decode((string) quadletChangesCalls($lpod)->sole()['input'], true))->toBe(['paths' => [
+        ['path' => 'immich', 'since' => 'a41f9c2'],
+        ['path' => 'memos', 'since' => 'a41f9c2'],
+    ]]);
+});
+
+it('keeps the updates of other repositories in the list when one cannot be read', function () {
+    fakeLpod()
+        ->respond('quadlet head *', new HostResult(128, '', 'fatal: could not read from remote repository'))
+        ->respond('quadlet changes *', quadletChanges([]));
+    Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'immich', 'reference' => 'main', 'commit' => 'a41f9c2']);
+    Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'paperless', 'path' => 'paperless', 'reference' => 'v3.1.0']);
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'index'], $this->environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('updates', fn ($reload) => $reload
+            ->where('updates.data', ['paperless' => ['name' => 'v3.2.0', 'commit' => 'c41e9a2']])
+            ->where('updates.error', null)));
+});
+
 it('updates an application installed from a branch to its newest commit', function () {
     $lpod = fakeLpod()
+        ->respond('quadlet changes *', quadletChanges([['path' => 'immich', 'since' => 'a41f9c2', 'changed' => true, 'commit' => '6d41e3e0c2b1a9f87d6e5c4b3a29180f7e6d5c4b']]))
         ->respond('quadlet fetch *', immichRelease())
         ->respond('immich down --json', lpodFixture('ok'));
     Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'immich', 'reference' => 'main', 'commit' => 'a41f9c2']);

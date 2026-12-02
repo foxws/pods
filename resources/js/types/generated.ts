@@ -442,6 +442,12 @@ export type QuadletFileData = {
   path: string
   content: string
 }
+export type QuadletPathChangeData = {
+  path: string
+  since: string
+  changed: boolean
+  commit: string | null
+}
 export type QuadletSourceData = {
   commit: string | null
   files: {

@@ -31,6 +31,7 @@ use Domain\Pods\DataObjects\PodData;
 use Domain\Quadlets\DataObjects\GitTagData;
 use Domain\Quadlets\DataObjects\ManifestTimerData;
 use Domain\Quadlets\DataObjects\QuadletCheckData;
+use Domain\Quadlets\DataObjects\QuadletPathChangeData;
 use Domain\Quadlets\DataObjects\QuadletSourceData;
 use Domain\Secrets\DataObjects\SecretData;
 use Domain\Shared\DataObjects\PruneResultData;
@@ -717,6 +718,29 @@ class LpodClient
         );
 
         return is_string($payload['commit'] ?? null) ? $payload['commit'] : null;
+    }
+
+    /**
+     * Whether each directory of a branch (or its nearest pods.yml) changed since a commit, in one
+     * clone of the branch. The answer only depends on the branch's newest commit, $head (from
+     * branchHead()), so it's kept for a day under it, and a new commit asks again.
+     *
+     * @param  list<array{path: string, since: string}>  $paths
+     * @return list<QuadletPathChangeData>
+     *
+     * @throws UnsupportedCommandException on an lpod before 4.6.0
+     */
+    public function pathChanges(Environment $environment, string $repository, string $branch, string $head, array $paths): array
+    {
+        $input = (string) json_encode(['paths' => $paths], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+
+        $payload = Cache::remember(
+            $this->cacheKey($environment, 'changes.'.hash('xxh128', implode("\n", [$repository, $branch, $head, $input]))),
+            now()->addDay(),
+            fn (): array => $this->json($environment, ['quadlet', 'changes', $repository, '--ref', $branch, '--stdin', '--json'], input: $input, timeout: 120),
+        );
+
+        return array_map(QuadletPathChangeData::fromLpod(...), array_values($payload['paths'] ?? []));
     }
 
     /**
