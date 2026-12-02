@@ -10,7 +10,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=ghcr.io/foxws/pods:2.1.0
+Image=ghcr.io/foxws/pods:2.2.0
 AutoUpdate=registry
 HealthCmd=none
 Environment=APP_COMMAND="php -d variables_order=EGPCS /app/artisan reverb:start --host=0.0.0.0 --port=8080"
