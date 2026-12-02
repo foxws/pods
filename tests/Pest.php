@@ -120,6 +120,7 @@ function fakeLpod(): FakeHostRunner
         'quadlet catalog *' => $fixture('quadlet-catalog'),
         'quadlet tags *' => $fixture('quadlet-tags'),
         'quadlet head *' => $fixture('quadlet-head'),
+        'quadlet changes *' => $fixture('quadlet-changes'),
         'proxy routes --json' => $fixture('proxy-routes'),
         'proxy settings --json' => $fixture('proxy-settings'),
         '* timers --json' => $fixture('app-timers'),

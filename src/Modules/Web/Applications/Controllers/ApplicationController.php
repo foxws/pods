@@ -6,6 +6,7 @@ namespace Modules\Web\Applications\Controllers;
 
 use Domain\Applications\Actions\DeliverRoutes;
 use Domain\Applications\Actions\InstallProxy;
+use Domain\Applications\Actions\ListApplicationUpdates;
 use Domain\Catalog\Actions\ListCatalog;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
@@ -40,7 +41,7 @@ class ApplicationController implements HasMiddleware
         ];
     }
 
-    public function index(Request $request, Environment $environment, LpodClient $lpod): Response
+    public function index(Request $request, Environment $environment, LpodClient $lpod, ListApplicationUpdates $listApplicationUpdates): Response
     {
         Gate::authorize('view', $environment);
 
@@ -53,6 +54,7 @@ class ApplicationController implements HasMiddleware
             'applications' => $this->deferFromHost(fn (): array => $lpod->applications($environment), live: $this->changesTo($environment, 'apps')),
             'host' => $this->deferFromHost(fn () => $lpod->host($environment), live: $this->changesTo($environment, 'host')),
             'images' => $this->deferFromHost(fn (): array => $lpod->images($environment), 'images'),
+            'updates' => $this->deferFromHost(fn (): array => $listApplicationUpdates->forEnvironment($environment), 'updates'),
         ]);
     }
 

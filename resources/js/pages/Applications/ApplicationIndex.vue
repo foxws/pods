@@ -4,6 +4,7 @@ import ImageUpdateController from '@/actions/Modules/Web/Images/Controllers/Imag
 import ApplicationForceStopModal from '@/components/Applications/ApplicationForceStopModal.vue'
 import ApplicationRemoveModal from '@/components/Applications/ApplicationRemoveModal.vue'
 import { index as secretsIndex } from '@/actions/Modules/Web/Secrets/Controllers/SecretController'
+import SourceUpdateBadge from '@/components/Applications/SourceUpdateBadge.vue'
 import UnitStatusBadge from '@/components/Applications/UnitStatusBadge.vue'
 import HostError from '@/components/Environments/HostError.vue'
 import AppNavbar from '@/components/Ui/AppNavbar.vue'
@@ -14,7 +15,15 @@ import { useApplicationOperations, useHostPolling } from '@/composables/applicat
 import { usePins } from '@/composables/pins'
 import { useHostAction } from '@/composables/hostActions'
 import { useTableSort } from '@/composables/tables'
-import type { ApplicationData, EnvironmentData, HostProperty, HostStatsData, ImageData, PinData } from '@/types'
+import type {
+  ApplicationData,
+  EnvironmentData,
+  GitTagData,
+  HostProperty,
+  HostStatsData,
+  ImageData,
+  PinData,
+} from '@/types'
 import { describeApplication, describeUnits, quadletName } from '@/utils/application'
 import { missingSecretIn } from '@/utils/attention'
 import { formatBytes, formatPort, formatRelative, percentOf } from '@/utils/format'
@@ -31,9 +40,12 @@ const props = defineProps<{
   applications?: HostProperty<ApplicationData[]>
   host?: HostProperty<HostStatsData>
   images?: HostProperty<ImageData[]>
+  updates?: HostProperty<Record<string, GitTagData>>
 }>()
 
 const withUpdates = computed(() => new Set(applicationsWithUpdates(props.images?.data ?? [])))
+
+const sourceUpdateOf = (application: ApplicationData): GitTagData | undefined => props.updates?.data?.[application.name]
 
 type Filter = 'all' | 'running' | 'inactive' | 'failed'
 
@@ -345,6 +357,10 @@ const columns: TableColumn<ApplicationData>[] = [
                   class="size-3.5 shrink-0 text-muted"
                   aria-label="Pinned"
                 />
+                <SourceUpdateBadge
+                  v-if="sourceUpdateOf(application)"
+                  :update="sourceUpdateOf(application)!"
+                />
               </span>
               <span class="truncate text-xs text-muted">{{ describeApplication(application) }}</span>
             </span>
@@ -402,6 +418,10 @@ const columns: TableColumn<ApplicationData>[] = [
                 name="i-lucide-pin"
                 class="size-3.5 text-muted"
                 aria-label="Pinned"
+              />
+              <SourceUpdateBadge
+                v-if="sourceUpdateOf(row.original)"
+                :update="sourceUpdateOf(row.original)!"
               />
             </span>
             <span class="font-mono text-xs text-muted">{{ quadletName(row.original) }}</span>
