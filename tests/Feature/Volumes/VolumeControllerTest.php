@@ -84,6 +84,16 @@ it('flashes the error when a volume is in use', function () {
         ->assertInertiaFlash('type', 'error');
 });
 
+it('says what lpod.conf protects when lpod refuses to remove a volume', function () {
+    fakeLpod()->respond('volume rm * --json', new HostResult(1, '', "Removing volumes is turned off: protect has volumes in ~/.config/lpod/lpod.conf.\n"));
+
+    $this->actingAs($this->owner)
+        ->delete(action([VolumeController::class, 'destroy'], [$this->environment, 'uptime-kuma-data']))
+        ->assertRedirect()
+        ->assertInertiaFlash('type', 'error')
+        ->assertInertiaFlash('description', 'Removing volumes is turned off: protect has volumes in ~/.config/lpod/lpod.conf.');
+});
+
 it('rejects volume names that look like options', function () {
     $lpod = fakeLpod();
 

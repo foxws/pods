@@ -25,9 +25,21 @@ it('shows the auto-update timer and lingering of a host', function () {
                 ->where('settings.data.schedule', 'daily')
                 ->where('settings.data.rollback', true)
                 ->where('settings.data.linger', true)
-                ->where('settings.data.editable', true)));
+                ->where('settings.data.editable', true)
+                ->where('settings.data.protect', ['volumes', 'secrets'])));
 
     $lpod->assertRan(['settings', '--json']);
+});
+
+it('leaves what lpod.conf protects unknown when the host\'s lpod does not report it', function () {
+    $settings = json_decode(lpodFixture('host-settings'), true);
+    unset($settings['settings']['protect']);
+
+    fakeLpod()->respond('settings --json', json_encode($settings));
+
+    $this->actingAs($this->owner)
+        ->get(action([EnvironmentSettingsController::class, 'show'], $this->environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(fn ($reload) => $reload->where('settings.data.protect', null)));
 });
 
 it('falls back to the host stats, read-only, when lpod has no settings command yet', function () {

@@ -951,6 +951,10 @@ class LpodClient
             throw LpodException::unsupportedCommand($command);
         }
 
+        if (! $result->successful() && preg_match(LpodException::ProtectedPattern, $result->errorOutput) === 1) {
+            throw LpodException::protectedOnHost($result);
+        }
+
         if (! $result->successful()) {
             throw LpodException::commandFailed($command, $result);
         }

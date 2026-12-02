@@ -30,6 +30,10 @@ An application is a group of plain Quadlet files. Pods shows every application P
 - **From Quadlet files you paste** on the same page.
 - **From a terminal**, with `podman quadlet install` or `lpod quadlet install`. Pods shows these too, with their containers, logs and Start and Stop, but without a source to update from.
 
+Before you install files, or save them in the Quadlet editor, Pods lists what they reach on the host beyond their containers: folders they bind-mount, commands systemd runs on the host, and arguments passed to Podman unchecked. Read those lines, especially for a repository you don't know.
+
+To keep Pods (or anyone running lpod) from removing volumes, secrets or other things by mistake, list them under `protect` in lpod's [`lpod.conf`](https://github.com/foxws/lpod/blob/main/docs/configuration.md) on the host. The host's **Settings** page shows what's protected, and Pods shows lpod's refusal when you try. It's a guardrail, not a security boundary: to keep Pods away from your files, give the applications their own user.
+
 A `pods.yml` next to the files tells Pods what to call the application and which routes it has. This example runs [traefik/whoami](https://github.com/traefik/whoami), a tiny web server that answers with the request it got:
 
 ```text

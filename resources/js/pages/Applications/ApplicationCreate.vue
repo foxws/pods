@@ -4,6 +4,7 @@ import { index as applicationsIndex } from '@/actions/Modules/Web/Applications/C
 import QuadletFetchController from '@/actions/Modules/Web/Quadlets/Controllers/QuadletFetchController'
 import HostError from '@/components/Environments/HostError.vue'
 import QuadletCheckStatus from '@/components/Quadlets/QuadletCheckStatus.vue'
+import QuadletHostAccess from '@/components/Quadlets/QuadletHostAccess.vue'
 import AppNavbar from '@/components/Ui/AppNavbar.vue'
 import PageHeading from '@/components/Ui/PageHeading.vue'
 import { useNavigation } from '@/composables/navigation'
@@ -1177,6 +1178,12 @@ const serverErrors = computed(() =>
                 {{ error }}
               </li>
             </ul>
+
+            <QuadletHostAccess
+              v-if="result?.data?.host_access.length"
+              :access="result.data.host_access"
+              class="mt-4"
+            />
 
             <template #footer>
               <div class="flex flex-col gap-3">

@@ -253,3 +253,18 @@ function typeOf(name: string, types: QuadletTypeOption[]): QuadletTypeOption | u
 
   return types.find((type) => type.value === extension)
 }
+
+const hostAccessKinds: Record<string, string> = {
+  bind: 'Host folder',
+  command: 'Host command',
+  podman_args: 'Podman arguments',
+  kube: 'Kubernetes YAML',
+  build: 'Build context',
+}
+
+/**
+ * What a line lpod quadlet check reports as reaching the host is, such as "Host folder" for a bind mount.
+ */
+export function hostAccessLabel(kind: string): string {
+  return hostAccessKinds[kind] ?? kind
+}
