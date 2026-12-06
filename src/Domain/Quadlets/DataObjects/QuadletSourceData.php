@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Domain\Quadlets\DataObjects;
 
+use Domain\Applications\Actions\SyncInstallation;
 use Domain\Quadlets\Enums\QuadletType;
 use Domain\Quadlets\Exceptions\InvalidManifestException;
+use Domain\Quadlets\Support\UnitFile;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -76,18 +78,66 @@ class QuadletSourceData extends Data
     }
 
     /**
-     * The fetched files to install: the Quadlet units and the files they use, without pods.yml
-     * or the repository's other files, such as a README.md.
+     * The fetched files to install: the Quadlet units, the files they use, and the drop-ins next to
+     * them (lpod 4.8.0), without pods.yml or the repository's other files, such as a README.md.
+     * Drop-ins that belong to lpod, to Pods' proxy routes or to the host (*.local.conf) aren't a
+     * repository's to install, and neither is one whose Quadlet isn't among the files.
      *
      * @return list<array{name: string, content: string}>
      */
     public function quadletFiles(): array
     {
+        $installable = fn (array $file): bool => $file['name'] !== self::ManifestFile
+            && self::isInstallable(pathinfo($file['name'], PATHINFO_EXTENSION));
+
+        $quadlets = array_column(array_filter($this->files, $installable), 'name');
+
         return array_values(array_filter(
             $this->files,
-            fn (array $file): bool => $file['name'] !== self::ManifestFile
-                && self::isInstallable(pathinfo($file['name'], PATHINFO_EXTENSION)),
+            fn (array $file): bool => $installable($file) || (
+                UnitFile::isDropIn($file['name'])
+                && SyncInstallation::isTracked($file['name'])
+                && in_array(UnitFile::quadletOf($file['name']), $quadlets, true)
+            ),
         ));
+    }
+
+    /**
+     * The images the fetched units run, to pull before they start: the Image= of each container
+     * and image Quadlet, with its drop-ins read after it. A container that names an image or a
+     * build Quadlet adds nothing, since the image Quadlet is in the list itself and a build has
+     * nothing to pull. Neither does one with Pull=never, or a localhost/ image, which only
+     * exists on the host.
+     *
+     * @return list<string>
+     */
+    public function images(): array
+    {
+        $files = $this->quadletFiles();
+        $images = [];
+
+        foreach ($files as $file) {
+            $type = QuadletType::tryFrom(pathinfo($file['name'], PATHINFO_EXTENSION));
+
+            if ($type !== QuadletType::Container && $type !== QuadletType::Image) {
+                continue;
+            }
+
+            $image = UnitFile::effectiveValue($files, $file['name'], $type->section(), 'Image');
+
+            if ($image === null
+                || $image === ''
+                || preg_match('/\.(image|build)$/', $image) === 1
+                || str_starts_with($image, 'localhost/')
+                || UnitFile::effectiveValue($files, $file['name'], $type->section(), 'Pull') === 'never'
+            ) {
+                continue;
+            }
+
+            $images[] = $image;
+        }
+
+        return array_values(array_unique($images));
     }
 
     protected static function isInstallable(string $extension): bool

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Domain\Applications\Exceptions;
 
 use Domain\Environments\DataObjects\LpodVersionData;
+use Integrations\Lpod\Exceptions\LpodException;
 use RuntimeException;
 
 /**
@@ -47,5 +48,10 @@ class CannotUpdateApplicationException extends RuntimeException
     public static function missingSecrets(string $tag, array $secrets): self
     {
         return new self("{$tag} uses secrets this host doesn't have yet: ".implode(', ', $secrets).'. Create them on the Secrets page first.');
+    }
+
+    public static function imageNotPulled(string $tag, string $image, LpodException $exception): self
+    {
+        return new self("The host couldn't pull {$image} for {$tag}, so the application keeps running as it is. {$exception->getMessage()}", previous: $exception);
     }
 }

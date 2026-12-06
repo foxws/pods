@@ -38,6 +38,7 @@ import {
   manifestFile,
   secretsIn,
   selectedByDefault,
+  withTheirQuadlets,
   splitQuadlets,
   type QuadletFile,
 } from '@/utils/quadlet'
@@ -277,7 +278,7 @@ const files = computed<QuadletFile[]>(() => {
     return writtenSplit.value.files
   }
 
-  return available.value.filter((file) => selected.value.includes(file.name))
+  return withTheirQuadlets(available.value.filter((file) => selected.value.includes(file.name)))
 })
 
 const skipped = computed(() => available.value.filter((file) => !isQuadletFile(file.name)))

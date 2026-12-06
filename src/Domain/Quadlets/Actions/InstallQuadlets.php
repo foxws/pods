@@ -6,6 +6,7 @@ namespace Domain\Quadlets\Actions;
 
 use Domain\Applications\Actions\TrackInstallation;
 use Domain\Environments\Models\Environment;
+use Domain\Quadlets\Support\UnitFile;
 use Integrations\Lpod\LpodClient;
 
 class InstallQuadlets
@@ -19,6 +20,10 @@ class InstallQuadlets
      * Creates the secrets the files need first, so the units find them when they start.
      * Secret values only travel on stdin to lpod; Pods never stores them. Pods does keep
      * the source and a checksum of each file, to tell when they're changed outside Pods.
+     *
+     * podman quadlet install only takes plain file names, so drop-ins among the files, such as a
+     * repository's hello.container.d/memory.conf, are written next to their Quadlets afterwards,
+     * with the local ones, and the units start once they're all in place.
      *
      * @param  list<array{name: string, content: string}>  $files
      * @param  list<array{name: string, driver: string, value: string}>  $secrets
@@ -41,13 +46,15 @@ class InstallQuadlets
             $this->lpod->createSecret($environment, $secret['name'], $secret['driver'], $secret['value']);
         }
 
-        $this->lpod->installQuadlets($environment, $application, $files, start: $start && $dropIns === [], replace: $replace);
+        $writes = [...UnitFile::dropIns($files), ...$dropIns];
 
-        foreach ($dropIns as $dropIn) {
+        $this->lpod->installQuadlets($environment, $application, UnitFile::withoutDropIns($files), start: $start && $writes === [], replace: $replace);
+
+        foreach ($writes as $dropIn) {
             $this->lpod->writeFile($environment, $application, $dropIn['name'], $dropIn['content']);
         }
 
-        if ($start && $dropIns !== []) {
+        if ($start && $writes !== []) {
             $this->lpod->up($environment, $application);
         }
 

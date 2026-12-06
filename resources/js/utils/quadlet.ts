@@ -64,15 +64,48 @@ const supportExtensions = ['env', 'yaml', 'yml']
 const extensionOf = (name: string): string => name.split('.').pop() ?? ''
 
 export function isQuadletFile(name: string): boolean {
-  return name !== manifestFile && quadletExtensions.includes(extensionOf(name))
+  return name !== manifestFile && (quadletExtensions.includes(extensionOf(name)) || isRepositoryDropIn(name))
 }
 
 /**
- * The files to tick when they're fetched or uploaded: every unit, and a YAML or .env file only
- * when one of those units refers to it by name.
+ * A drop-in a repository ships next to one of its Quadlets (hello.container.d/memory.conf), which Pods
+ * installs with it: not lpod's own, the proxy routes' or a local one, which belongs to the host.
+ */
+export function isRepositoryDropIn(name: string): boolean {
+  const quadlet = dropInQuadlet(name)
+
+  return (
+    quadlet !== null &&
+    !supportExtensions.includes(extensionOf(quadlet)) &&
+    quadletExtensions.includes(extensionOf(quadlet)) &&
+    !isLpodDropIn(name) &&
+    !isLocalDropIn(name)
+  )
+}
+
+/**
+ * The files to install from the ones ticked: a drop-in only goes along with its Quadlet, since it's
+ * written next to the installed Quadlet.
+ */
+export function withTheirQuadlets(files: QuadletFile[]): QuadletFile[] {
+  const names = files.map((file) => file.name)
+
+  return files.filter((file) => {
+    const quadlet = dropInQuadlet(file.name)
+
+    return quadlet === null || names.includes(quadlet)
+  })
+}
+
+/**
+ * The files to tick when they're fetched or uploaded: every unit and its drop-ins, and a YAML or
+ * .env file only when one of those units refers to it by name.
  */
 export function selectedByDefault(files: QuadletFile[]): string[] {
-  const units = files.filter((file) => isQuadletFile(file.name) && !supportExtensions.includes(extensionOf(file.name)))
+  const units = files.filter(
+    (file) =>
+      isQuadletFile(file.name) && !isRepositoryDropIn(file.name) && !supportExtensions.includes(extensionOf(file.name)),
+  )
 
   return files
     .filter((file) => isQuadletFile(file.name))
@@ -87,6 +120,12 @@ export function selectedByDefault(files: QuadletFile[]): string[] {
  * What a Quadlet file defines, for the file list of the install page.
  */
 export function describeQuadlet(file: QuadletFile): string {
+  const quadlet = dropInQuadlet(file.name)
+
+  if (quadlet !== null) {
+    return `drop-in for ${quadlet}`
+  }
+
   const kind = file.name.split('.').pop()
 
   if (kind === 'container') {

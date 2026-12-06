@@ -213,8 +213,11 @@ it('stops the application, installs the files of the tag over its files and keep
         ->assertInertiaFlash('description', 'Its units are starting with the new files. These files aren\'t in v3.2.0 and stay on the host: immich-ml.container. Run its setup steps again if the release needs it.');
 
     $lpod->assertRan(['quadlet', 'fetch', 'https://github.com/foxws/quadlets', '--ref', 'v3.2.0', '--path', 'immich', '--json']);
+    $lpod->assertRan(['image', 'pull', 'ghcr.io/immich-app/immich-server:v3.2.0', '--json']);
     $lpod->assertRan(['immich', 'down', '--json']);
     $lpod->assertRan(['quadlet', 'install', 'immich', '--replace', '--start', '--stdin', '--json']);
+    expect(collect($lpod->recorded())->pluck('arguments')->search(['image', 'pull', 'ghcr.io/immich-app/immich-server:v3.2.0', '--json']))
+        ->toBeLessThan(collect($lpod->recorded())->pluck('arguments')->search(['immich', 'down', '--json']));
     expect(collect($lpod->recorded())->pluck('arguments')->search(['immich', 'down', '--json']))
         ->toBeLessThan(collect($lpod->recorded())->pluck('arguments')->search(['quadlet', 'install', 'immich', '--replace', '--start', '--stdin', '--json']));
     expect($installation->refresh())
@@ -224,6 +227,70 @@ it('stops the application, installs the files of the tag over its files and keep
         ->manifest->toBe("version: 1\nname: immich\nlabel: Immich\n")
         ->checksums->toHaveKeys(['immich.pod', 'immich-server.container'])
         ->updated_from->toBe('v3.1.0');
+});
+
+it('pulls the image each container and image Quadlet of the tag runs, as its drop-ins leave it', function () {
+    $lpod = fakeLpod()->respond('quadlet fetch *', immichRelease([
+        'immich.pod' => "[Pod]\n",
+        'immich-server.container' => "[Container]\nImage=ghcr.io/immich-app/immich-server:v3.2.0\n",
+        'immich-server.container.d/image.conf' => "[Container]\nImage=ghcr.io/immich-app/immich-server:release\n",
+        'immich-ml.container' => "[Container]\nImage=immich-ml.image\n",
+        'immich-ml.image' => "[Image]\nImage=ghcr.io/immich-app/immich-machine-learning:release\n",
+        'immich-web.container' => "[Container]\nImage=immich-web.build\n",
+        'immich-web.build' => "[Build]\nImageTag=localhost/immich-web\n",
+        'immich-cache.container' => "[Container]\nImage=localhost/immich-cache:latest\n",
+        'immich-db.container' => "[Container]\nImage=docker.io/library/postgres:18\nPull=never\n",
+    ]))->respond('immich down --json', lpodFixture('ok'));
+    Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'immich', 'reference' => 'v3.1.0']);
+
+    $this->actingAs($this->owner)
+        ->post(action([ApplicationUpdateController::class, 'store'], [$this->environment, 'immich']), ['tag' => 'v3.2.0'])
+        ->assertInertiaFlash('type', 'success');
+
+    $pulled = collect($lpod->recorded())
+        ->pluck('arguments')
+        ->filter(fn (array $arguments): bool => array_slice($arguments, 0, 2) === ['image', 'pull'])
+        ->map(fn (array $arguments): string => $arguments[2])
+        ->values()
+        ->all();
+
+    expect($pulled)->toBe([
+        'ghcr.io/immich-app/immich-server:release',
+        'ghcr.io/immich-app/immich-machine-learning:release',
+    ]);
+});
+
+it('installs the drop-ins the tag ships next to its Quadlets, without checking them or taking ones that are not its own', function () {
+    $lpod = fakeLpod()
+        ->respond('quadlet fetch *', immichRelease([
+            'immich.pod' => "[Pod]\n",
+            'immich-server.container' => "[Container]\nImage=ghcr.io/immich-app/immich-server:v3.2.0\n",
+            'immich-server.container.d/memory.conf' => "[Container]\nMemory=2G\n",
+            'immich-server.container.d/cpu.local.conf' => "[Container]\nCPUQuota=50%\n",
+            'immich-server.container.d/pods-routes-immich.conf' => "[Container]\n",
+            'immich-ml.container.d/memory.conf' => "[Container]\nMemory=4G\n",
+        ]))
+        ->respond('immich down --json', lpodFixture('ok'));
+    $installation = Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'immich', 'reference' => 'v3.1.0']);
+
+    $this->actingAs($this->owner)
+        ->post(action([ApplicationUpdateController::class, 'store'], [$this->environment, 'immich']), ['tag' => 'v3.2.0'])
+        ->assertInertiaFlash('type', 'success');
+
+    $units = ['files' => [
+        ['name' => 'immich.pod', 'content' => "[Pod]\n"],
+        ['name' => 'immich-server.container', 'content' => "[Container]\nImage=ghcr.io/immich-app/immich-server:v3.2.0\n"],
+    ]];
+    $calls = collect($lpod->recorded())->map(fn (array $call): string => implode(' ', $call['arguments']));
+
+    $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments === ['quadlet', 'check', '--stdin', '--json'] && json_decode($input, true) === $units);
+    $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments === ['quadlet', 'install', 'immich', '--replace', '--stdin', '--json'] && json_decode($input, true) === $units);
+    expect($calls->filter(fn (string $call): bool => str_contains($call, 'files write'))->values()->all())->toBe([
+        'immich files write immich-server.container.d/memory.conf --stdin --json',
+    ])
+        ->and($calls->search('immich files write immich-server.container.d/memory.conf --stdin --json'))->toBeLessThan($calls->search('immich up --no-block --json'))
+        ->and($installation->refresh()->checksums)->toHaveKeys(['immich.pod', 'immich-server.container', 'immich-server.container.d/memory.conf'])
+        ->not->toHaveKey('immich-server.container.d/cpu.local.conf');
 });
 
 it('installs and tracks only the Quadlet files of the tag, without its pods.yml', function () {
@@ -391,6 +458,10 @@ it('leaves the application running when the tag cannot be installed', function (
     'a tag without files at the path' => [
         fn ($lpod) => $lpod->respond('quadlet fetch *', json_encode(['contract' => 1, 'commit' => 'c41e9a2', 'manifest' => null, 'manifest_path' => null, 'files' => []])),
         'v3.2.0 has no Quadlet files in immich/.',
+    ],
+    'an image the host cannot pull' => [
+        fn ($lpod) => $lpod->respond('quadlet fetch *', immichRelease())->respond('image pull *', new HostResult(1, '', 'Error: manifest unknown')),
+        'The host couldn\'t pull ghcr.io/immich-app/immich-server:v3.2.0 for v3.2.0, so the application keeps running as it is. lpod image pull ghcr.io/immich-app/immich-server:v3.2.0 --json failed: Error: manifest unknown',
     ],
     'a fetch lpod cannot do' => [
         fn ($lpod) => $lpod->respond('quadlet fetch *', new HostResult(1, '', 'fatal: Remote branch v3.2.0 not found')),
