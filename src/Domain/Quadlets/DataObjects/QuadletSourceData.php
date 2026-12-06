@@ -6,6 +6,7 @@ namespace Domain\Quadlets\DataObjects;
 
 use Domain\Quadlets\Enums\QuadletType;
 use Domain\Quadlets\Exceptions\InvalidManifestException;
+use Domain\Quadlets\Support\UnitFile;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -88,6 +89,43 @@ class QuadletSourceData extends Data
             fn (array $file): bool => $file['name'] !== self::ManifestFile
                 && self::isInstallable(pathinfo($file['name'], PATHINFO_EXTENSION)),
         ));
+    }
+
+    /**
+     * The images the fetched units run, to pull before they start: the Image= of each container
+     * and image Quadlet. A container that names an image or a
+     * build Quadlet adds nothing, since the image Quadlet is in the list itself and a build has
+     * nothing to pull. Neither does one with Pull=never, or a localhost/ image, which only
+     * exists on the host.
+     *
+     * @return list<string>
+     */
+    public function images(): array
+    {
+        $images = [];
+
+        foreach ($this->quadletFiles() as $file) {
+            $type = QuadletType::tryFrom(pathinfo($file['name'], PATHINFO_EXTENSION));
+
+            if ($type !== QuadletType::Container && $type !== QuadletType::Image) {
+                continue;
+            }
+
+            $image = UnitFile::value($file['content'], $type->section(), 'Image');
+
+            if ($image === null
+                || $image === ''
+                || preg_match('/\.(image|build)$/', $image) === 1
+                || str_starts_with($image, 'localhost/')
+                || UnitFile::value($file['content'], $type->section(), 'Pull') === 'never'
+            ) {
+                continue;
+            }
+
+            $images[] = $image;
+        }
+
+        return array_values(array_unique($images));
     }
 
     protected static function isInstallable(string $extension): bool

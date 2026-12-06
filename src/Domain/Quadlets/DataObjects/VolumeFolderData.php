@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Quadlets\DataObjects;
 
+use Domain\Quadlets\Support\UnitFile;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -72,16 +73,16 @@ class VolumeFolderData extends Data
         $folders = [];
 
         foreach ($manifest->volumes ?? [] as $volume) {
-            $content = self::content($files, "{$volume->name}.volume");
+            $content = UnitFile::content($files, "{$volume->name}.volume");
 
             if ($content === null
-                || self::value($content, 'Volume', 'Type') !== 'none'
-                || ! in_array('bind', explode(',', (string) self::value($content, 'Volume', 'Options')), true)
+                || UnitFile::value($content, 'Volume', 'Type') !== 'none'
+                || ! in_array('bind', explode(',', (string) UnitFile::value($content, 'Volume', 'Options')), true)
             ) {
                 continue;
             }
 
-            $device = self::value($content, 'Volume', 'Device');
+            $device = UnitFile::value($content, 'Volume', 'Device');
 
             if ($device === null || $device === '') {
                 continue;
@@ -90,8 +91,8 @@ class VolumeFolderData extends Data
             $current = null;
             $setBy = null;
 
-            foreach (self::dropInsOf($files, "{$volume->name}.volume") as $dropIn) {
-                $value = self::value($dropIn['content'], 'Volume', 'Device');
+            foreach (UnitFile::dropInsOf($files, "{$volume->name}.volume") as $dropIn) {
+                $value = UnitFile::value($dropIn['content'], 'Volume', 'Device');
 
                 if ($value !== null && $value !== '') {
                     $current = $value;
@@ -176,7 +177,7 @@ class VolumeFolderData extends Data
             'content' => "{$comment}[Volume]\nDevice={$folder}\n",
         ]];
 
-        $build = $this->build === null ? null : self::content($files, "{$this->build}.build");
+        $build = $this->build === null ? null : UnitFile::content($files, "{$this->build}.build");
 
         if ($build === null) {
             return $dropIns;
@@ -185,7 +186,7 @@ class VolumeFolderData extends Data
         $lines = [];
 
         foreach (self::BuildKeys as $key) {
-            $path = self::value($build, 'Build', $key);
+            $path = UnitFile::value($build, 'Build', $key);
 
             if ($path !== null && ($path === $this->folder || str_starts_with($path, "{$this->folder}/"))) {
                 $lines[] = $key.'='.$folder.substr($path, strlen($this->folder));
@@ -213,58 +214,5 @@ class VolumeFolderData extends Data
             "{$this->volume}.volume.d/".self::DropIn,
             ...($this->build !== null ? ["{$this->build}.build.d/".self::DropIn] : []),
         ];
-    }
-
-    /**
-     * The drop-ins of a Quadlet, in the order systemd reads them.
-     *
-     * @param  list<array{name: string, content: string}>  $files
-     * @return list<array{name: string, content: string}>
-     */
-    protected static function dropInsOf(array $files, string $quadlet): array
-    {
-        $dropIns = array_values(array_filter(
-            $files,
-            fn (array $file): bool => str_starts_with($file['name'], "{$quadlet}.d/") && str_ends_with($file['name'], '.conf'),
-        ));
-
-        usort($dropIns, fn (array $a, array $b): int => strcmp(basename($a['name']), basename($b['name'])));
-
-        return $dropIns;
-    }
-
-    /**
-     * @param  list<array{name: string, content: string}>  $files
-     */
-    protected static function content(array $files, string $name): ?string
-    {
-        foreach ($files as $file) {
-            if ($file['name'] === $name) {
-                return $file['content'];
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * The last value of a key in a section of a unit file, as systemd reads it.
-     */
-    protected static function value(string $content, string $section, string $key): ?string
-    {
-        $current = null;
-        $value = null;
-
-        foreach (preg_split('/\R/', $content) ?: [] as $line) {
-            $line = trim($line);
-
-            if (preg_match('/^\[(.+)]$/', $line, $match) === 1) {
-                $current = $match[1];
-            } elseif ($current === $section && preg_match('/^'.preg_quote($key, '/').'\s*=\s*(.*)$/', $line, $match) === 1) {
-                $value = trim($match[1]);
-            }
-        }
-
-        return $value;
     }
 }
