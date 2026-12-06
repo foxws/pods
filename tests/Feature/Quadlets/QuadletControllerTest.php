@@ -36,6 +36,45 @@ it('installs the files as an application and starts it', function () {
         && json_decode($input, true) === ['files' => $this->files]);
 });
 
+it('writes the drop-ins among the files next to their Quadlets before the units first start, and tracks them', function () {
+    $lpod = fakeLpod();
+    $dropIn = ['name' => 'uptime-kuma.container.d/memory.conf', 'content' => "[Container]\nMemory=1G\n"];
+
+    $this->actingAs($this->owner)
+        ->post(action([QuadletController::class, 'store'], $this->environment), [
+            'application' => 'uptime-kuma',
+            'files' => [...$this->files, $dropIn],
+            'start' => true,
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('type', 'success');
+
+    $calls = collect($lpod->recorded())->map(fn (array $call): string => implode(' ', $call['arguments']));
+
+    expect($calls->filter(fn (string $call): bool => str_contains($call, 'install') || str_contains($call, 'files write') || str_contains($call, ' up '))->values()->all())->toBe([
+        'quadlet install uptime-kuma --stdin --json',
+        'uptime-kuma files write uptime-kuma.container.d/memory.conf --stdin --json',
+        'uptime-kuma up --no-block --json',
+    ]);
+    $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments[0] === 'quadlet' && $arguments[1] === 'install'
+        && json_decode($input, true) === ['files' => $this->files]);
+    $lpod->assertRan(fn (array $arguments, ?string $input) => ($arguments[3] ?? null) === $dropIn['name'] && $input === $dropIn['content']);
+    expect($this->environment->installations()->sole()->checksums)->toHaveKey('uptime-kuma.container.d/memory.conf', hash('sha256', $dropIn['content']));
+});
+
+it('refuses a drop-in whose Quadlet is not among the files', function () {
+    $lpod = fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->post(action([QuadletController::class, 'store'], $this->environment), [
+            'application' => 'uptime-kuma',
+            'files' => [...$this->files, ['name' => 'uptime-kuma-db.container.d/memory.conf', 'content' => "[Container]\nMemory=1G\n"]],
+        ])
+        ->assertSessionHasErrors(['files.2.name' => 'uptime-kuma-db.container.d/memory.conf is a drop-in for uptime-kuma-db.container, which isn\'t among the files.']);
+
+    $lpod->assertNothingRan();
+});
+
 it('keeps where the files came from, the pods.yml and a checksum of each file', function () {
     $this->travelTo('2026-11-17 10:00:00');
     fakeLpod();
@@ -321,6 +360,9 @@ it('rejects file names that are not plain quadlet files', function (string $name
     'nested path' => 'systemd/evil.container',
     'unknown extension' => 'install.sh',
     'option-like' => '--replace.container',
+    'a drop-in folder nested deeper' => 'uptime-kuma.container.d/extra/memory.conf',
+    'a local drop-in, which belongs to the host' => 'uptime-kuma.container.d/memory.local.conf',
+    'a drop-in of lpod\'s own' => 'uptime-kuma.container.d/lpod-secret-db.conf',
 ]);
 
 it('checks files with a dry run and gives the result as json', function () {
@@ -361,7 +403,8 @@ it('fetches the files of a git repository', function () {
         ])
         ->assertOk()
         ->assertJsonPath('data.commit', 'a41f9c2')
-        ->assertJsonCount(5, 'data.files');
+        ->assertJsonCount(6, 'data.files')
+        ->assertJsonPath('data.files.2.name', 'nextcloud-app.container.d/memory.conf');
 
     $lpod->assertRan(['quadlet', 'fetch', 'https://codeberg.org/foxws/quadlets.git', '--ref', 'main', '--path', 'nextcloud', '--json']);
 });
@@ -428,7 +471,7 @@ it('still returns the files when pods.yml is invalid', function (string $manifes
             'reference' => 'main',
         ])
         ->assertOk()
-        ->assertJsonCount(5, 'data.files')
+        ->assertJsonCount(6, 'data.files')
         ->assertJsonPath('data.manifest', null)
         ->assertJsonPath('data.manifest_error', fn (string $message) => str_contains($message, $error));
 })->with([

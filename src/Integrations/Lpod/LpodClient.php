@@ -33,6 +33,7 @@ use Domain\Quadlets\DataObjects\ManifestTimerData;
 use Domain\Quadlets\DataObjects\QuadletCheckData;
 use Domain\Quadlets\DataObjects\QuadletPathChangeData;
 use Domain\Quadlets\DataObjects\QuadletSourceData;
+use Domain\Quadlets\Support\UnitFile;
 use Domain\Secrets\DataObjects\SecretData;
 use Domain\Shared\DataObjects\PruneResultData;
 use Domain\Volumes\DataObjects\HostVolumeData;
@@ -636,11 +637,15 @@ class LpodClient
 
     /**
      * Runs the files through podman quadlet --dryrun on the host. The files travel on stdin.
+     * lpod only checks plain file names, so drop-ins among them are left out, and the units are
+     * checked without them.
      *
      * @param  list<array{name: string, content: string}>  $files
      */
     public function checkQuadlets(Environment $environment, array $files): QuadletCheckData
     {
+        $files = UnitFile::withoutDropIns($files);
+
         return QuadletCheckData::fromLpod($this->json($environment, ['quadlet', 'check', '--stdin', '--json'], input: $this->encodeFiles($files)));
     }
 
