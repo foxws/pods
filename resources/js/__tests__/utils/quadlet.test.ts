@@ -10,6 +10,7 @@ import {
   renderQuadlet,
   secretsIn,
   selectedByDefault,
+  withTheirQuadlets,
   splitQuadlets,
   takesDropIns,
 } from '@/utils/quadlet'
@@ -55,6 +56,10 @@ test('only accepts quadlet extensions', () => {
   expect(isQuadletFile('nextcloud.pod')).toBe(true)
   expect(isQuadletFile('README.md')).toBe(false)
   expect(isQuadletFile('pods.yml')).toBe(false)
+  expect(isQuadletFile('nextcloud-app.container.d/memory.conf')).toBe(true)
+  expect(isQuadletFile('nextcloud-app.container.d/memory.local.conf')).toBe(false)
+  expect(isQuadletFile('nextcloud-app.container.d/lpod-secret-db.conf')).toBe(false)
+  expect(isQuadletFile('nextcloud.env.d/memory.conf')).toBe(false)
 })
 
 test('only ticks the yaml and env files that a unit refers to', () => {
@@ -72,9 +77,29 @@ test('only ticks the yaml and env files that a unit refers to', () => {
   ).toEqual(['app.kube', 'app.yaml', 'web.container', 'web.env'])
 })
 
+test('ticks the drop-ins of a repository with their Quadlets', () => {
+  expect(
+    selectedByDefault([
+      { name: 'web.container', content: '[Container]\n' },
+      { name: 'web.container.d/memory.conf', content: '[Container]\nMemory=1G\n' },
+    ]),
+  ).toEqual(['web.container', 'web.container.d/memory.conf'])
+})
+
+test('installs a drop-in only with its Quadlet', () => {
+  const dropIn = { name: 'web.container.d/memory.conf', content: '[Container]\nMemory=1G\n' }
+  const unit = { name: 'web.container', content: '[Container]\n' }
+
+  expect(withTheirQuadlets([unit, dropIn])).toEqual([unit, dropIn])
+  expect(withTheirQuadlets([dropIn])).toEqual([])
+})
+
 test('names the image of a container and the ports of a pod', () => {
   expect(describeQuadlet({ name: 'app.container', content: 'Image=nextcloud:31\n' })).toBe('nextcloud:31')
   expect(describeQuadlet({ name: 'app.pod', content: 'PublishPort=8443:443\n' })).toBe('pod · ports 8443:443')
+  expect(describeQuadlet({ name: 'app.container.d/memory.conf', content: 'Memory=1G\n' })).toBe(
+    'drop-in for app.container',
+  )
 })
 
 test('splits a .quadlets file into its units', () => {

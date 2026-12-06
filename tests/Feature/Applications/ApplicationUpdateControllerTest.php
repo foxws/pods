@@ -229,10 +229,11 @@ it('stops the application, installs the files of the tag over its files and keep
         ->updated_from->toBe('v3.1.0');
 });
 
-it('pulls the image each container and image Quadlet of the tag runs', function () {
+it('pulls the image each container and image Quadlet of the tag runs, as its drop-ins leave it', function () {
     $lpod = fakeLpod()->respond('quadlet fetch *', immichRelease([
         'immich.pod' => "[Pod]\n",
         'immich-server.container' => "[Container]\nImage=ghcr.io/immich-app/immich-server:v3.2.0\n",
+        'immich-server.container.d/image.conf' => "[Container]\nImage=ghcr.io/immich-app/immich-server:release\n",
         'immich-ml.container' => "[Container]\nImage=immich-ml.image\n",
         'immich-ml.image' => "[Image]\nImage=ghcr.io/immich-app/immich-machine-learning:release\n",
         'immich-web.container' => "[Container]\nImage=immich-web.build\n",
@@ -254,9 +255,42 @@ it('pulls the image each container and image Quadlet of the tag runs', function 
         ->all();
 
     expect($pulled)->toBe([
-        'ghcr.io/immich-app/immich-server:v3.2.0',
+        'ghcr.io/immich-app/immich-server:release',
         'ghcr.io/immich-app/immich-machine-learning:release',
     ]);
+});
+
+it('installs the drop-ins the tag ships next to its Quadlets, without checking them or taking ones that are not its own', function () {
+    $lpod = fakeLpod()
+        ->respond('quadlet fetch *', immichRelease([
+            'immich.pod' => "[Pod]\n",
+            'immich-server.container' => "[Container]\nImage=ghcr.io/immich-app/immich-server:v3.2.0\n",
+            'immich-server.container.d/memory.conf' => "[Container]\nMemory=2G\n",
+            'immich-server.container.d/cpu.local.conf' => "[Container]\nCPUQuota=50%\n",
+            'immich-server.container.d/pods-routes-immich.conf' => "[Container]\n",
+            'immich-ml.container.d/memory.conf' => "[Container]\nMemory=4G\n",
+        ]))
+        ->respond('immich down --json', lpodFixture('ok'));
+    $installation = Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'immich', 'reference' => 'v3.1.0']);
+
+    $this->actingAs($this->owner)
+        ->post(action([ApplicationUpdateController::class, 'store'], [$this->environment, 'immich']), ['tag' => 'v3.2.0'])
+        ->assertInertiaFlash('type', 'success');
+
+    $units = ['files' => [
+        ['name' => 'immich.pod', 'content' => "[Pod]\n"],
+        ['name' => 'immich-server.container', 'content' => "[Container]\nImage=ghcr.io/immich-app/immich-server:v3.2.0\n"],
+    ]];
+    $calls = collect($lpod->recorded())->map(fn (array $call): string => implode(' ', $call['arguments']));
+
+    $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments === ['quadlet', 'check', '--stdin', '--json'] && json_decode($input, true) === $units);
+    $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments === ['quadlet', 'install', 'immich', '--replace', '--stdin', '--json'] && json_decode($input, true) === $units);
+    expect($calls->filter(fn (string $call): bool => str_contains($call, 'files write'))->values()->all())->toBe([
+        'immich files write immich-server.container.d/memory.conf --stdin --json',
+    ])
+        ->and($calls->search('immich files write immich-server.container.d/memory.conf --stdin --json'))->toBeLessThan($calls->search('immich up --no-block --json'))
+        ->and($installation->refresh()->checksums)->toHaveKeys(['immich.pod', 'immich-server.container', 'immich-server.container.d/memory.conf'])
+        ->not->toHaveKey('immich-server.container.d/cpu.local.conf');
 });
 
 it('installs and tracks only the Quadlet files of the tag, without its pods.yml', function () {
