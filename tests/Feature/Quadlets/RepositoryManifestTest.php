@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 use Domain\Quadlets\DataObjects\ManifestData;
 use Domain\Quadlets\DataObjects\ManifestSetupStepData;
+use Domain\Quadlets\DataObjects\QuadletSourceData;
 use Domain\Quadlets\DataObjects\VolumeFolderData;
+use Illuminate\Support\Facades\File;
+use Symfony\Component\Finder\SplFileInfo;
 
 /**
  * The containers a manifest names, by their Quadlet's name, for its steps, suspend and routes.
@@ -50,6 +53,19 @@ it('asks for the folder of the development checkout, and moves the build with it
             'pods-dev-source.volume.d/folder.local.conf' => "# Written by Pods: the folder chosen for pods-dev-source when installing.\n[Volume]\nDevice=%h/code/pods\n",
             'pods-dev.build.d/folder.local.conf' => "# Written by Pods: the folder chosen for pods-dev-source when installing.\n[Build]\nSetWorkingDirectory=%h/code/pods\nFile=%h/code/pods/containers/runtimes/development/Containerfile\nIgnoreFile=%h/code/pods/containers/runtimes/development/dockerignore\n",
         ]);
+});
+
+it('installs only the proxy\'s own units from its folder, not the development drop-in', function () {
+    $directory = base_path('containers/proxy');
+    $files = collect(File::allFiles($directory))
+        ->map(fn (SplFileInfo $file): array => ['name' => $file->getRelativePathname(), 'content' => $file->getContents()])
+        ->all();
+
+    expect(array_column(QuadletSourceData::fromLpod(['files' => $files])->quadletFiles(), 'name'))->toEqualCanonicalizing([
+        'pods-proxy.container',
+        'pods-proxy-config.volume',
+        'pods-proxy-data.volume',
+    ]);
 });
 
 it('offers the source directories that exist', function () {

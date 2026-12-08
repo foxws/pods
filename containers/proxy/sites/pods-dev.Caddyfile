@@ -1,7 +1,7 @@
 # The routes of Pods' development units (containers/quadlets/development)
 # for the Pods proxy. Copy this to ~/.config/pods-proxy/sites/, and set the
-# hostnames in the proxy's drop-in (pods-proxy.container.d/pods-dev.conf
-# next to this folder). They must match APP_URL, VITE_HMR_HOST and
+# hostnames in the proxy's drop-in
+# (containers/quadlets/development/pods-dev-proxy.conf). They must match APP_URL, VITE_HMR_HOST and
 # REVERB_HOST in your .env.
 
 {$PROXY_SCHEME:https}://{$PODS_DEV_HOST} {
