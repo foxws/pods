@@ -37,6 +37,7 @@ class ManifestData extends Data
      * @param  ManifestSuspendData|null  $suspend  the background containers that may pause when it's quiet
      * @param  list<ManifestTimerData>  $timers  the containers systemd timers start on a schedule, set up when it's installed
      * @param  list<ManifestVolumeData>  $volumes  the bind volumes whose folder on the host Pods asks for when installing
+     * @param  bool  $start  whether "Start after installing" is on when it is installed
      */
     public function __construct(
         public ?string $name,
@@ -57,6 +58,7 @@ class ManifestData extends Data
         public array $routes,
         public array $timers,
         public array $volumes,
+        public bool $start,
     ) {}
 
     /**
@@ -120,6 +122,7 @@ class ManifestData extends Data
             routes: self::routes($manifest['routes'] ?? []),
             timers: self::timers($manifest['timers'] ?? []),
             volumes: self::volumes($manifest['volumes'] ?? []),
+            start: (bool) ($manifest['start'] ?? true),
         );
     }
 
@@ -268,6 +271,7 @@ class ManifestData extends Data
             'website' => ['nullable', 'string', 'max:2048', 'url:https,http'],
             'repository' => ['nullable', 'string', 'max:2048', 'url:https,http'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'start' => ['nullable', 'boolean'],
             'sources' => ['nullable', 'array', 'max:20'],
             'sources.*' => ['array'],
             'sources.*.path' => ['required', 'string', 'max:255', 'regex:#^[A-Za-z0-9._-][A-Za-z0-9._/-]*$#', 'not_regex:#\.\.#'],

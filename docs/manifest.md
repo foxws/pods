@@ -26,6 +26,7 @@ category: Media
 website: https://hello.example.com
 repository: https://github.com/example/hello # its source code
 notes: Shown before installing.
+start: false # turn off "Start after installing" by default, for an application to set up first
 
 sources: # Quadlet directories to choose from, relative to this pods.yml
     production:

@@ -667,6 +667,23 @@ it('still reads a pods.yml from Pods 1.x, without its on-demand settings', funct
         ->assertJsonPath('data.manifest_error', null);
 });
 
+it('reads whether a pods.yml has it start after installing', function (string $manifest, ?bool $start, ?string $error) {
+    fakeLpod()->respond('quadlet fetch *', new HostResult(0, json_encode([...json_decode(lpodFixture('quadlet-fetch'), true), 'manifest' => $manifest]), ''));
+
+    $this->actingAs($this->owner)
+        ->postJson(action(QuadletFetchController::class, $this->environment), [
+            'repository' => 'https://github.com/foxws/quadlets',
+            'reference' => 'main',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.manifest.start', $start)
+        ->assertJsonPath('data.manifest_error', fn (?string $message) => $error === null ? $message === null : str_contains((string) $message, $error));
+})->with([
+    'by default' => ["name: shop\n", true, null],
+    'not started' => ["start: false\n", false, null],
+    'not a boolean' => ["start: later\n", null, 'start'],
+]);
+
 it('refuses a pods.yml with a suspend block lpod would refuse', function (string $suspend, string $error) {
     fakeLpod()->respond('quadlet fetch *', new HostResult(0, json_encode([...json_decode(lpodFixture('quadlet-fetch'), true), 'manifest' => "suspend:\n{$suspend}"]), ''));
 
