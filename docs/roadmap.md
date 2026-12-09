@@ -43,8 +43,7 @@ Suspend replaces on-demand (foxws/pods#135). Still open:
 1. **Backups.** `backups` lists the volumes to leave out of "export every volume", and a dump and restore command for a database, run instead of exporting its volume. See [Volume backups and restores](#volume-backups-and-restores).
 2. **Linking to Git.** Pick the source from the repository's `pods.yml` in the "Link to Git" dialog, as the install page does, instead of typing its path.
 3. **Timers.** Edit a timer's schedule on the application page, as a local drop-in (`APP-NAME.timer.d/schedule.local.conf`), so it's kept over updates. `lpod APP files` only lists Quadlets, and a timer is a plain systemd unit, so lpod has to list and write timer drop-ins too.
-4. **Options.** `options` names optional drop-ins that the repository ships next to its Quadlets, such as a `hardened.conf` (read-only root, no new privileges, capabilities dropped) or a `host-network.conf`. The install page shows each option as a switch, with its label and description, and installs only the drop-ins of the chosen ones. Pods keeps the choices with the installation, so an update installs the same set, and the application page can change them later. Pods doesn't write hardening or network flags of its own: what's safe depends on the application.
-5. **Not starting on install.** `start: false` sets the default of the install page's "Start" switch, for an application that needs setting up before its first start.
+4. **Optional drop-ins.** A repository can ship drop-ins, which are always installed, and the drop-in dialog has templates for hardening and the host network. If a repository needs drop-ins that are off unless chosen at install, `options` can name them, with a switch each on the install page.
 
 ## Drop-ins
 

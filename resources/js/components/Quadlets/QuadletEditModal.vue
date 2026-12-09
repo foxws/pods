@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import QuadletCheckStatus from '@/components/Quadlets/QuadletCheckStatus.vue'
+import QuadletDocsLink from '@/components/Quadlets/QuadletDocsLink.vue'
 import QuadletHostAccess from '@/components/Quadlets/QuadletHostAccess.vue'
 import FormModal from '@/components/Ui/FormModal.vue'
 import { useQuadletCheck, useQuadletInstall } from '@/composables/quadlets'
@@ -71,6 +72,13 @@ const onSubmit = (close: () => void): void => {
           label="Content"
           :error="contentError"
         >
+          <template #hint>
+            <QuadletDocsLink
+              v-if="file"
+              :environment="environment"
+              :name="file.name"
+            />
+          </template>
           <UTextarea
             v-model="content"
             :rows="18"
