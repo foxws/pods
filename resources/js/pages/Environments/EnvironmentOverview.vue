@@ -150,6 +150,18 @@ const describe = (item: AttentionItem): AttentionView => {
     }
   }
 
+  if (item.kind === 'restarting') {
+    return {
+      key: `restarting-${item.application}`,
+      icon: 'i-lucide-rotate-ccw',
+      color: 'text-warning',
+      title: `${item.application} restarted ${item.restarts}×`,
+      description:
+        'systemd restarted it by itself since it was last started by hand. This may indicate a problem: check its logs.',
+      action: { label: 'View', to: show.url([props.environment.id, item.application]) },
+    }
+  }
+
   if (item.kind === 'image-updates') {
     return {
       key: 'image-updates',
@@ -180,6 +192,7 @@ const podmanLine = computed(() =>
     props.environment.podman ? `Podman ${props.environment.podman}` : null,
     props.environment.scope,
     stats.value?.network_backend,
+    stats.value?.selinux ? `SELinux ${stats.value.selinux}` : null,
   ]
     .filter(Boolean)
     .join(' · '),

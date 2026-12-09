@@ -1,5 +1,5 @@
 import type { ContainerStatsData } from '@/types'
-import { ratePerSecond } from '@/utils/containers'
+import { isNearMemoryLimit, ratePerSecond } from '@/utils/containers'
 import { expect, test } from 'vite-plus/test'
 
 const sample = (net_in: number | null, sampled_at: string | null): ContainerStatsData => ({
@@ -28,4 +28,11 @@ test('has no rate without two samples that have the counter and time apart', () 
   expect(ratePerSecond(sample(100, '2026-11-20T10:00:05Z'), null, 'net_in')).toBeNull()
   expect(ratePerSecond(sample(100, '2026-11-20T10:00:05Z'), sample(null, '2026-11-20T10:00:00Z'), 'net_in')).toBeNull()
   expect(ratePerSecond(sample(100, '2026-11-20T10:00:05Z'), sample(50, '2026-11-20T10:00:05Z'), 'net_in')).toBeNull()
+})
+
+test('warns at 90% of a memory limit, and never without one', () => {
+  expect(isNearMemoryLimit({ memory: 950, memory_limit: 1000 })).toBe(true)
+  expect(isNearMemoryLimit({ memory: 800, memory_limit: 1000 })).toBe(false)
+  expect(isNearMemoryLimit({ memory: 4_000, memory_limit: null })).toBe(false)
+  expect(isNearMemoryLimit({ memory: null, memory_limit: 1000 })).toBe(false)
 })

@@ -4,6 +4,7 @@ import ImageUpdateController from '@/actions/Modules/Web/Images/Controllers/Imag
 import ApplicationForceStopModal from '@/components/Applications/ApplicationForceStopModal.vue'
 import ApplicationRemoveModal from '@/components/Applications/ApplicationRemoveModal.vue'
 import { index as secretsIndex } from '@/actions/Modules/Web/Secrets/Controllers/SecretController'
+import RestartsBadge from '@/components/Applications/RestartsBadge.vue'
 import SourceUpdateBadge from '@/components/Applications/SourceUpdateBadge.vue'
 import UnitStatusBadge from '@/components/Applications/UnitStatusBadge.vue'
 import HostError from '@/components/Environments/HostError.vue'
@@ -26,7 +27,7 @@ import type {
 } from '@/types'
 import { describeApplication, describeUnits, quadletName } from '@/utils/application'
 import { missingSecretIn } from '@/utils/attention'
-import { formatBytes, formatPort, formatRelative, percentOf } from '@/utils/format'
+import { formatBytes, formatPercent, formatPort, formatRelative, percentOf } from '@/utils/format'
 import { applicationsWithUpdates } from '@/utils/images'
 import type { SortableColumn } from '@/utils/sorting'
 import { isTransitioning } from '@/utils/status'
@@ -67,6 +68,7 @@ const sortable: SortableColumn<ApplicationData>[] = [
   { column: 'name', label: 'Application', value: (row) => row.name },
   { column: 'status', label: 'Status', value: (row) => row.status },
   { column: 'image', label: 'Image', value: (row) => row.image },
+  { column: 'cpu', label: 'CPU', value: (row) => row.cpu, descendingFirst: true },
   { column: 'memory', label: 'Memory', value: (row) => row.memory, descendingFirst: true },
 ]
 
@@ -181,6 +183,7 @@ const columns: TableColumn<ApplicationData>[] = [
   { id: 'units', header: 'Units' },
   { accessorKey: 'image', header: 'Image' },
   { accessorKey: 'ports', header: 'Ports' },
+  { accessorKey: 'cpu', header: 'CPU' },
   { accessorKey: 'memory', header: 'Memory' },
   { id: 'actions', header: '' },
 ]
@@ -364,7 +367,10 @@ const columns: TableColumn<ApplicationData>[] = [
               </span>
               <span class="truncate text-xs text-muted">{{ describeApplication(application) }}</span>
             </span>
-            <UnitStatusBadge :status="application.status" />
+            <span class="flex shrink-0 items-center gap-1.5">
+              <RestartsBadge :restarts="application.restarts" />
+              <UnitStatusBadge :status="application.status" />
+            </span>
           </Link>
         </li>
 
@@ -429,7 +435,10 @@ const columns: TableColumn<ApplicationData>[] = [
         </template>
 
         <template #status-cell="{ row }">
-          <UnitStatusBadge :status="row.original.status" />
+          <span class="flex items-center gap-1.5">
+            <UnitStatusBadge :status="row.original.status" />
+            <RestartsBadge :restarts="row.original.restarts" />
+          </span>
         </template>
 
         <template #units-cell="{ row }">
@@ -450,6 +459,10 @@ const columns: TableColumn<ApplicationData>[] = [
 
         <template #ports-cell="{ row }">
           <span class="text-muted">{{ row.original.ports.map(formatPort).join(', ') || 'host network' }}</span>
+        </template>
+
+        <template #cpu-cell="{ row }">
+          <span class="text-muted">{{ formatPercent(row.original.cpu) }}</span>
         </template>
 
         <template #memory-cell="{ row }">

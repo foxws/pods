@@ -43,6 +43,7 @@ it('shows the host, its applications, its secrets and the recent events', functi
                 ->where('host.data.swap_total', 8589934592)
                 ->where('host.data.os', 'Fedora Linux 45')
                 ->where('host.data.linger', true)
+                ->where('host.data.selinux', 'enforcing')
                 ->where('host.data.units_failed', 1)
                 ->has('applications.data', 6)
                 ->where('secrets.data.5.name', 'ha-mqtt-password')
@@ -113,6 +114,7 @@ it('leaves the system details empty for an lpod that does not report them', func
             ->where('host.data.swap_total', null)
             ->where('host.data.os', null)
             ->where('host.data.linger', null)
+            ->where('host.data.selinux', null)
             ->where('host.data.units_active', null)
             ->where('host.data.auto_update_enabled', false)));
 });

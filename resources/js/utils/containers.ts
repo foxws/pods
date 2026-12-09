@@ -59,3 +59,12 @@ export function ratePerSecond(
 
   return seconds > 0 ? Math.max(0, (now - before) / seconds) : null
 }
+
+/**
+ * Whether a container uses 90% or more of its memory limit, so the kernel may soon kill it for running out.
+ */
+export function isNearMemoryLimit(container: Pick<HostContainerData, 'memory' | 'memory_limit'>): boolean {
+  return (
+    container.memory !== null && container.memory_limit !== null && container.memory >= container.memory_limit * 0.9
+  )
+}

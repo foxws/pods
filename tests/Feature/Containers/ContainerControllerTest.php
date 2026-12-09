@@ -26,6 +26,8 @@ it('lists every container, including ones no quadlet manages', function () {
             ->loadDeferredProps(fn ($reload) => $reload
                 ->has('containers.data', 6)
                 ->where('containers.data.0.application', 'immich')
+                ->where('containers.data.0.memory_limit', 4294967296)
+                ->where('containers.data.1.memory_limit', null)
                 ->where('containers.data.3.exit_code', 125)
                 ->where('containers.data.5.name', 'reverent_hopper')
                 ->where('containers.data.5.quadlet', null)

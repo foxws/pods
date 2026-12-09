@@ -4,6 +4,7 @@ import { applicationsWithUpdates } from '@/utils/images'
 export type AttentionItem =
   | { kind: 'failed'; application: string; detail: string; missingSecret: string | null }
   | { kind: 'missing-secret'; secret: string; usedBy: string[] }
+  | { kind: 'restarting'; application: string; restarts: number }
   | { kind: 'image-updates'; applications: string[] }
   | { kind: 'unused-secret'; secret: string }
 
@@ -12,7 +13,8 @@ export function missingSecretIn(error: string | null): string | null {
 }
 
 /**
- * What an owner should look at first: failed applications and missing secrets, then image updates and unused secrets.
+ * What an owner should look at first: failed applications and missing secrets, then applications systemd keeps
+ * restarting, image updates and unused secrets.
  */
 export function attentionItems(
   applications: ApplicationData[],
@@ -34,6 +36,13 @@ export function attentionItems(
     ...secrets
       .filter((secret) => secret.missing && !explained.has(secret.name))
       .map<AttentionItem>((secret) => ({ kind: 'missing-secret', secret: secret.name, usedBy: secret.used_by })),
+    ...applications
+      .filter((application) => application.status !== 'failed' && (application.restarts ?? 0) > 0)
+      .map<AttentionItem>((application) => ({
+        kind: 'restarting',
+        application: application.name,
+        restarts: application.restarts ?? 0,
+      })),
     ...(updated.length ? [{ kind: 'image-updates', applications: updated } as const] : []),
     ...secrets
       .filter((secret) => !secret.missing && secret.used_by.length === 0)

@@ -12,6 +12,7 @@ class HostStatsData extends Data
 {
     /**
      * @param  list<float>|null  $cpu_load  The 1, 5 and 15 minute load averages.
+     * @param  string|null  $selinux  enforcing, permissive or disabled
      */
     public function __construct(
         public int $cpu_cores,
@@ -34,6 +35,7 @@ class HostStatsData extends Data
         public ?string $network_backend,
         public ?string $quadlet_dir,
         public ?bool $linger,
+        public ?string $selinux,
         public ?int $units_active,
         public ?int $units_failed,
     ) {}
@@ -66,6 +68,7 @@ class HostStatsData extends Data
             network_backend: data_get($payload, 'system.network_backend'),
             quadlet_dir: data_get($payload, 'system.quadlet_dir'),
             linger: is_bool($linger = data_get($payload, 'system.linger')) ? $linger : null,
+            selinux: is_string($selinux = data_get($payload, 'system.selinux')) ? $selinux : null,
             units_active: self::nullableInt(data_get($payload, 'units.active')),
             units_failed: self::nullableInt(data_get($payload, 'units.failed')),
         );

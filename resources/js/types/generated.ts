@@ -10,6 +10,8 @@ export type ApplicationData = {
   containers: number
   ports: string[]
   memory: number | null
+  cpu: number | null
+  restarts: number | null
   auto_update: string | null
   description: string | null
   url: string | null
@@ -152,6 +154,7 @@ export type HostContainerData = {
   ports: string[]
   cpu: number | null
   memory: number | null
+  memory_limit: number | null
   started_at: string | null
 }
 export type HostEventData = {
@@ -197,6 +200,7 @@ export type HostStatsData = {
   network_backend: string | null
   quadlet_dir: string | null
   linger: boolean | null
+  selinux: string | null
   units_active: number | null
   units_failed: number | null
 }
