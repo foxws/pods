@@ -39,6 +39,14 @@ enum UnitStatus: string implements Enumerable
         };
     }
 
+    /**
+     * Whether the unit runs or is on its way up, so a change that stops it should start it again afterwards.
+     */
+    public function isActive(): bool
+    {
+        return in_array($this, [self::Running, self::Activating, self::Reloading], true);
+    }
+
     public function isTransitioning(): bool
     {
         return in_array($this, [self::Activating, self::Deactivating, self::Reloading], true);

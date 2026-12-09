@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Domain\Applications\Actions;
 
 use Domain\Applications\DataObjects\QuadletFileData;
-use Domain\Applications\Enums\UnitStatus;
 use Domain\Applications\Exceptions\CannotMoveVolumeFolderException;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\DataObjects\VolumeFolderData;
@@ -57,7 +56,7 @@ class MoveVolumeFolder
         }
 
         $removable = array_values(array_intersect($removable, array_column($files, 'name')));
-        $wasRunning = in_array($this->lpod->application($environment, $application)->application->status, [UnitStatus::Running, UnitStatus::Activating, UnitStatus::Reloading], true);
+        $wasRunning = $this->lpod->application($environment, $application)->application->status->isActive();
 
         $this->lpod->stopAndWait($environment, $application);
 

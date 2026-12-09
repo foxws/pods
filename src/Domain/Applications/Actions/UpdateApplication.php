@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Applications\Actions;
 
+use Domain\Applications\DataObjects\ApplicationUpdateData;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Applications\Exceptions\CannotUpdateApplicationException;
 use Domain\Applications\Models\Installation;
@@ -27,7 +28,8 @@ class UpdateApplication
      * over its files. The new files are checked first, and need no secret the host lacks, so a refused
      * update leaves the application running. Their images are pulled next, while it still runs, so a
      * tag that moved (such as latest) starts on its newest image. Running units only pick up new files
-     * when they start, so every unit stops before the install starts them again.
+     * when they start, so every unit stops before the install starts them again. That is only when the
+     * application ran before the update: a stopped or failed one gets its new files and stays stopped.
      *
      * Files on the host the tag no longer has are removed when asked, before the install starts the
      * units again, but only the ones Pods installed: a drop-in added on the host stays. The files
@@ -38,12 +40,12 @@ class UpdateApplication
      * The timers of the new pods.yml replace the old ones. The update is done by then, so a host that
      * refuses them gives the reason instead of failing it.
      *
-     * @return array{removed: list<string>, kept: list<string>, timers_error: ?string} the application's files the tag doesn't have, and why its timers weren't set up
+     * The result says what the update did with the files the tag no longer has, its timers and its units.
      *
      * @throws CannotUpdateApplicationException
      * @throws LpodException
      */
-    public function __invoke(Installation $installation, string $tag, bool $removeOldFiles = true): array
+    public function __invoke(Installation $installation, string $tag, bool $removeOldFiles = true): ApplicationUpdateData
     {
         $environment = $installation->environment;
         $application = $installation->application;
@@ -84,11 +86,13 @@ class UpdateApplication
         $leftOver = array_values(array_diff($this->installedFileNames($installation), array_column($files, 'name')));
         $removable = $removeOldFiles ? array_values(array_intersect($leftOver, array_keys($installation->checksums))) : [];
 
+        $wasRunning = $this->lpod->application($environment, $application)->application->status->isActive();
+
         $this->lpod->stopAndWait($environment, $application);
 
         $removed = $removable !== [] ? $this->lpod->removeFiles($environment, $application, $removable) : [];
 
-        ($this->installQuadlets)($environment, $application, $files, start: true, replace: true, source: [
+        ($this->installQuadlets)($environment, $application, $files, start: $wasRunning, replace: true, source: [
             'repository' => $installation->repository,
             'reference' => $tag,
             'path' => $path,
@@ -107,7 +111,16 @@ class UpdateApplication
             $timersError = $exception->getMessage();
         }
 
-        return ['removed' => $removed, 'kept' => array_values(array_diff($leftOver, $removed)), 'timers_error' => $timersError];
+        return new ApplicationUpdateData(
+            application: $application,
+            tag: $tag,
+            commit: $installation->commit,
+            removed: $removed,
+            kept: array_values(array_diff($leftOver, $removed)),
+            timers_error: $timersError,
+            started: $wasRunning,
+            update_steps: $updatedFrom !== null ? ($installation->manifest()->after_update ?? []) : [],
+        );
     }
 
     /**

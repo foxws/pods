@@ -9,7 +9,6 @@ use Domain\Applications\Actions\UpdateApplication;
 use Domain\Applications\Exceptions\CannotUpdateApplicationException;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\DataObjects\GitTagData;
-use Domain\Quadlets\DataObjects\ManifestSetupStepData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -56,31 +55,14 @@ class ApplicationUpdateController implements HasMiddleware
                 ['tag.in' => __('Pick one of the newer tags of the repository.')],
             );
 
-            $oldFiles = $updateApplication($installation, $request->string('tag')->toString(), $request->boolean('remove_old_files', true));
+            $update = $updateApplication($installation, $request->string('tag')->toString(), $request->boolean('remove_old_files', true));
         } catch (CannotUpdateApplicationException|LpodException $exception) {
             toast(title: __(':application not updated', ['application' => $application]), description: $exception->getMessage(), type: 'error');
 
             return back();
         }
 
-        $tag = $request->string('tag')->toString();
-        $commit = $installation->refresh()->commit;
-        $updateSteps = $installation->updated_from !== null ? ($installation->manifest()->after_update ?? []) : [];
-
-        toast(
-            title: GitTagData::versionOf($tag) === null && $commit !== null
-                ? __(':application is at :branch (:commit)', ['application' => $application, 'branch' => $tag, 'commit' => $commit])
-                : __(':application is at :tag', ['application' => $application, 'tag' => $tag]),
-            description: collect([
-                __('Its units are starting with the new files.'),
-                $oldFiles['removed'] !== [] ? __('Removed what :tag no longer has: :files.', ['tag' => $tag, 'files' => implode(', ', $oldFiles['removed'])]) : null,
-                $oldFiles['kept'] !== [] ? __('These files aren\'t in :tag and stay on the host: :files.', ['tag' => $tag, 'files' => implode(', ', $oldFiles['kept'])]) : null,
-                $oldFiles['timers_error'] !== null ? __('Its timers weren\'t set up: :error', ['error' => $oldFiles['timers_error']]) : null,
-                $updateSteps !== []
-                    ? __('Finish the update on its page: :steps.', ['steps' => implode(', ', array_map(fn (ManifestSetupStepData $step): string => $step->label, $updateSteps))])
-                    : __('Run its setup steps again if the release needs it.'),
-            ])->filter()->implode(' '),
-        );
+        toast(title: $update->title(), description: $update->summary());
 
         return back();
     }
