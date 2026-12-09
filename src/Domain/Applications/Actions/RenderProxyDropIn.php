@@ -53,7 +53,7 @@ class RenderProxyDropIn
             "Volume=%h/{$visits}:".RenderProxySite::VisitsFolder.':rw,z',
             '',
             '[Service]',
-            "ExecStartPre=/usr/bin/mkdir -p %h/{$visits}",
+            "ExecStartPre=/usr/bin/env mkdir -p %h/{$visits}",
         ];
 
         return implode("\n", $lines)."\n";

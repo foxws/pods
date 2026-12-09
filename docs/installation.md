@@ -86,6 +86,30 @@ podman exec --user docker systemd-pods php artisan pods:verify
 podman exec --user docker systemd-pods php artisan pods:sync
 ```
 
+### NixOS (best effort)
+
+Pods and lpod should run on NixOS 26.11 or newer, whose Podman is version 6, but nobody has tried it yet. Please report what you find. Set up the host in `configuration.nix`, not with Home Manager, since Podman's setuid helpers, subordinate IDs, lingering and sshd are system settings:
+
+```nix
+{ pkgs, ... }: {
+    # Podman, its rootless helpers, catatonit and Quadlet's generator.
+    virtualisation.podman.enable = true;
+
+    users.users.youruser = {
+        isNormalUser = true;
+        linger = true; # runs the user's services without a login
+        autoSubUidGidRange = true; # subordinate IDs for rootless containers
+    };
+
+    services.openssh.enable = true;
+    environment.systemPackages = [ pkgs.curl pkgs.git ];
+}
+```
+
+After `nixos-rebuild switch`, run `install.sh` as that user, as above. It puts lpod in `~/.local/bin`, and lpod and Pods write the Quadlets to `~/.config/containers/systemd`, which NixOS leaves alone. Where `lpod doctor` suggests `usermod` or `loginctl`, change `configuration.nix` instead.
+
+Pods installs, updates and removes Quadlets at run time. Don't let Nix write into `~/.config/containers/systemd` as well: [quadlet-nix](https://github.com/SEIAROTg/quadlet-nix) and Home Manager put read-only links there, which Pods can't update or remove, and `nixos-rebuild` would undo what Pods changed. Rootful quadlet-nix units (in `/etc/containers/systemd`) can run next to Pods' rootless ones. Keep rootless ones for another user than the one Pods manages, which also keeps Pods away from your own files ([lpod's isolation advice](https://github.com/foxws/lpod/blob/main/docs/configuration.md#isolating-lpod)).
+
 ### Workers and memory
 
 Pods' web server is Laravel Octane on FrankenPHP. Each worker keeps a booted copy of Pods in memory and serves one request at a time. FrankenPHP's own default starts two per CPU core, so Pods starts 4: enough for a page to load its parts in parallel, at a fraction of the memory on a host with many cores.
