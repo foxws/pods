@@ -22,7 +22,7 @@ const url = computed(() => quadletDocsUrl(props.name, quadletTypes.value, props.
     target="_blank"
     class="inline-flex items-center gap-1 text-xs hover:underline"
   >
-    Keys in Podman's docs
+    Podman's docs
     <UIcon
       name="i-lucide-external-link"
       class="size-3"
