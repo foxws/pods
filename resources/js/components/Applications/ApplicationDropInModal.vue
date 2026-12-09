@@ -38,7 +38,11 @@ const presetItems = computed(() => [
   ...presets.value.map(({ label, value, description }) => ({ label, value, description })),
 ])
 
-const defaultBaseName = computed(() => (preset.value === noPreset ? 'override' : preset.value))
+const defaultBaseName = computed(() => {
+  const match = presets.value.find((option) => option.value === preset.value)
+
+  return match ? (match.name ?? match.value) : 'override'
+})
 
 const name = computed(() =>
   props.file ? props.file.name : localDropInName(quadlet.value, baseName.value.trim() || defaultBaseName.value),

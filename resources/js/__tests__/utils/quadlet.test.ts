@@ -1,6 +1,7 @@
 import {
   isRoutesDropIn,
   describeQuadlet,
+  dropInPresets,
   dropInPresetsFor,
   dropInQuadlet,
   dropInTemplate,
@@ -201,8 +202,14 @@ test('offers only the presets that fit a Quadlet, and starts a drop-in with the 
     'resources',
     'lifecycle',
     'volumes',
+    'start-at-boot',
+    'manual-start',
   ])
-  expect(dropInPresetsFor('hello.pod', quadletTypes).map((preset) => preset.value)).toEqual(['lifecycle'])
+  expect(dropInPresetsFor('hello.pod', quadletTypes).map((preset) => preset.value)).toEqual([
+    'lifecycle',
+    'start-at-boot',
+    'manual-start',
+  ])
   expect(dropInPresetsFor('hello.volume', quadletTypes)).toEqual([])
 
   expect(dropInTemplate('hello.container', quadletTypes, 'resources')).toContain('MemoryMax=1G')
@@ -224,4 +231,14 @@ test("counts the drop-ins Pods writes for the proxy's routes as managed, and tel
   expect(isLpodDropIn('pods-proxy.container.d/pods-routes-hello.conf')).toBe(true)
   expect(isRoutesDropIn('pods-proxy.container.d/pods-routes-hello.conf')).toBe(true)
   expect(isRoutesDropIn('hello.container.d/lpod-ondemand.conf')).toBe(false)
+})
+
+test('turns start at boot on or off in one drop-in, the off one with an empty WantedBy=', () => {
+  expect(dropInTemplate('hello.container', quadletTypes, 'start-at-boot')).toContain('\nWantedBy=default.target\n')
+  expect(dropInTemplate('hello.pod', quadletTypes, 'manual-start').endsWith('\nWantedBy=\n')).toBe(true)
+  expect(
+    dropInPresets
+      .filter((preset) => ['start-at-boot', 'manual-start'].includes(preset.value))
+      .map((preset) => preset.name ?? preset.value),
+  ).toEqual(['start', 'start'])
 })

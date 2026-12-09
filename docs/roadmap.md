@@ -56,7 +56,6 @@ The application page adds, edits and removes drop-ins (see [Getting started](get
 ## Starting and stopping
 
 - **Updates keep a stopped application stopped.** An update starts the application's units after installing them, even when they were stopped before. It should only start the ones that were running.
-- **Start at boot.** A switch on the application page, for an application to start by hand only. `[Install] WantedBy=` comes from the repository's Quadlet, and it isn't clear yet whether a drop-in can clear it. If not, lpod needs a command that turns the generated unit's start at boot on and off.
 
 ## Container stats in lists
 
