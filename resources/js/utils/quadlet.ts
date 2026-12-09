@@ -43,19 +43,6 @@ export function valueOf(content: string, key: string): string | null {
   return new RegExp(`^${key}=(.+)$`, 'm').exec(content)?.[1]?.trim() ?? null
 }
 
-export const quadletExtensions = [
-  'container',
-  'pod',
-  'volume',
-  'network',
-  'kube',
-  'image',
-  'build',
-  'env',
-  'yaml',
-  'yml',
-]
-
 /**
  * The repository manifest Pods reads when fetching from Git. It's never installed.
  */
@@ -69,24 +56,26 @@ const supportExtensions = ['env', 'yaml', 'yml']
 
 const extensionOf = (name: string): string => name.split('.').pop() ?? ''
 
-export function isQuadletFile(name: string): boolean {
-  return name !== manifestFile && (quadletExtensions.includes(extensionOf(name)) || isRepositoryDropIn(name))
+/**
+ * A file Pods installs: a Quadlet of one of the types, a file units use, or a repository's drop-in.
+ */
+export function isQuadletFile(name: string, types: QuadletTypeOption[]): boolean {
+  return (
+    name !== manifestFile &&
+    (typeOf(name, types) !== undefined ||
+      supportExtensions.includes(extensionOf(name)) ||
+      isRepositoryDropIn(name, types))
+  )
 }
 
 /**
  * A drop-in a repository ships next to one of its Quadlets (hello.container.d/memory.conf), which Pods
  * installs with it: not lpod's own, the proxy routes' or a local one, which belongs to the host.
  */
-export function isRepositoryDropIn(name: string): boolean {
+export function isRepositoryDropIn(name: string, types: QuadletTypeOption[]): boolean {
   const quadlet = dropInQuadlet(name)
 
-  return (
-    quadlet !== null &&
-    !supportExtensions.includes(extensionOf(quadlet)) &&
-    quadletExtensions.includes(extensionOf(quadlet)) &&
-    !isLpodDropIn(name) &&
-    !isLocalDropIn(name)
-  )
+  return quadlet !== null && typeOf(quadlet, types) !== undefined && !isLpodDropIn(name) && !isLocalDropIn(name)
 }
 
 /**
@@ -107,14 +96,11 @@ export function withTheirQuadlets(files: QuadletFile[]): QuadletFile[] {
  * The files to tick when they're fetched or uploaded: every unit and its drop-ins, and a YAML or
  * .env file only when one of those units refers to it by name.
  */
-export function selectedByDefault(files: QuadletFile[]): string[] {
-  const units = files.filter(
-    (file) =>
-      isQuadletFile(file.name) && !isRepositoryDropIn(file.name) && !supportExtensions.includes(extensionOf(file.name)),
-  )
+export function selectedByDefault(files: QuadletFile[], types: QuadletTypeOption[]): string[] {
+  const units = files.filter((file) => typeOf(file.name, types) !== undefined)
 
   return files
-    .filter((file) => isQuadletFile(file.name))
+    .filter((file) => isQuadletFile(file.name, types))
     .filter(
       (file) =>
         !supportExtensions.includes(extensionOf(file.name)) || units.some((unit) => unit.content.includes(file.name)),

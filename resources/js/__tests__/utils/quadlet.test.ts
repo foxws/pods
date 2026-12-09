@@ -55,36 +55,42 @@ test('gives the names of the referenced secrets', () => {
 })
 
 test('only accepts quadlet extensions', () => {
-  expect(isQuadletFile('nextcloud.pod')).toBe(true)
-  expect(isQuadletFile('README.md')).toBe(false)
-  expect(isQuadletFile('pods.yml')).toBe(false)
-  expect(isQuadletFile('nextcloud-app.container.d/memory.conf')).toBe(true)
-  expect(isQuadletFile('nextcloud-app.container.d/memory.local.conf')).toBe(false)
-  expect(isQuadletFile('nextcloud-app.container.d/lpod-secret-db.conf')).toBe(false)
-  expect(isQuadletFile('nextcloud.env.d/memory.conf')).toBe(false)
+  expect(isQuadletFile('nextcloud.pod', quadletTypes)).toBe(true)
+  expect(isQuadletFile('README.md', quadletTypes)).toBe(false)
+  expect(isQuadletFile('pods.yml', quadletTypes)).toBe(false)
+  expect(isQuadletFile('nextcloud-app.container.d/memory.conf', quadletTypes)).toBe(true)
+  expect(isQuadletFile('nextcloud-app.container.d/memory.local.conf', quadletTypes)).toBe(false)
+  expect(isQuadletFile('nextcloud-app.container.d/lpod-secret-db.conf', quadletTypes)).toBe(false)
+  expect(isQuadletFile('nextcloud.env.d/memory.conf', quadletTypes)).toBe(false)
 })
 
 test('only ticks the yaml and env files that a unit refers to', () => {
   expect(
-    selectedByDefault([
-      { name: 'app.kube', content: '[Kube]\nYaml=app.yaml\n' },
-      { name: 'app.yaml', content: 'kind: Pod\n' },
-      { name: 'web.container', content: '[Container]\nEnvironmentFile=web.env\n' },
-      { name: 'web.env', content: 'A=1\n' },
-      { name: 'pnpm-lock.yaml', content: 'lockfileVersion: 9\n' },
-      { name: 'other.env', content: 'B=2\n' },
-      { name: 'pods.yml', content: 'version: 1\n' },
-      { name: 'README.md', content: '# App\n' },
-    ]),
+    selectedByDefault(
+      [
+        { name: 'app.kube', content: '[Kube]\nYaml=app.yaml\n' },
+        { name: 'app.yaml', content: 'kind: Pod\n' },
+        { name: 'web.container', content: '[Container]\nEnvironmentFile=web.env\n' },
+        { name: 'web.env', content: 'A=1\n' },
+        { name: 'pnpm-lock.yaml', content: 'lockfileVersion: 9\n' },
+        { name: 'other.env', content: 'B=2\n' },
+        { name: 'pods.yml', content: 'version: 1\n' },
+        { name: 'README.md', content: '# App\n' },
+      ],
+      quadletTypes,
+    ),
   ).toEqual(['app.kube', 'app.yaml', 'web.container', 'web.env'])
 })
 
 test('ticks the drop-ins of a repository with their Quadlets', () => {
   expect(
-    selectedByDefault([
-      { name: 'web.container', content: '[Container]\n' },
-      { name: 'web.container.d/memory.conf', content: '[Container]\nMemory=1G\n' },
-    ]),
+    selectedByDefault(
+      [
+        { name: 'web.container', content: '[Container]\n' },
+        { name: 'web.container.d/memory.conf', content: '[Container]\nMemory=1G\n' },
+      ],
+      quadletTypes,
+    ),
   ).toEqual(['web.container', 'web.container.d/memory.conf'])
 })
 
