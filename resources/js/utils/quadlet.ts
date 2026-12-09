@@ -299,7 +299,7 @@ export const dropInPresets: DropInPreset[] = [
     value: 'logging',
     label: 'Logging',
     description: 'Limit what the journal keeps of this unit',
-    types: ['container', 'kube'],
+    types: ['container'],
     content: logging,
   },
   {
