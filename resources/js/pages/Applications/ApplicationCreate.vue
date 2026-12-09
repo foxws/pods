@@ -145,6 +145,7 @@ const fetchRepository = async (): Promise<void> => {
     }
     manifest.value = response.data.manifest
     manifestError.value = response.data.manifest_error
+    application.start = manifest.value?.start ?? true
     folders.value = response.data.folders
 
     for (const folder of folders.value) {
@@ -1132,7 +1133,11 @@ const serverErrors = computed(() =>
               <USwitch
                 v-model="application.start"
                 label="Start after installing"
-                description="Runs systemctl start for the new units."
+                :description="
+                  manifest?.start === false
+                    ? 'Off by default: its pods.yml asks to set it up before it starts.'
+                    : 'Runs systemctl start for the new units.'
+                "
               />
               <USwitch
                 v-model="application.replace"

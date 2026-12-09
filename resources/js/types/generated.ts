@@ -297,6 +297,7 @@ export type ManifestData = {
   routes: ManifestRouteData[]
   timers: ManifestTimerData[]
   volumes: ManifestVolumeData[]
+  start: boolean
 }
 export type ManifestRouteData = {
   role: string
