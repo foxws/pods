@@ -8,7 +8,7 @@ defineProps<{
 <template>
   <UTooltip
     v-if="restarts"
-    :text="`systemd restarted it ${restarts} ${restarts === 1 ? 'time' : 'times'} by itself since it was last started by hand. Its logs say why.`"
+    :text="`systemd restarted it ${restarts} ${restarts === 1 ? 'time' : 'times'} by itself since it was last started by hand. This may indicate a problem: check its logs.`"
   >
     <UBadge
       color="warning"
