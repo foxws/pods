@@ -375,7 +375,10 @@ it('checks files with a dry run and gives the result as json', function () {
             'valid' => true,
             'errors' => [],
             'units' => ['uptime-kuma.service'],
-            'host_access' => [['file' => 'uptime-kuma.container', 'kind' => 'bind', 'key' => 'Volume', 'value' => '%h/uptime-kuma:/app/data:Z']],
+            'host_access' => [
+                ['file' => 'uptime-kuma.container', 'kind' => 'bind', 'key' => 'Volume', 'value' => '%h/uptime-kuma:/app/data:Z'],
+                ['file' => 'uptime-kuma.container', 'kind' => 'device', 'key' => 'AddDevice', 'value' => '/dev/dri'],
+            ],
         ], 'error' => null]);
 
     $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments === ['quadlet', 'check', '--stdin', '--json']

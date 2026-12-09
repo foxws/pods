@@ -15,6 +15,7 @@ class HostContainerData extends Data
 {
     /**
      * @param  list<string>  $ports
+     * @param  int|null  $memory_limit  the lower of its own Memory= and its unit's MemoryMax=, in bytes, or null without a limit
      */
     public function __construct(
         public string $id,
@@ -30,6 +31,7 @@ class HostContainerData extends Data
         public array $ports,
         public ?float $cpu,
         public ?int $memory,
+        public ?int $memory_limit,
         public ?string $started_at,
     ) {}
 
@@ -52,6 +54,7 @@ class HostContainerData extends Data
             ports: array_values(array_map(strval(...), $payload['ports'] ?? [])),
             cpu: isset($payload['cpu']) ? (float) $payload['cpu'] : null,
             memory: isset($payload['memory']) ? (int) $payload['memory'] : null,
+            memory_limit: isset($payload['memory_limit']) ? (int) $payload['memory_limit'] : null,
             started_at: $payload['started_at'] ?? null,
         );
     }

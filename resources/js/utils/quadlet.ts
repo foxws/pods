@@ -416,6 +416,7 @@ const hostAccessKinds: Record<string, string> = {
   podman_args: 'Podman arguments',
   kube: 'Kubernetes YAML',
   build: 'Build context',
+  device: 'Host device',
 }
 
 /**

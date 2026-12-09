@@ -13,6 +13,8 @@ class ApplicationData extends Data
 {
     /**
      * @param  list<string>  $ports
+     * @param  float|null  $cpu  the CPU its running containers use, in percent of one core, so it can go over 100
+     * @param  int|null  $restarts  the times systemd restarted its units by itself since they were last started by hand
      */
     public function __construct(
         public string $name,
@@ -26,6 +28,8 @@ class ApplicationData extends Data
         public int $containers,
         public array $ports,
         public ?int $memory,
+        public ?float $cpu,
+        public ?int $restarts,
         public ?string $auto_update,
         public ?string $description,
         public ?string $url,
@@ -75,6 +79,8 @@ class ApplicationData extends Data
             containers: (int) ($payload['containers'] ?? 0),
             ports: array_values(array_map(strval(...), $payload['ports'] ?? [])),
             memory: isset($payload['memory']) ? (int) $payload['memory'] : null,
+            cpu: isset($payload['cpu']) ? (float) $payload['cpu'] : null,
+            restarts: isset($payload['restarts']) ? (int) $payload['restarts'] : null,
             auto_update: $payload['auto_update'] ?? null,
             description: $labels['io.foxws.pods.description'] ?? null,
             url: $labels['io.foxws.pods.url'] ?? null,

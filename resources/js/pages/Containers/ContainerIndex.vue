@@ -16,7 +16,7 @@ import { useHostPolling } from '@/composables/applications'
 import { useHostAction } from '@/composables/hostActions'
 import type { ContainerOperation, EnvironmentData, HostContainerData, HostProperty, HostStatsData } from '@/types'
 import { pluralize } from '@/utils/application'
-import { containerState, shortImage } from '@/utils/containers'
+import { containerState, isNearMemoryLimit, shortImage } from '@/utils/containers'
 import { formatBytes, formatPercent, formatPort, formatUptime } from '@/utils/format'
 import { Head, Link } from '@inertiajs/vue3'
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
@@ -256,7 +256,15 @@ const searchText = (container: HostContainerData): string =>
         </template>
 
         <template #memory-cell="{ row }">
-          <span class="text-muted">{{ formatBytes(row.original.memory) }}</span>
+          <span class="flex flex-col">
+            <span class="text-muted">{{ formatBytes(row.original.memory) }}</span>
+            <span
+              v-if="row.original.memory_limit !== null"
+              class="text-xs"
+              :class="isNearMemoryLimit(row.original) ? 'text-warning' : 'text-dimmed'"
+              >of {{ formatBytes(row.original.memory_limit) }}</span
+            >
+          </span>
         </template>
 
         <template #started_at-cell="{ row }">

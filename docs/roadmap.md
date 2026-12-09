@@ -52,13 +52,9 @@ The application page adds, edits and removes drop-ins (see [Getting started](get
 1. **Check before saving.** The Quadlet editor shows the generator's check as you type, but the drop-in dialog can't: `lpod quadlet check` only takes plain file names. It should also take `QUADLET.d/FILE.conf` and check it against the installed Quadlet, so a wrong section or a typo shows up before the restart. The same goes for a repository's drop-ins, which the install page and updates check the Quadlets without, and whose host access isn't listed yet.
 2. **Suspend suggestions.** `SuggestSuspendSettings` leaves every drop-in out, so a queue worker started from a local drop-in isn't suggested. It should read `*.local.conf` and only leave out lpod's own.
 
-## CPU in the applications list
-
-The applications list shows each application's memory, but not its CPU. lpod adds up the memory of an application's running containers in `apps --json`, and should add up their CPU the same way, as `cpu`. Then the list gets a sortable CPU column next to Memory.
-
 ## SELinux
 
-The container builder doesn't label bind mounts, so on a host with SELinux enforcing, a container can't read a host folder until `:Z` or `:z` is added by hand. lpod's `host --json` should report SELinux's mode. Then the builder can label host folders by default (`Z` for one container, `z` for shared ones), and the Quadlet editor can warn about an unlabelled host folder. Named volumes don't need a label.
+The container builder doesn't label bind mounts, so on a host with SELinux enforcing, a container can't read a host folder until `:Z` or `:z` is added by hand. lpod 4.9.0 reports SELinux's mode in `host --json`, which the overview shows. Next, the builder can label host folders by default (`Z` for one container, `z` for shared ones), and the Quadlet editor can warn about an unlabelled host folder. Named volumes don't need a label.
 
 ## NixOS
 

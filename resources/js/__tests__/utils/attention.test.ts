@@ -14,6 +14,8 @@ const application = (overrides: Partial<ApplicationData>): ApplicationData => ({
   containers: 1,
   ports: [],
   memory: null,
+  cpu: null,
+  restarts: null,
   auto_update: null,
   description: null,
   url: null,
@@ -91,4 +93,17 @@ test('reports the applications that have image updates once, before unused secre
     { kind: 'image-updates', applications: ['immich', 'jellyfin', 'paperless'] },
     { kind: 'unused-secret', secret: 'backup-s3-key' },
   ])
+})
+
+test('reports an application systemd keeps restarting, unless it failed', () => {
+  expect(
+    attentionItems(
+      [
+        application({ name: 'worker', restarts: 3 }),
+        application({ name: 'calm', restarts: 0 }),
+        application({ name: 'broken', status: 'failed', restarts: 5 }),
+      ],
+      [],
+    ).map((item) => item.kind + ('application' in item ? `:${item.application}` : '')),
+  ).toEqual(['failed:broken', 'restarting:worker'])
 })
