@@ -13,8 +13,8 @@ const open = defineModel<boolean>('open')
 const props = defineProps<{
   environment: EnvironmentData
   application: string
-  /** The Quadlets a new drop-in can be for. */
-  quadlets: string[]
+  /** The Quadlets a new drop-in can be for, with their content for the templates that copy from it. */
+  quadlets: QuadletFileData[]
   /** The drop-in to edit, or null to add one. */
   file: QuadletFileData | null
 }>()
@@ -44,14 +44,18 @@ const name = computed(() =>
   props.file ? props.file.name : localDropInName(quadlet.value, baseName.value.trim() || defaultBaseName.value),
 )
 
-const template = computed(() => dropInTemplate(quadlet.value, quadletTypes.value, preset.value))
+const quadletNames = computed(() => props.quadlets.map((file) => file.name))
+
+const source = computed(() => props.quadlets.find((file) => file.name === quadlet.value)?.content ?? '')
+
+const template = computed(() => dropInTemplate(quadlet.value, quadletTypes.value, preset.value, source.value))
 
 watch(open, (isOpen) => {
   if (!isOpen) {
     return
   }
 
-  quadlet.value = props.quadlets[0] ?? ''
+  quadlet.value = quadletNames.value[0] ?? ''
   baseName.value = ''
   preset.value = noPreset
   form.defaults({
@@ -116,7 +120,7 @@ const onSubmit = (close: () => void): void => {
           <UFormField label="Quadlet">
             <USelect
               v-model="quadlet"
-              :items="quadlets"
+              :items="quadletNames"
               class="w-full font-mono"
             />
           </UFormField>

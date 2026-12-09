@@ -45,7 +45,7 @@ const isEditingDropIn = computed({
 const quadletTypes = useQuadletTypes()
 
 const dropInQuadlets = computed(() =>
-  (props.files?.data ?? []).map((file) => file.name).filter((name) => takesDropIns(name, quadletTypes.value)),
+  (props.files?.data ?? []).filter((file) => takesDropIns(file.name, quadletTypes.value)),
 )
 
 const onEditFile = (file: QuadletFileData): void => {

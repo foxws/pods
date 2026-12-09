@@ -200,6 +200,7 @@ test('offers only the presets that fit a Quadlet, and starts a drop-in with the 
     'logging',
     'resources',
     'lifecycle',
+    'volumes',
   ])
   expect(dropInPresetsFor('hello.pod', quadletTypes).map((preset) => preset.value)).toEqual(['lifecycle'])
   expect(dropInPresetsFor('hello.volume', quadletTypes)).toEqual([])
@@ -207,6 +208,16 @@ test('offers only the presets that fit a Quadlet, and starts a drop-in with the 
   expect(dropInTemplate('hello.container', quadletTypes, 'resources')).toContain('MemoryMax=1G')
   expect(dropInTemplate('hello.container', quadletTypes, 'logging')).toContain('LogLevelMax=info')
   expect(dropInTemplate('hello.volume', quadletTypes, 'resources')).toBe('[Volume]\n')
+})
+
+test("resets a container's volumes and copies its own Volume= lines to change", () => {
+  const source = ['[Container]', 'Image=docker.io/library/hello:1', 'Volume=', 'Volume=hello-data:/data', ''].join('\n')
+
+  const template = dropInTemplate('hello.container', quadletTypes, 'volumes', source)
+
+  expect(template.startsWith('[Container]\n')).toBe(true)
+  expect(template.endsWith('Volume=\nVolume=hello-data:/data\n')).toBe(true)
+  expect(dropInTemplate('hello.container', quadletTypes, 'volumes').endsWith('Volume=\n')).toBe(true)
 })
 
 test("counts the drop-ins Pods writes for the proxy's routes as managed, and tells them from lpod's", () => {
