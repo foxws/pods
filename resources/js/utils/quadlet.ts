@@ -1,4 +1,7 @@
 import type { QuadletTypeOption } from '@/types'
+import lifecycle from '@/drop-ins/lifecycle.conf?raw'
+import logging from '@/drop-ins/logging.conf?raw'
+import resources from '@/drop-ins/resources.conf?raw'
 
 export type QuadletEntry = [key: string, value: string | number | boolean | null | undefined]
 
@@ -286,7 +289,7 @@ export type DropInPreset = {
 
 /**
  * Starting points for a new drop-in, beyond the section of its Quadlet's type. They only set systemd's own keys,
- * which pass through Quadlet to the generated service.
+ * which pass through Quadlet to the generated service. The content of each is in resources/js/drop-ins.
  */
 export const dropInPresets: DropInPreset[] = [
   {
@@ -294,51 +297,21 @@ export const dropInPresets: DropInPreset[] = [
     label: 'Logging',
     description: 'Limit what the journal keeps of this unit',
     types: ['container', 'kube'],
-    content: [
-      '[Service]',
-      '# The most verbose level the journal keeps. Container output is logged as info, so a lower level hides it.',
-      'LogLevelMax=info',
-      '# Drop lines past the burst within the interval, so a noisy container cannot flood the journal.',
-      'LogRateLimitIntervalSec=30s',
-      'LogRateLimitBurst=1000',
-      '',
-    ].join('\n'),
+    content: logging,
   },
   {
     value: 'resources',
     label: 'Resources',
     description: 'Cap memory, CPU and processes',
     types: ['container', 'kube'],
-    content: [
-      '[Service]',
-      '# The container runs in the service cgroup, so these limits apply to it.',
-      'MemoryMax=1G',
-      '# 100% is one CPU core.',
-      'CPUQuota=100%',
-      'TasksMax=512',
-      '',
-    ].join('\n'),
+    content: resources,
   },
   {
     value: 'lifecycle',
     label: 'Lifecycle',
     description: 'Restart policy, timeouts and start limits',
     types: ['container', 'pod', 'kube'],
-    content: [
-      '[Unit]',
-      '# Stop restarting after this many starts within the interval.',
-      'StartLimitIntervalSec=300',
-      'StartLimitBurst=5',
-      '',
-      '[Service]',
-      'Restart=on-failure',
-      'RestartSec=10',
-      '# Covers pulling the image and the first health check.',
-      'TimeoutStartSec=300',
-      "# Keep this above the Quadlet's StopTimeout=.",
-      'TimeoutStopSec=30',
-      '',
-    ].join('\n'),
+    content: lifecycle,
   },
 ]
 
