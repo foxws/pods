@@ -9,7 +9,7 @@ StartLimitBurst=5
 # comes with pods-update, which also changes the units, the pods-env secret
 # and lpod. AutoUpdate=registry only takes the weekly rebuild of this tag,
 # with Debian's and PHP's security fixes.
-Image=ghcr.io/foxws/pods:2.4.0
+Image=ghcr.io/foxws/pods:2.5.0
 AutoUpdate=registry
 # Maps your host user onto the image's "docker" user (1000), whatever your
 # user's ID is, so files on the pods-data volume stay yours on the host.
