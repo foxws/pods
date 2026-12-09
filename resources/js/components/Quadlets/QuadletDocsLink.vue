@@ -26,5 +26,6 @@ const url = computed(() => quadletDocsUrl(props.name, quadletTypes.value, props.
     trailing-icon="i-lucide-external-link"
     label="Podman's docs"
     class="p-0"
+    :ui="{ trailingIcon: 'size-3' }"
   />
 </template>
