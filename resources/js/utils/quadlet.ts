@@ -275,10 +275,93 @@ export function localDropInName(quadlet: string, name: string): string {
   return `${quadlet}.d/${name.replace(/(\.local)?\.conf$/, '')}.local.conf`
 }
 
+export type DropInPreset = {
+  value: string
+  label: string
+  description: string
+  /** The Quadlet types it fits, by extension. */
+  types: string[]
+  content: string
+}
+
 /**
- * What a new drop-in for a Quadlet starts with: the section of its type.
+ * Starting points for a new drop-in, beyond the section of its Quadlet's type. They only set systemd's own keys,
+ * which pass through Quadlet to the generated service.
  */
-export function dropInTemplate(quadlet: string, types: QuadletTypeOption[]): string {
+export const dropInPresets: DropInPreset[] = [
+  {
+    value: 'logging',
+    label: 'Logging',
+    description: 'Limit what the journal keeps of this unit',
+    types: ['container', 'kube'],
+    content: [
+      '[Service]',
+      '# The most verbose level the journal keeps. Container output is logged as info, so a lower level hides it.',
+      'LogLevelMax=info',
+      '# Drop lines past the burst within the interval, so a noisy container cannot flood the journal.',
+      'LogRateLimitIntervalSec=30s',
+      'LogRateLimitBurst=1000',
+      '',
+    ].join('\n'),
+  },
+  {
+    value: 'resources',
+    label: 'Resources',
+    description: 'Cap memory, CPU and processes',
+    types: ['container', 'kube'],
+    content: [
+      '[Service]',
+      '# The container runs in the service cgroup, so these limits apply to it.',
+      'MemoryMax=1G',
+      '# 100% is one CPU core.',
+      'CPUQuota=100%',
+      'TasksMax=512',
+      '',
+    ].join('\n'),
+  },
+  {
+    value: 'lifecycle',
+    label: 'Lifecycle',
+    description: 'Restart policy, timeouts and start limits',
+    types: ['container', 'pod', 'kube'],
+    content: [
+      '[Unit]',
+      '# Stop restarting after this many starts within the interval.',
+      'StartLimitIntervalSec=300',
+      'StartLimitBurst=5',
+      '',
+      '[Service]',
+      'Restart=on-failure',
+      'RestartSec=10',
+      '# Covers pulling the image and the first health check.',
+      'TimeoutStartSec=300',
+      "# Keep this above the Quadlet's StopTimeout=.",
+      'TimeoutStopSec=30',
+      '',
+    ].join('\n'),
+  },
+]
+
+/**
+ * The presets that fit a Quadlet's type.
+ */
+export function dropInPresetsFor(quadlet: string, types: QuadletTypeOption[]): DropInPreset[] {
+  const type = typeOf(quadlet, types)?.value
+
+  return type ? dropInPresets.filter((preset) => preset.types.includes(type)) : []
+}
+
+/**
+ * What a new drop-in for a Quadlet starts with: a preset's content when it fits the Quadlet, or else the section of
+ * its type.
+ */
+export function dropInTemplate(quadlet: string, types: QuadletTypeOption[], preset?: string): string {
+  const match = dropInPresetsFor(quadlet, types).find((option) => option.value === preset)
+
+  if (match) {
+    return match.content
+  }
+
   const section = typeOf(quadlet, types)?.section
 
   return section ? `[${section}]\n` : ''

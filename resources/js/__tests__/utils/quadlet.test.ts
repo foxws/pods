@@ -1,6 +1,7 @@
 import {
   isRoutesDropIn,
   describeQuadlet,
+  dropInPresetsFor,
   dropInQuadlet,
   dropInTemplate,
   isLocalDropIn,
@@ -192,6 +193,20 @@ test('names a new drop-in as a local one, and starts it with the section of its 
   expect(localDropInName('hello.container', 'memory')).toBe('hello.container.d/memory.local.conf')
   expect(localDropInName('hello.container', 'memory.local.conf')).toBe('hello.container.d/memory.local.conf')
   expect(dropInTemplate('hello.pod', quadletTypes)).toBe('[Pod]\n')
+})
+
+test('offers only the presets that fit a Quadlet, and starts a drop-in with the chosen one', () => {
+  expect(dropInPresetsFor('hello.container', quadletTypes).map((preset) => preset.value)).toEqual([
+    'logging',
+    'resources',
+    'lifecycle',
+  ])
+  expect(dropInPresetsFor('hello.pod', quadletTypes).map((preset) => preset.value)).toEqual(['lifecycle'])
+  expect(dropInPresetsFor('hello.volume', quadletTypes)).toEqual([])
+
+  expect(dropInTemplate('hello.container', quadletTypes, 'resources')).toContain('MemoryMax=1G')
+  expect(dropInTemplate('hello.container', quadletTypes, 'logging')).toContain('LogLevelMax=info')
+  expect(dropInTemplate('hello.volume', quadletTypes, 'resources')).toBe('[Volume]\n')
 })
 
 test("counts the drop-ins Pods writes for the proxy's routes as managed, and tells them from lpod's", () => {
