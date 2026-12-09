@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { update } from '@/actions/Modules/Web/Applications/Controllers/ApplicationDropInController'
+import QuadletDocsLink from '@/components/Quadlets/QuadletDocsLink.vue'
 import FormModal from '@/components/Ui/FormModal.vue'
 import type { EnvironmentData, QuadletFileData } from '@/types'
 import { dropInPresetsFor, dropInTemplate, isLocalDropIn, localDropInName } from '@/utils/quadlet'
@@ -174,6 +175,12 @@ const onSubmit = (close: () => void): void => {
           label="Content"
           :error="form.errors.content"
         >
+          <template #hint>
+            <QuadletDocsLink
+              :environment="environment"
+              :name="file?.name ?? quadlet"
+            />
+          </template>
           <UTextarea
             v-model="form.content"
             :rows="12"

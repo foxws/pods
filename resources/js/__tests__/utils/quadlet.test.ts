@@ -8,6 +8,7 @@ import {
   isLocalDropIn,
   isLpodDropIn,
   isQuadletFile,
+  quadletDocsUrl,
   localDropInName,
   renderQuadlet,
   secretsIn,
@@ -208,6 +209,8 @@ test('offers only the presets that fit a Quadlet, and starts a drop-in with the 
     'resources',
     'lifecycle',
     'volumes',
+    'hardening',
+    'host-network',
     'start-at-boot',
     'manual-start',
   ])
@@ -247,4 +250,27 @@ test('turns start at boot on or off in one drop-in, the off one with an empty Wa
       .filter((preset) => ['start-at-boot', 'manual-start'].includes(preset.value))
       .map((preset) => preset.name ?? preset.value),
   ).toEqual(['start', 'start'])
+})
+
+test("joins the host network in place of the Quadlet's networks, which it resets first", () => {
+  expect(dropInTemplate('hello.container', quadletTypes, 'host-network').endsWith('\nNetwork=\nNetwork=host\n')).toBe(
+    true,
+  )
+  expect(dropInTemplate('hello.container', quadletTypes, 'hardening')).toContain('\nNoNewPrivileges=true\n')
+})
+
+test("links to Podman's page on a Quadlet's keys, for the host's Podman release", () => {
+  expect(quadletDocsUrl('hello.container', quadletTypes, '6.2.1')).toBe(
+    'https://docs.podman.io/en/v6.2.1/markdown/podman-container.unit.5.html',
+  )
+  expect(quadletDocsUrl('hello.pod.d/start.local.conf', quadletTypes, '6.2.1')).toBe(
+    'https://docs.podman.io/en/v6.2.1/markdown/podman-pod.unit.5.html',
+  )
+  expect(quadletDocsUrl('hello.kube', quadletTypes, '6.3.0-dev')).toBe(
+    'https://docs.podman.io/en/latest/markdown/podman-kube.unit.5.html',
+  )
+  expect(quadletDocsUrl('hello.volume', quadletTypes, null)).toBe(
+    'https://docs.podman.io/en/latest/markdown/podman-volume.unit.5.html',
+  )
+  expect(quadletDocsUrl('hello.env', quadletTypes, '6.2.1')).toBeNull()
 })

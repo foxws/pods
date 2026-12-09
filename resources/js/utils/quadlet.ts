@@ -1,4 +1,6 @@
 import type { QuadletTypeOption } from '@/types'
+import hardening from '@/drop-ins/hardening.conf?raw'
+import hostNetwork from '@/drop-ins/host-network.conf?raw'
 import lifecycle from '@/drop-ins/lifecycle.conf?raw'
 import logging from '@/drop-ins/logging.conf?raw'
 import manualStart from '@/drop-ins/manual-start.conf?raw'
@@ -315,6 +317,20 @@ export const dropInPresets: DropInPreset[] = [
     copies: 'Volume',
   },
   {
+    value: 'hardening',
+    label: 'Hardening',
+    description: 'No new privileges, fewer capabilities, a read-only root',
+    types: ['container'],
+    content: hardening,
+  },
+  {
+    value: 'host-network',
+    label: 'Host network',
+    description: "Use the host's network instead of a Podman network",
+    types: ['container'],
+    content: hostNetwork,
+  },
+  {
     value: 'start-at-boot',
     label: 'Start at boot',
     description: 'Start the unit when the host boots',
@@ -357,6 +373,22 @@ export function dropInTemplate(quadlet: string, types: QuadletTypeOption[], pres
   const section = typeOf(quadlet, types)?.section
 
   return section ? `[${section}]\n` : ''
+}
+
+/**
+ * Podman's page on a Quadlet's keys, for a Quadlet or one of its drop-ins, in the docs of the host's Podman release
+ * (6.2.1), or the latest docs for a version that isn't a plain release. Null for any other file.
+ */
+export function quadletDocsUrl(name: string, types: QuadletTypeOption[], podman: string | null): string | null {
+  const type = typeOf(dropInQuadlet(name) ?? name, types)?.value
+
+  if (!type) {
+    return null
+  }
+
+  const version = podman && /^\d+\.\d+\.\d+$/.test(podman) ? `v${podman}` : 'latest'
+
+  return `https://docs.podman.io/en/${version}/markdown/podman-${type}.unit.5.html`
 }
 
 /**
