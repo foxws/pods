@@ -16,16 +16,15 @@ const url = computed(() => quadletDocsUrl(props.name, quadletTypes.value, props.
 </script>
 
 <template>
-  <ULink
+  <UButton
     v-if="url"
     :to="url"
     target="_blank"
-    class="inline-flex items-center gap-1 text-xs hover:underline"
-  >
-    Podman's docs
-    <UIcon
-      name="i-lucide-external-link"
-      class="size-3"
-    />
-  </ULink>
+    variant="link"
+    color="neutral"
+    size="xs"
+    trailing-icon="i-lucide-external-link"
+    label="Podman's docs"
+    class="p-0"
+  />
 </template>
