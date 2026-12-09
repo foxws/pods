@@ -156,7 +156,8 @@ const describe = (item: AttentionItem): AttentionView => {
       icon: 'i-lucide-rotate-ccw',
       color: 'text-warning',
       title: `${item.application} restarted ${item.restarts}×`,
-      description: 'systemd restarted it by itself since it was last started by hand. This may indicate a problem: check its logs.',
+      description:
+        'systemd restarted it by itself since it was last started by hand. This may indicate a problem: check its logs.',
       action: { label: 'View', to: show.url([props.environment.id, item.application]) },
     }
   }
