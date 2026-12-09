@@ -4,6 +4,7 @@ import { show as applicationShow } from '@/actions/Modules/Web/Applications/Cont
 import { index as containersIndex } from '@/actions/Modules/Web/Containers/Controllers/ContainerController'
 import ContainerOperationController from '@/actions/Modules/Web/Containers/Controllers/ContainerOperationController'
 import journal from '@/actions/Modules/Web/Journal/Controllers/JournalController'
+import ApplicationDropInModal from '@/components/Applications/ApplicationDropInModal.vue'
 import JournalLog from '@/components/Applications/JournalLog.vue'
 import HostError from '@/components/Environments/HostError.vue'
 import QuadletEditModal from '@/components/Quadlets/QuadletEditModal.vue'
@@ -71,6 +72,8 @@ const { pause: stopFollowing, resume: startFollowing } = useHostReload(['logs'],
 watch(isFollowing, (following) => (following ? startFollowing() : stopFollowing()))
 
 const isEditingQuadlet = ref(false)
+
+const isAddingDropIn = ref(false)
 
 /**
  * The sample before the current one, to turn the I/O totals into rates.
@@ -586,6 +589,14 @@ const memoryHint = computed(() =>
             #actions
           >
             <UButton
+              label="Add drop-in"
+              icon="i-lucide-file-plus"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              @click="isAddingDropIn = true"
+            />
+            <UButton
               label="Edit"
               icon="i-lucide-pencil"
               color="neutral"
@@ -612,6 +623,15 @@ const memoryHint = computed(() =>
           :environment="environment"
           :application="summary.application"
           :file="quadlet?.data ?? null"
+        />
+
+        <ApplicationDropInModal
+          v-if="summary?.application && quadlet?.data"
+          v-model:open="isAddingDropIn"
+          :environment="environment"
+          :application="summary.application"
+          :quadlets="[quadlet.data]"
+          :file="null"
         />
       </div>
     </template>

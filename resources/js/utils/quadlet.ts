@@ -1,4 +1,8 @@
 import type { QuadletTypeOption } from '@/types'
+import lifecycle from '@/drop-ins/lifecycle.conf?raw'
+import logging from '@/drop-ins/logging.conf?raw'
+import resources from '@/drop-ins/resources.conf?raw'
+import volumes from '@/drop-ins/volumes.conf?raw'
 
 export type QuadletEntry = [key: string, value: string | number | boolean | null | undefined]
 
@@ -275,13 +279,88 @@ export function localDropInName(quadlet: string, name: string): string {
   return `${quadlet}.d/${name.replace(/(\.local)?\.conf$/, '')}.local.conf`
 }
 
+export type DropInPreset = {
+  value: string
+  label: string
+  description: string
+  /** The Quadlet types it fits, by extension. */
+  types: string[]
+  content: string
+  /** A key whose lines the drop-in copies from the Quadlet, after its own content, so they can be changed. */
+  copies?: string
+}
+
 /**
- * What a new drop-in for a Quadlet starts with: the section of its type.
+ * Starting points for a new drop-in, beyond the section of its Quadlet's type. The content of each is in
+ * resources/js/drop-ins.
  */
-export function dropInTemplate(quadlet: string, types: QuadletTypeOption[]): string {
+export const dropInPresets: DropInPreset[] = [
+  {
+    value: 'logging',
+    label: 'Logging',
+    description: 'Limit what the journal keeps of this unit',
+    types: ['container'],
+    content: logging,
+  },
+  {
+    value: 'resources',
+    label: 'Resources',
+    description: 'Cap memory, CPU and processes',
+    types: ['container', 'kube'],
+    content: resources,
+  },
+  {
+    value: 'lifecycle',
+    label: 'Lifecycle',
+    description: 'Restart policy, timeouts and start limits',
+    types: ['container', 'pod', 'kube'],
+    content: lifecycle,
+  },
+  {
+    value: 'volumes',
+    label: 'Volumes',
+    description: "Replace the Quadlet's volumes",
+    types: ['container'],
+    content: volumes,
+    copies: 'Volume',
+  },
+]
+
+/**
+ * The presets that fit a Quadlet's type.
+ */
+export function dropInPresetsFor(quadlet: string, types: QuadletTypeOption[]): DropInPreset[] {
+  const type = typeOf(quadlet, types)?.value
+
+  return type ? dropInPresets.filter((preset) => preset.types.includes(type)) : []
+}
+
+/**
+ * What a new drop-in for a Quadlet starts with: a preset's content when it fits the Quadlet, or else the section of
+ * its type. A preset that copies a key gets the Quadlet's own lines of it from its content (source).
+ */
+export function dropInTemplate(quadlet: string, types: QuadletTypeOption[], preset?: string, source = ''): string {
+  const match = dropInPresetsFor(quadlet, types).find((option) => option.value === preset)
+
+  if (match) {
+    const copied = match.copies ? linesOf(source, match.copies) : []
+
+    return match.content + copied.map((line) => `${line}\n`).join('')
+  }
+
   const section = typeOf(quadlet, types)?.section
 
   return section ? `[${section}]\n` : ''
+}
+
+/**
+ * The lines that set a key with a value (Volume=data:/data), leaving out empty ones that reset it.
+ */
+function linesOf(content: string, key: string): string[] {
+  return content
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith(`${key}=`) && line.length > key.length + 1)
 }
 
 /**

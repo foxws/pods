@@ -2,7 +2,7 @@
 import { update } from '@/actions/Modules/Web/Applications/Controllers/ApplicationDropInController'
 import FormModal from '@/components/Ui/FormModal.vue'
 import type { EnvironmentData, QuadletFileData } from '@/types'
-import { dropInTemplate, isLocalDropIn, localDropInName } from '@/utils/quadlet'
+import { dropInPresetsFor, dropInTemplate, isLocalDropIn, localDropInName } from '@/utils/quadlet'
 import { useQuadletTypes } from '@/composables/quadlets'
 import { useLiveVisit } from '@/composables/hostActions'
 import { useForm } from '@inertiajs/vue3'
@@ -13,44 +13,69 @@ const open = defineModel<boolean>('open')
 const props = defineProps<{
   environment: EnvironmentData
   application: string
-  /** The Quadlets a new drop-in can be for. */
-  quadlets: string[]
+  /** The Quadlets a new drop-in can be for, with their content for the templates that copy from it. */
+  quadlets: QuadletFileData[]
   /** The drop-in to edit, or null to add one. */
   file: QuadletFileData | null
 }>()
 
 const quadletTypes = useQuadletTypes()
 
+const noPreset = 'none'
+
 const quadlet = ref('')
 const baseName = ref('')
+const preset = ref(noPreset)
 
 const form = useForm({ name: '', content: '', restart: true })
 
 const isAdding = computed(() => props.file === null)
 
+const presets = computed(() => dropInPresetsFor(quadlet.value, quadletTypes.value))
+
+const presetItems = computed(() => [
+  { label: 'Empty', value: noPreset, description: 'Only the section of its type' },
+  ...presets.value.map(({ label, value, description }) => ({ label, value, description })),
+])
+
+const defaultBaseName = computed(() => (preset.value === noPreset ? 'override' : preset.value))
+
 const name = computed(() =>
-  props.file ? props.file.name : localDropInName(quadlet.value, baseName.value.trim() || 'override'),
+  props.file ? props.file.name : localDropInName(quadlet.value, baseName.value.trim() || defaultBaseName.value),
 )
+
+const quadletNames = computed(() => props.quadlets.map((file) => file.name))
+
+const source = computed(() => props.quadlets.find((file) => file.name === quadlet.value)?.content ?? '')
+
+const template = computed(() => dropInTemplate(quadlet.value, quadletTypes.value, preset.value, source.value))
 
 watch(open, (isOpen) => {
   if (!isOpen) {
     return
   }
 
-  quadlet.value = props.quadlets[0] ?? ''
+  quadlet.value = quadletNames.value[0] ?? ''
   baseName.value = ''
+  preset.value = noPreset
   form.defaults({
     name: '',
-    content: props.file?.content ?? dropInTemplate(quadlet.value, quadletTypes.value),
+    content: props.file?.content ?? template.value,
     restart: true,
   })
   form.reset()
   form.clearErrors()
 })
 
-watch(quadlet, (current, previous) => {
-  if (isAdding.value && form.content === dropInTemplate(previous ?? '', quadletTypes.value)) {
-    form.content = dropInTemplate(current, quadletTypes.value)
+watch(presets, (current) => {
+  if (!current.some((option) => option.value === preset.value)) {
+    preset.value = noPreset
+  }
+})
+
+watch(template, (current, previous) => {
+  if (isAdding.value && form.content === previous) {
+    form.content = current
   }
 })
 
@@ -95,7 +120,7 @@ const onSubmit = (close: () => void): void => {
           <UFormField label="Quadlet">
             <USelect
               v-model="quadlet"
-              :items="quadlets"
+              :items="quadletNames"
               class="w-full font-mono"
             />
           </UFormField>
@@ -107,13 +132,25 @@ const onSubmit = (close: () => void): void => {
           >
             <UInput
               v-model="baseName"
-              placeholder="override"
+              :placeholder="defaultBaseName"
               autocomplete="off"
               spellcheck="false"
               class="w-full font-mono"
             />
           </UFormField>
         </div>
+
+        <UFormField
+          v-if="isAdding && presets.length"
+          label="Start from"
+          description="Replaces the content below until you change it."
+        >
+          <USelect
+            v-model="preset"
+            :items="presetItems"
+            class="w-full"
+          />
+        </UFormField>
 
         <p
           v-if="isAdding"
