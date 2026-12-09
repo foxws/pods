@@ -1,7 +1,9 @@
 import type { QuadletTypeOption } from '@/types'
 import lifecycle from '@/drop-ins/lifecycle.conf?raw'
 import logging from '@/drop-ins/logging.conf?raw'
+import manualStart from '@/drop-ins/manual-start.conf?raw'
 import resources from '@/drop-ins/resources.conf?raw'
+import startAtBoot from '@/drop-ins/start-at-boot.conf?raw'
 import volumes from '@/drop-ins/volumes.conf?raw'
 
 export type QuadletEntry = [key: string, value: string | number | boolean | null | undefined]
@@ -288,6 +290,8 @@ export type DropInPreset = {
   content: string
   /** A key whose lines the drop-in copies from the Quadlet, after its own content, so they can be changed. */
   copies?: string
+  /** The drop-in's default name, when it isn't the value: presets that undo each other share one, to replace it. */
+  name?: string
 }
 
 /**
@@ -323,6 +327,22 @@ export const dropInPresets: DropInPreset[] = [
     types: ['container'],
     content: volumes,
     copies: 'Volume',
+  },
+  {
+    value: 'start-at-boot',
+    label: 'Start at boot',
+    description: 'Start the unit when the host boots',
+    types: ['container', 'pod', 'kube'],
+    content: startAtBoot,
+    name: 'start',
+  },
+  {
+    value: 'manual-start',
+    label: 'Manual start',
+    description: 'Only start the unit by hand, not at boot',
+    types: ['container', 'pod', 'kube'],
+    content: manualStart,
+    name: 'start',
   },
 ]
 
