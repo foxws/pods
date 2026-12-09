@@ -53,10 +53,6 @@ The application page adds, edits and removes drop-ins (see [Getting started](get
 1. **Check before saving.** The Quadlet editor shows the generator's check as you type, but the drop-in dialog can't: `lpod quadlet check` only takes plain file names. It should also take `QUADLET.d/FILE.conf` and check it against the installed Quadlet, so a wrong section or a typo shows up before the restart. The same goes for a repository's drop-ins, which the install page and updates check the Quadlets without, and whose host access isn't listed yet.
 2. **Suspend suggestions.** `SuggestSuspendSettings` leaves every drop-in out, so a queue worker started from a local drop-in isn't suggested. It should read `*.local.conf` and only leave out lpod's own.
 
-## Starting and stopping
-
-- **Updates keep a stopped application stopped.** An update starts the application's units after installing them, even when they were stopped before. It should only start the ones that were running.
-
 ## Container stats in lists
 
 Only a container's own page shows its CPU and memory, polled every few seconds. The containers list and the application page can show them too, but one `lpod container X stats` per row would mean a call per container. lpod needs `containers stats --json`, the stats of every container from one `podman stats --no-stream`, which Pods polls while the page is visible.
