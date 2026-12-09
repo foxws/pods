@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Applications\Actions;
 
+use Domain\Applications\DataObjects\ApplicationUpdateData;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Applications\Exceptions\CannotUpdateApplicationException;
 use Domain\Applications\Models\Installation;
@@ -39,12 +40,12 @@ class UpdateApplication
      * The timers of the new pods.yml replace the old ones. The update is done by then, so a host that
      * refuses them gives the reason instead of failing it.
      *
-     * @return array{removed: list<string>, kept: list<string>, timers_error: ?string, started: bool} the application's files the tag doesn't have, why its timers weren't set up, and whether its units started again
+     * The result says what the update did with the files the tag no longer has, its timers and its units.
      *
      * @throws CannotUpdateApplicationException
      * @throws LpodException
      */
-    public function __invoke(Installation $installation, string $tag, bool $removeOldFiles = true): array
+    public function __invoke(Installation $installation, string $tag, bool $removeOldFiles = true): ApplicationUpdateData
     {
         $environment = $installation->environment;
         $application = $installation->application;
@@ -110,7 +111,16 @@ class UpdateApplication
             $timersError = $exception->getMessage();
         }
 
-        return ['removed' => $removed, 'kept' => array_values(array_diff($leftOver, $removed)), 'timers_error' => $timersError, 'started' => $wasRunning];
+        return new ApplicationUpdateData(
+            application: $application,
+            tag: $tag,
+            commit: $installation->commit,
+            removed: $removed,
+            kept: array_values(array_diff($leftOver, $removed)),
+            timers_error: $timersError,
+            started: $wasRunning,
+            update_steps: $updatedFrom !== null ? ($installation->manifest()->after_update ?? []) : [],
+        );
     }
 
     /**
