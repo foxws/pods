@@ -62,13 +62,7 @@ The container builder doesn't label bind mounts, so on a host with SELinux enfor
 
 ## NixOS
 
-Pods and lpod have only been tried on distributions with a regular `/usr`. On NixOS:
-
-- Units and drop-ins can't name `/usr/bin/...`, such as the proxy drop-in's `ExecStartPre=/usr/bin/mkdir`.
-- `install.sh` sets up linger and subordinate IDs by hand. On NixOS they belong in `configuration.nix` (`virtualisation.podman`, `users.users.NAME.linger`, `subUidRanges`), and the installation docs need that snippet.
-- `lpod doctor`'s checks have to hold there too, catatonit's included.
-
-Try it on a NixOS machine first, and only then decide whether a module or flake is worth shipping.
+The installation docs describe a best-effort NixOS 26.11 setup, and Pods' units no longer name `/usr/bin/...`, but nobody has tried it on NixOS yet. Try it on a NixOS machine, fix what turns up, and only then decide whether a module or flake is worth shipping.
 
 ## Installing applications from a checkout
 

@@ -188,11 +188,12 @@ check_host() {
 }
 
 # Whether Podman finds catatonit for RunInit=true, in the helper
-# directories it searches or on the PATH.
+# directories it searches, where NixOS links it (its init_path), or on
+# the PATH.
 has_container_init() {
     local path
 
-    for path in /usr/local/libexec/podman /usr/local/lib/podman /usr/libexec/podman /usr/lib/podman; do
+    for path in /usr/local/libexec/podman /usr/local/lib/podman /usr/libexec/podman /usr/lib/podman /run/current-system/sw/libexec/podman; do
         if [ -x "${path}/catatonit" ]; then
             return 0
         fi

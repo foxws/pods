@@ -46,7 +46,7 @@ HealthRetries=3
 ReloadCmd=caddy reload --config /etc/caddy/Caddyfile
 
 [Service]
-ExecStartPre=/usr/bin/mkdir -p %h/.config/pods-proxy/sites
+ExecStartPre=/usr/bin/env mkdir -p %h/.config/pods-proxy/sites
 ExecStartPre=/bin/sh -c 'test -f %h/.config/pods-proxy/Caddyfile || printf "%%s\\n" "# Pods proxy. Each application adds its routes in sites/." "{" "    admin unix//config/admin.sock|0600" "}" "" "import sites/*.Caddyfile" > %h/.config/pods-proxy/Caddyfile'
 Restart=always
 RestartSec=5
