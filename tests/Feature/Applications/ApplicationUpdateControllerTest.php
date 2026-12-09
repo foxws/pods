@@ -229,6 +229,33 @@ it('stops the application, installs the files of the tag over its files and keep
         ->updated_from->toBe('v3.1.0');
 });
 
+it('installs the files of the tag without starting an application that was not running', function (string $status) {
+    $application = json_decode(lpodFixture('app-status'), true);
+    $application['application']['status'] = $status;
+
+    $lpod = fakeLpod()
+        ->respond('quadlet fetch *', immichRelease())
+        ->respond('immich status --json', json_encode($application))
+        ->respond('immich down --json', lpodFixture('ok'));
+    Installation::factory()->for($this->environment)->fromGit()->create(['application' => 'immich', 'reference' => 'v3.1.0']);
+
+    $this->actingAs($this->owner)
+        ->post(action([ApplicationUpdateController::class, 'store'], [$this->environment, 'immich']), ['tag' => 'v3.2.0'])
+        ->assertRedirect()
+        ->assertInertiaFlash('type', 'success')
+        ->assertInertiaFlash('description', 'It wasn\'t running before the update, so it stays stopped: the new files apply when you start it. Run its setup steps again if the release needs it.');
+
+    $lpod->assertRan(['immich', 'down', '--json']);
+    $lpod->assertRan(['quadlet', 'install', 'immich', '--replace', '--stdin', '--json']);
+    expect(collect($lpod->recorded())->pluck('arguments'))
+        ->not->toContain(['quadlet', 'install', 'immich', '--replace', '--start', '--stdin', '--json'])
+        ->not->toContain(['immich', 'up', '--json'])
+        ->not->toContain(['immich', 'up', '--no-block', '--json']);
+})->with([
+    'stopped' => ['inactive'],
+    'failed' => ['failed'],
+]);
+
 it('pulls the image each container and image Quadlet of the tag runs, as its drop-ins leave it', function () {
     $lpod = fakeLpod()->respond('quadlet fetch *', immichRelease([
         'immich.pod' => "[Pod]\n",

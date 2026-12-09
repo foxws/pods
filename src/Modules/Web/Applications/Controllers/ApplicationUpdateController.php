@@ -72,7 +72,9 @@ class ApplicationUpdateController implements HasMiddleware
                 ? __(':application is at :branch (:commit)', ['application' => $application, 'branch' => $tag, 'commit' => $commit])
                 : __(':application is at :tag', ['application' => $application, 'tag' => $tag]),
             description: collect([
-                __('Its units are starting with the new files.'),
+                $oldFiles['started']
+                    ? __('Its units are starting with the new files.')
+                    : __('It wasn\'t running before the update, so it stays stopped: the new files apply when you start it.'),
                 $oldFiles['removed'] !== [] ? __('Removed what :tag no longer has: :files.', ['tag' => $tag, 'files' => implode(', ', $oldFiles['removed'])]) : null,
                 $oldFiles['kept'] !== [] ? __('These files aren\'t in :tag and stay on the host: :files.', ['tag' => $tag, 'files' => implode(', ', $oldFiles['kept'])]) : null,
                 $oldFiles['timers_error'] !== null ? __('Its timers weren\'t set up: :error', ['error' => $oldFiles['timers_error']]) : null,
