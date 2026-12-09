@@ -243,7 +243,7 @@ const leaveCatalogEntry = (): void => {
 
 const showFiles = (files: QuadletFile[]): void => {
   received.value = files
-  selected.value = selectedByDefault(available.value)
+  selected.value = selectedByDefault(available.value, quadletTypes.value)
 }
 
 const uploaded = ref<File[] | null>(null)
@@ -281,7 +281,7 @@ const files = computed<QuadletFile[]>(() => {
   return withTheirQuadlets(available.value.filter((file) => selected.value.includes(file.name)))
 })
 
-const skipped = computed(() => available.value.filter((file) => !isQuadletFile(file.name)))
+const skipped = computed(() => available.value.filter((file) => !isQuadletFile(file.name, quadletTypes.value)))
 
 const toggle = (name: string, isSelected: boolean | 'indeterminate'): void => {
   selected.value =
@@ -888,13 +888,13 @@ const serverErrors = computed(() =>
                 <label class="flex cursor-pointer items-center gap-3 px-4 py-3">
                   <UCheckbox
                     :model-value="selected.includes(file.name)"
-                    :disabled="!isQuadletFile(file.name)"
+                    :disabled="!isQuadletFile(file.name, quadletTypes)"
                     @update:model-value="toggle(file.name, $event)"
                   />
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span class="font-mono text-sm text-highlighted">{{ file.name }}</span>
                     <span class="truncate font-mono text-xs text-muted">{{
-                      isQuadletFile(file.name)
+                      isQuadletFile(file.name, quadletTypes)
                         ? describeQuadlet(file)
                         : file.name === manifestFile
                           ? 'Pods manifest'
