@@ -266,7 +266,7 @@ it('writes the Caddyfile of the mode, and the drop-in with its ports and image',
 
         CADDY);
     $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['pods-proxy', 'files', 'write', 'pods-proxy.container.d/pods-proxy.conf', '--stdin', '--json']
-        && $input === "# Written by Pods from the proxy settings of this host: its ports, image, DNS token and visits folder.\n[Container]\nPublishPort=28080:80\nPublishPort=28443:443\nPublishPort=28443:443/udp\nImage=docker.io/library/caddy:2\nVolume=%h/.local/state/pods/visits:/var/log/pods-visits:rw,z\n\n[Service]\nExecStartPre=/usr/bin/env mkdir -p %h/.local/state/pods/visits\n");
+        && $input === "# Written by Pods from the proxy settings of this host: its ports, image, DNS token and visits folder.\n[Container]\nPublishPort=\nEnvironment=\nSecret=\nPublishPort=28080:80\nPublishPort=28443:443\nPublishPort=28443:443/udp\nImage=docker.io/library/caddy:2\nVolume=%h/.local/state/pods/visits:/var/log/pods-visits:rw,z\n\n[Service]\nExecStartPre=/usr/bin/env mkdir -p %h/.local/state/pods/visits\n");
 });
 
 it('writes the wildcard site, and restarts on the DNS image before the Caddyfile is checked there', function () {
@@ -290,16 +290,14 @@ it('writes the wildcard site, and restarts on the DNS image before the Caddyfile
     $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[2] ?? null) === 'write' && str_contains((string) $input, "Image=ghcr.io/foxws/pods-proxy:main\nSecret=pods-proxy-dns-token,type=env,target=CLOUDFLARE_API_TOKEN\n"));
 });
 
-it('resets what lpod\'s own drop-in of a host from Pods 1.x publishes', function () {
-    $lpod = fakeLpod()->respond('pods-proxy files --json', json_encode(['contract' => 1, 'files' => [
-        ['name' => 'pods-proxy.container.d/lpod-proxy.conf', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container.d/lpod-proxy.conf', 'content' => "[Container]\nPublishPort=80:80\nEnvironment=PROXY_SCHEME=http\n"],
-    ]]));
+it('resets the ports, environment and secret of lpod\'s own drop-in of a host from Pods 1.x, which lpod doesn\'t list', function () {
+    $lpod = fakeLpod()->respond('pods-proxy files --json', proxyFilesFromPods1());
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'letsencrypt', 'http_port' => 8080, 'https_port' => 8443])
         ->assertInertiaFlash('type', 'success');
 
-    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[2] ?? null) === 'write' && str_contains((string) $input, "[Container]\nPublishPort=\nEnvironment=\nPublishPort=8080:80\n"));
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[2] ?? null) === 'write' && str_contains((string) $input, "[Container]\nPublishPort=\nEnvironment=\nSecret=\nPublishPort=8080:80\n"));
 });
 
 it('installs the proxy from Pods\' repository, then gives it its settings', function () {

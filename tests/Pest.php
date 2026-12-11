@@ -219,12 +219,12 @@ function failProxyReload(FakeHostRunner $lpod, string $error = 'Error: caddy rel
 }
 
 /**
- * The files of a proxy from Pods 1.x, as lpod pods-proxy files prints them: lpod's drop-in, but not Pods'.
+ * The files of a proxy from Pods 1.x, as lpod pods-proxy files prints them: no drop-in of Pods, and not
+ * lpod's lpod-proxy.conf either, which is in the top-level pods-proxy.container.d folder lpod doesn't list.
  */
 function proxyFilesFromPods1(): string
 {
     return lpodFiles([
         'pods-proxy.container' => "[Container]\nImage=docker.io/library/caddy:2\n",
-        'pods-proxy.container.d/lpod-proxy.conf' => "[Container]\nPublishPort=80:80\nPublishPort=443:443\nPublishPort=443:443/udp\n",
     ]);
 }
