@@ -100,7 +100,7 @@ class ConfigureProxy
         }
 
         $files = $this->lpod->files($environment, InstallProxy::Application);
-        $dropIn = ($this->renderProxyDropIn)($configuration, $this->fileIn($files, RenderProxyDropIn::LpodName));
+        $dropIn = ($this->renderProxyDropIn)($configuration);
 
         if ($this->fileIn($files, RenderProxyDropIn::Name) === $dropIn) {
             return false;
@@ -128,7 +128,7 @@ class ConfigureProxy
         $layout = $configuration->isWildcard() ? RenderProxySite::HandlersLayout : RenderProxySite::SitesLayout;
 
         $files = $this->lpod->files($environment, InstallProxy::Application);
-        $dropIn = ($this->renderProxyDropIn)($configuration, $this->fileIn($files, RenderProxyDropIn::LpodName));
+        $dropIn = ($this->renderProxyDropIn)($configuration);
         $dropInChanged = $this->fileIn($files, RenderProxyDropIn::Name) !== $dropIn;
 
         if ($configuration->isWildcard()) {
