@@ -9,7 +9,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=ghcr.io/foxws/pods:2.5.0
+Image=ghcr.io/foxws/pods:2.5.1
 AutoUpdate=registry
 HealthCmd=none
 Environment=APP_COMMAND="php -d variables_order=EGPCS /app/artisan queue:work --sleep=3 --tries=1"
