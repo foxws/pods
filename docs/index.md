@@ -28,14 +28,14 @@ Upgrades within Pods 1.x keep your data: `pods-update` migrates the database and
 - **Pods doesn't have to keep running.** Use it to install and set up your applications, then keep it running, stop it, or remove it (see [Keep it running, stop it, or remove it](installation.md#keep-it-running-stop-it-or-remove-it)). Your applications' own background work, such as a queue worker, can pause too while nobody visits them, and start again on the next visit (see [Pausing background work](suspend.md)).
 - **One UI for several hosts.** Every host is an SSH target, the one Pods runs on too, so Pods can also run on your own computer and manage your servers over SSH (see [Run it on your own computer](installation.md#run-it-on-your-own-computer)).
 
-See [Comparison](comparison.md) for how Pods compares with Cockpit, lerd, Podman Desktop, Laravel Cloud, Portainer, Kamal and self-hosted platforms such as Coolify.
+See [Comparison](comparison.md) for how Pods compares with Cockpit, lerd, Podman Desktop, Portainer, Kamal and self-hosted platforms such as Coolify.
 
 ## Getting started
 
 - **[Screenshots](screenshots.md)**: see what Pods looks like before you install it.
 - **[Installation](installation.md)**: the requirements, and installing Pods on a host with one command.
 - **[Getting Started](getting-started.md)**: create the owner, install an application from the catalog, and make your own repository installable.
-- **[Comparison](comparison.md)**: how Pods compares with Cockpit, lerd, Podman Desktop, Laravel Cloud, Portainer, Kamal and self-hosted platforms such as Coolify, and one PostgreSQL shared by several applications.
+- **[Comparison](comparison.md)**: how Pods compares with Cockpit, lerd, Podman Desktop, Portainer, Kamal and self-hosted platforms such as Coolify, and one PostgreSQL shared by several applications.
 
 ## Guides
 
