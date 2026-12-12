@@ -1,4 +1,4 @@
-import type { QuadletTypeOption } from '@/types'
+import type { QuadletTypeOption, SelinuxLabel, VolumeMode } from '@/types'
 import hardening from '@/drop-ins/hardening.conf?raw'
 import hostNetwork from '@/drop-ins/host-network.conf?raw'
 import lifecycle from '@/drop-ins/lifecycle.conf?raw'
@@ -408,6 +408,42 @@ function typeOf(name: string, types: QuadletTypeOption[]): QuadletTypeOption | u
   const extension = name.split('.').pop() ?? ''
 
   return types.find((type) => type.value === extension)
+}
+
+/**
+ * Whether a Volume= source is a path on the host rather than a volume: an absolute path, one relative to the unit
+ * file, or one starting with a systemd specifier such as %h.
+ */
+export function isHostPath(source: string): boolean {
+  return /^(\/|\.\.?\/|%)/.test(source.trim())
+}
+
+/**
+ * Host paths that must never be relabelled, since other services on the host use them: the root, home and system
+ * folders themselves, everything under /etc, /usr, /run and the like, and the runtime directory (%t).
+ */
+const systemPaths =
+  /^(\/|%h|\/home(\/[^/]+)?|\/root|\/var|\/var\/mnt|\/srv|\/mnt|\/media|\/opt|\/tmp)\/?$|^(\/etc|\/usr|\/boot|\/proc|\/sys|\/dev|\/run|\/lib|\/lib64|\/bin|\/sbin|%t)(\/|$)/
+
+export function isSystemPath(source: string): boolean {
+  return systemPaths.test(source.trim())
+}
+
+/**
+ * Whether Pods may add an SELinux label to a Volume= source: a host path that isn't a system one. A named volume
+ * doesn't need one, since Podman labels its own storage.
+ */
+export function takesSelinuxLabel(source: string): boolean {
+  return isHostPath(source) && !isSystemPath(source)
+}
+
+/**
+ * The options of a Volume= line: ro, and the SELinux label for a host folder that takes one, such as ro,Z.
+ */
+export function volumeOptions(source: string, mode: VolumeMode, label: SelinuxLabel): string {
+  return [mode === 'ro' ? 'ro' : null, label !== 'none' && takesSelinuxLabel(source) ? label : null]
+    .filter(Boolean)
+    .join(',')
 }
 
 const hostAccessKinds: Record<string, string> = {

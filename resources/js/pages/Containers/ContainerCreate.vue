@@ -6,8 +6,25 @@ import AppNavbar from '@/components/Ui/AppNavbar.vue'
 import CodeBlock from '@/components/Ui/CodeBlock.vue'
 import PageHeading from '@/components/Ui/PageHeading.vue'
 import { useQuadletCheck, useQuadletInstall } from '@/composables/quadlets'
-import type { ApplicationData, EnvironmentData, HostProperty, NetworkData, SecretData } from '@/types'
-import { renderQuadlet, type QuadletFile } from '@/utils/quadlet'
+import type {
+  ApplicationData,
+  EnvironmentData,
+  HostProperty,
+  NetworkData,
+  SecretData,
+  SelinuxLabel,
+  SelinuxLabelOption,
+  VolumeMode,
+  VolumeModeOption,
+} from '@/types'
+import {
+  isHostPath,
+  isSystemPath,
+  renderQuadlet,
+  takesSelinuxLabel,
+  volumeOptions,
+  type QuadletFile,
+} from '@/utils/quadlet'
 import { Head, usePage } from '@inertiajs/vue3'
 import type { BreadcrumbItem, SelectItem, TabsItem } from '@nuxt/ui'
 import { computed, reactive, ref, watch } from 'vue'
@@ -17,13 +34,15 @@ const props = defineProps<{
   applications?: HostProperty<ApplicationData[]>
   networks?: HostProperty<NetworkData[]>
   secrets?: HostProperty<SecretData[]>
+  selinuxLabels: SelinuxLabelOption[]
+  volumeModes: VolumeModeOption[]
 }>()
 
 const page = usePage()
 const prefillImage = new URL(page.url, 'http://pods.local').searchParams.get('image') ?? ''
 
 type Port = { host: string; container: string; protocol: 'tcp' | 'udp' }
-type Mount = { source: string; destination: string; mode: 'rw' | 'ro' }
+type Mount = { source: string; destination: string; mode: VolumeMode; label: SelinuxLabel }
 type Variable = { name: string; value: string }
 type SecretRef = { name: string; target: string; type: 'env' | 'mount' }
 
@@ -87,6 +106,12 @@ const newVolumes = computed(() =>
 const volumeSource = (source: string): string =>
   newVolumes.value.includes(source.trim()) ? `${source.trim()}.volume` : source.trim()
 
+const hasHostFolders = computed(() => fields.mounts.some((mount) => takesSelinuxLabel(mount.source)))
+
+const hasSystemPaths = computed(() =>
+  fields.mounts.some((mount) => isHostPath(mount.source) && isSystemPath(mount.source)),
+)
+
 const generated = computed(() =>
   renderQuadlet(
     {
@@ -106,10 +131,11 @@ const generated = computed(() =>
           ]),
         ...fields.mounts
           .filter((mount) => mount.source && mount.destination)
-          .map<[string, string]>((mount) => [
-            'Volume',
-            `${volumeSource(mount.source)}:${mount.destination}${mount.mode === 'ro' ? ':ro' : ''}`,
-          ]),
+          .map<[string, string]>((mount) => {
+            const options = volumeOptions(mount.source, mount.mode, mount.label)
+
+            return ['Volume', `${volumeSource(mount.source)}:${mount.destination}${options ? `:${options}` : ''}`]
+          }),
         ...fields.variables
           .filter((variable) => variable.name)
           .map<[string, string]>((variable) => ['Environment', `${variable.name}=${variable.value}`]),
@@ -338,7 +364,7 @@ const fileErrors = computed(() =>
               <div
                 v-for="(mount, index) in fields.mounts"
                 :key="index"
-                class="grid grid-cols-[1fr_1fr_5rem_auto] gap-2"
+                class="grid grid-cols-[1fr_1fr_8rem_8rem_auto] gap-2"
               >
                 <UInput
                   v-model="mount.source"
@@ -354,9 +380,16 @@ const fileErrors = computed(() =>
                 />
                 <USelect
                   v-model="mount.mode"
-                  :items="['rw', 'ro']"
+                  :items="volumeModes"
                   aria-label="Mode"
                 />
+                <USelect
+                  v-if="takesSelinuxLabel(mount.source)"
+                  v-model="mount.label"
+                  :items="selinuxLabels"
+                  aria-label="SELinux label"
+                />
+                <span v-else />
                 <UButton
                   icon="i-lucide-x"
                   color="neutral"
@@ -372,7 +405,7 @@ const fileErrors = computed(() =>
                   color="neutral"
                   variant="outline"
                   class="border-dashed"
-                  @click="fields.mounts.push({ source: '', destination: '', mode: 'rw' })"
+                  @click="fields.mounts.push({ source: '', destination: '', mode: 'rw', label: 'Z' })"
                 />
                 <span
                   v-if="newVolumes.length"
@@ -380,6 +413,21 @@ const fileErrors = computed(() =>
                   >Pods also creates {{ newVolumes.map((volume) => `${volume}.volume`).join(', ') }}</span
                 >
               </div>
+              <p
+                v-if="hasHostFolders"
+                class="text-sm text-muted"
+              >
+                Host folders get an SELinux label, so containers can read them on a host with SELinux enforcing: private
+                (Z) for this container and its pod, or shared (z) when other applications use the folder too. Hosts
+                without SELinux ignore it.
+              </p>
+              <p
+                v-if="hasSystemPaths"
+                class="text-sm text-muted"
+              >
+                System folders, such as /etc or your home folder itself, never get a label, since other services on the
+                host use them.
+              </p>
             </div>
           </UCard>
 
