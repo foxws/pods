@@ -6,6 +6,7 @@ namespace Modules\Web\Containers\Controllers;
 
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
+use Domain\Quadlets\Enums\SelinuxLabel;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Gate;
@@ -47,6 +48,7 @@ class ContainerController implements HasMiddleware
             'applications' => $this->deferFromHost(fn (): array => $lpod->applications($environment)),
             'networks' => $this->deferFromHost(fn (): array => $lpod->networks($environment)),
             'secrets' => $this->deferFromHost(fn (): array => $lpod->secrets($environment)),
+            'selinuxLabels' => SelinuxLabel::options(),
         ]);
     }
 

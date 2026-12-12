@@ -34,6 +34,16 @@ export type ApplicationRoutesData = {
   routes: RouteSuggestionData[]
   reachable: ReachableUpstreamData[]
 }
+export type ApplicationUpdateData = {
+  application: string
+  tag: string
+  commit: string | null
+  removed: string[]
+  kept: string[]
+  timers_error: string | null
+  started: boolean
+  update_steps: ManifestSetupStepData[]
+}
 export type CatalogApplicationData = {
   name: string
   repository: string
@@ -514,6 +524,7 @@ export type SecretData = {
   used_by: string[]
   missing: boolean
 }
+export type SelinuxLabel = 'Z' | 'z' | 'none'
 export type StateData = {
   name: string
   label: string

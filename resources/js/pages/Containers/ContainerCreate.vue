@@ -6,7 +6,15 @@ import AppNavbar from '@/components/Ui/AppNavbar.vue'
 import CodeBlock from '@/components/Ui/CodeBlock.vue'
 import PageHeading from '@/components/Ui/PageHeading.vue'
 import { useQuadletCheck, useQuadletInstall } from '@/composables/quadlets'
-import type { ApplicationData, EnvironmentData, HostProperty, NetworkData, SecretData } from '@/types'
+import type {
+  ApplicationData,
+  EnvironmentData,
+  HostProperty,
+  NetworkData,
+  SecretData,
+  SelinuxLabel,
+  SelinuxLabelOption,
+} from '@/types'
 import {
   isHostPath,
   isSystemPath,
@@ -14,7 +22,6 @@ import {
   takesSelinuxLabel,
   volumeOptions,
   type QuadletFile,
-  type SelinuxLabel,
 } from '@/utils/quadlet'
 import { Head, usePage } from '@inertiajs/vue3'
 import type { BreadcrumbItem, SelectItem, TabsItem } from '@nuxt/ui'
@@ -25,6 +32,7 @@ const props = defineProps<{
   applications?: HostProperty<ApplicationData[]>
   networks?: HostProperty<NetworkData[]>
   secrets?: HostProperty<SecretData[]>
+  selinuxLabels: SelinuxLabelOption[]
 }>()
 
 const page = usePage()
@@ -94,12 +102,6 @@ const newVolumes = computed(() =>
 
 const volumeSource = (source: string): string =>
   newVolumes.value.includes(source.trim()) ? `${source.trim()}.volume` : source.trim()
-
-const labelItems: SelectItem[] = [
-  { label: 'Private (Z)', value: 'Z' },
-  { label: 'Shared (z)', value: 'z' },
-  { label: 'No label', value: 'none' },
-]
 
 const hasHostFolders = computed(() => fields.mounts.some((mount) => takesSelinuxLabel(mount.source)))
 
@@ -381,7 +383,7 @@ const fileErrors = computed(() =>
                 <USelect
                   v-if="takesSelinuxLabel(mount.source)"
                   v-model="mount.label"
-                  :items="labelItems"
+                  :items="selinuxLabels"
                   aria-label="SELinux label"
                 />
                 <span v-else />

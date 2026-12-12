@@ -1,4 +1,4 @@
-import type { QuadletTypeOption } from '@/types'
+import type { QuadletTypeOption, SelinuxLabel } from '@/types'
 import hardening from '@/drop-ins/hardening.conf?raw'
 import hostNetwork from '@/drop-ins/host-network.conf?raw'
 import lifecycle from '@/drop-ins/lifecycle.conf?raw'
@@ -409,12 +409,6 @@ function typeOf(name: string, types: QuadletTypeOption[]): QuadletTypeOption | u
 
   return types.find((type) => type.value === extension)
 }
-
-/**
- * The SELinux label of a host folder a container mounts: Z for this container (and its pod) only, z when other
- * containers share the folder, or none.
- */
-export type SelinuxLabel = 'Z' | 'z' | 'none'
 
 /**
  * Whether a Volume= source is a path on the host rather than a volume: an absolute path, one relative to the unit
