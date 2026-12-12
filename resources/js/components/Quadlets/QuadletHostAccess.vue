@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { QuadletHostAccessData } from '@/types'
-import { hostAccessLabel } from '@/utils/quadlet'
+import { hostAccessLabel, isUnlabelledBind } from '@/utils/quadlet'
 
 defineProps<{
   access: QuadletHostAccessData[]
@@ -27,6 +27,13 @@ defineProps<{
         >
           <span class="text-xs font-medium">{{ hostAccessLabel(line.kind) }} · {{ line.file }}</span>
           <code class="font-mono text-xs break-all">{{ line.key }}={{ line.value }}</code>
+          <span
+            v-if="isUnlabelledBind(line)"
+            class="text-xs"
+          >
+            No SELinux label: on a host with SELinux enforcing, the container can't read this folder. Add Z, or z when
+            other applications share the folder. Hosts without SELinux ignore it.
+          </span>
         </li>
       </ul>
     </template>
