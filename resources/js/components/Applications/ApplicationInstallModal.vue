@@ -3,7 +3,8 @@ import { show as applicationShow } from '@/actions/Modules/Web/Applications/Cont
 import { hasInstallWarnings, isInstallFinished } from '@/composables/applicationInstalls'
 import type { ApplicationInstallData, EnvironmentData, InstallStepStatus } from '@/types'
 import { router } from '@inertiajs/vue3'
-import { computed } from 'vue'
+import { useTimeoutFn } from '@vueuse/core'
+import { computed, ref, watch } from 'vue'
 
 const props = defineProps<{
   environment: EnvironmentData
@@ -32,6 +33,32 @@ const stepIcons: Record<InstallStepStatus, { name: string; class: string }> = {
 }
 
 const finished = computed(() => (props.install ? isInstallFinished(props.install) : false))
+
+/**
+ * Whether the install has waited for a worker long enough that the worker may be paused.
+ */
+const waitingLong = ref(false)
+
+const { start: startWaiting, stop: stopWaiting } = useTimeoutFn(
+  () => {
+    waitingLong.value = true
+  },
+  15_000,
+  { immediate: false },
+)
+
+watch(
+  () => props.install?.id,
+  () => {
+    waitingLong.value = false
+    stopWaiting()
+
+    if (props.install?.status === 'pending') {
+      startWaiting()
+    }
+  },
+  { immediate: true },
+)
 
 const title = computed(() => {
   const install = props.install
@@ -110,6 +137,15 @@ const openApplication = (): void => {
             </div>
           </li>
         </ol>
+
+        <UAlert
+          v-if="waitingLong && install.status === 'pending'"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-hourglass"
+          title="No worker has picked the install up yet"
+          description="Pods' queue container may be paused by suspend. A visit to Pods through the Pods proxy wakes it, but not one on 127.0.0.1:9393, through an SSH tunnel, or through a proxy site lpod wrote: then start Pods' application from its page, or save its routes once so the proxy logs visits."
+        />
 
         <UAlert
           v-if="install.status === 'failed' && !install.steps.some((step) => step.status === 'failed')"
