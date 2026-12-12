@@ -7,7 +7,9 @@ import {
   dropInTemplate,
   isLocalDropIn,
   isLpodDropIn,
+  isHostPath,
   isQuadletFile,
+  isSystemPath,
   quadletDocsUrl,
   localDropInName,
   renderQuadlet,
@@ -16,6 +18,8 @@ import {
   withTheirQuadlets,
   splitQuadlets,
   takesDropIns,
+  takesSelinuxLabel,
+  volumeOptions,
 } from '@/utils/quadlet'
 import type { QuadletTypeOption } from '@/types'
 import { expect, test } from 'vite-plus/test'
@@ -273,4 +277,33 @@ test("links to Podman's page on a Quadlet's keys, for the host's Podman release"
     'https://docs.podman.io/en/latest/markdown/podman-volume.unit.5.html',
   )
   expect(quadletDocsUrl('hello.env', quadletTypes, '6.2.1')).toBeNull()
+})
+
+test('tells host paths from volumes in a Volume= source', () => {
+  expect(isHostPath('/var/mnt/photos')).toBe(true)
+  expect(isHostPath('%h/Media')).toBe(true)
+  expect(isHostPath('./data')).toBe(true)
+  expect(isHostPath('uptime-kuma-data')).toBe(false)
+  expect(isHostPath('jellyfin-media.volume')).toBe(false)
+})
+
+test('never labels system folders, the home folder itself or anything under /etc and /run', () => {
+  expect(
+    ['/', '/etc/localtime', '/usr/share/zoneinfo', '%h', '%h/', '/home/blue', '/var', '/run/user/1000'].filter(
+      isSystemPath,
+    ),
+  ).toHaveLength(8)
+  expect(['%t/podman/podman.sock', '/var/mnt'].every(isSystemPath)).toBe(true)
+  expect(['%h/Media', '/home/blue/Media', '/var/mnt/photos', '/srv/backups'].some(isSystemPath)).toBe(false)
+  expect(takesSelinuxLabel('%h/Media')).toBe(true)
+  expect(takesSelinuxLabel('/etc/localtime')).toBe(false)
+  expect(takesSelinuxLabel('uptime-kuma-data')).toBe(false)
+})
+
+test('writes the label of a host folder after ro, and leaves it out where it never applies', () => {
+  expect(volumeOptions('%h/Media', 'rw', 'Z')).toBe('Z')
+  expect(volumeOptions('%h/Media', 'ro', 'z')).toBe('ro,z')
+  expect(volumeOptions('%h/Media', 'rw', 'none')).toBe('')
+  expect(volumeOptions('/etc/localtime', 'ro', 'Z')).toBe('ro')
+  expect(volumeOptions('uptime-kuma-data', 'rw', 'Z')).toBe('')
 })
