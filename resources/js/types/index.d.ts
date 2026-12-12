@@ -1,4 +1,4 @@
-import type { Locale, QuadletType, SelinuxLabel, UpstreamReach, VolumeMode } from '@/types/generated'
+import type { Locale, QuadletType, SelinuxLabel, UpstreamReach, VolumeMode, VolumeOwnership } from '@/types/generated'
 import type { SelectItem } from '@nuxt/ui'
 
 export type FlashType = 'success' | 'error' | 'warning' | 'info' | 'primary'
@@ -73,6 +73,14 @@ export type VolumeModeOption = {
   value: VolumeMode
 }
 
+/**
+ * Who owns a volume a container mounts, as VolumeOwnership::options() gives it.
+ */
+export type VolumeOwnershipOption = {
+  label: string
+  value: VolumeOwnership
+}
+
 export type { StateData, UserData as User } from '@/types/generated'
 
 export type {
@@ -138,6 +146,7 @@ export type {
   VolumeExportStatus,
   VolumeFolderData,
   VolumeMode,
+  VolumeOwnership,
 } from '@/types/generated'
 
 /**

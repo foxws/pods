@@ -107,6 +107,22 @@ With lpod 4.9.0 or newer on the host, Pods shows what these change. The containe
 
 On a host with SELinux enforcing, a container can only read a host folder it mounts with an SELinux label: `Z` for a folder of this container (and its pod) only, or `z` for one other applications share, as in `Volume=%h/Media:/media:z`. Hosts without SELinux ignore the label. The container builder adds `Z` to a host folder unless you choose otherwise, and the install page and the Quadlet editor point out a `Volume=` host folder without one. Never label a system folder, such as `/etc` or your home folder itself: other services on the host use them. Podman labels named volumes itself.
 
+Instead of `z` or `Z`, you can label a folder on the host yourself, which Podman then doesn't relabel on every start. The builder shows these commands for a host folder with **No label**:
+
+```bash
+# Label it once, so it survives a relabel of the host
+sudo semanage fcontext -a -t container_file_t "$HOME/Media(/.*)?"
+sudo restorecon -Rv "$HOME/Media"
+# Or for now only, until the next relabel
+chcon -Rt container_file_t "$HOME/Media"
+# Check the label: container_file_t
+ls -Zd "$HOME/Media"
+```
+
+Like `z`, this lets every container use the folder.
+
+`U` (**Container user** in the builder) makes the container's user the owner of the folder and everything in it, on every start and on every host, with or without SELinux. On a rootless host that's one of your subordinate UIDs, so you can't edit those files on the host any more without `podman unshare`. Use it only for a container that runs as another user: with `UserNS=keep-id`, it's a slow no-op. The builder never adds it to a system folder. To give a folder back to you, run `podman unshare chown -R 0:0 "$HOME/Media"`.
+
 **Start at boot** and **Manual start** turn starting at boot on or off for a container, pod or kube unit, both as `start.local.conf`, so one replaces the other. Manual start writes an empty `WantedBy=` under `[Install]`, which drops the Quadlet's own `WantedBy=default.target`. A drop-in that sorts after it and sets `WantedBy=` again still wins. Neither starts nor stops the unit now: they apply at the next boot.
 
 A local drop-in (`*.local.conf`) belongs to you rather than the application's source. It never counts as a change outside Pods, and updates leave it on the host as it is. That makes it the place for overrides you want to keep over updates, instead of editing a file Pods installed.

@@ -1,4 +1,4 @@
-import type { QuadletHostAccessData, QuadletTypeOption, SelinuxLabel, VolumeMode } from '@/types'
+import type { QuadletHostAccessData, QuadletTypeOption, SelinuxLabel, VolumeMode, VolumeOwnership } from '@/types'
 import hardening from '@/drop-ins/hardening.conf?raw'
 import hostNetwork from '@/drop-ins/host-network.conf?raw'
 import lifecycle from '@/drop-ins/lifecycle.conf?raw'
@@ -438,12 +438,55 @@ export function takesSelinuxLabel(source: string): boolean {
 }
 
 /**
- * The options of a Volume= line: ro, and the SELinux label for a host folder that takes one, such as ro,Z.
+ * The options of a Volume= line: ro, the SELinux label for a host folder that takes one, and U, such as ro,Z,U.
+ * A system path never gets U, since it would change the owner of the host's own files.
  */
-export function volumeOptions(source: string, mode: VolumeMode, label: SelinuxLabel): string {
-  return [mode === 'ro' ? 'ro' : null, label !== 'none' && takesSelinuxLabel(source) ? label : null]
+export function volumeOptions(
+  source: string,
+  mode: VolumeMode,
+  label: SelinuxLabel,
+  ownership: VolumeOwnership = 'keep',
+): string {
+  return [
+    mode === 'ro' ? 'ro' : null,
+    label !== 'none' && takesSelinuxLabel(source) ? label : null,
+    ownership === 'U' && !isSystemPath(source) ? 'U' : null,
+  ]
     .filter(Boolean)
     .join(',')
+}
+
+/**
+ * A host path as a shell reads it: %h becomes $HOME, for commands to run on the host.
+ */
+function shellPath(source: string): string {
+  return source.trim().replace(/^%h(?=\/|$)/, '$HOME')
+}
+
+/**
+ * Commands that label a host folder for containers by hand, in place of z or Z: semanage records the label, so it
+ * survives a relabel of the whole host, and restorecon applies it. Like z, it lets every container use the folder.
+ */
+export function selinuxLabelCommands(source: string): string {
+  const path = shellPath(source)
+
+  return [
+    '# Label it once, so it survives a relabel of the host',
+    `sudo semanage fcontext -a -t container_file_t "${path}(/.*)?"`,
+    `sudo restorecon -Rv "${path}"`,
+    '# Or for now only, until the next relabel',
+    `chcon -Rt container_file_t "${path}"`,
+    '# Check the label: container_file_t',
+    `ls -Zd "${path}"`,
+  ].join('\n')
+}
+
+/**
+ * The command that gives a host folder back to the host user after U changed its owner: root in the user namespace
+ * of a rootless host is the user.
+ */
+export function restoreOwnerCommand(source: string): string {
+  return `podman unshare chown -R 0:0 "${shellPath(source)}"`
 }
 
 /**

@@ -15,7 +15,9 @@ import {
   quadletDocsUrl,
   localDropInName,
   renderQuadlet,
+  restoreOwnerCommand,
   secretsIn,
+  selinuxLabelCommands,
   selectedByDefault,
   withTheirQuadlets,
   splitQuadlets,
@@ -323,4 +325,21 @@ test('points out a host folder a Volume= line mounts without an SELinux label', 
   expect(isUnlabelledBind(access)).toBe(true)
   expect(isUnlabelledBind({ ...access, key: 'Device', value: '%h/uptime-kuma' })).toBe(false)
   expect(isUnlabelledBind({ ...access, kind: 'device', key: 'AddDevice', value: '/dev/dri' })).toBe(false)
+})
+
+test('writes U after the label, but never on a system folder', () => {
+  expect(volumeOptions('%h/Media', 'ro', 'z', 'U')).toBe('ro,z,U')
+  expect(volumeOptions('uptime-kuma-data', 'rw', 'Z', 'U')).toBe('U')
+  expect(volumeOptions('%h/Media', 'rw', 'Z', 'keep')).toBe('Z')
+  expect(volumeOptions('/etc/localtime', 'ro', 'Z', 'U')).toBe('ro')
+})
+
+test('writes the commands that label a host folder or give it back, with %h as $HOME', () => {
+  const commands = selinuxLabelCommands('%h/Media')
+
+  expect(commands).toContain('sudo semanage fcontext -a -t container_file_t "$HOME/Media(/.*)?"\n')
+  expect(commands).toContain('sudo restorecon -Rv "$HOME/Media"\n')
+  expect(commands).toContain('chcon -Rt container_file_t "$HOME/Media"\n')
+  expect(selinuxLabelCommands('/var/mnt/photos')).toContain('restorecon -Rv "/var/mnt/photos"')
+  expect(restoreOwnerCommand('%h/Media')).toBe('podman unshare chown -R 0:0 "$HOME/Media"')
 })
