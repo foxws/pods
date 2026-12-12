@@ -12,6 +12,11 @@ use Domain\Environments\Models\ProxyConfiguration;
  * publishes, its image, the scheme of the http mode, the DNS token, and the folder of the visits files,
  * which it mounts writable at /var/log/pods-visits and creates before it starts.
  *
+ * It also gives the proxy no DNS search domains (DNSSearch=.). Podman's DNS answers a running container's
+ * name itself, but forwards a missing one to the host's resolver, which appends the host's search domain:
+ * with a wildcard DNS record there, a stopped application's systemd-hello resolves to the host itself, and
+ * Caddy proxies to its own HTTP-to-HTTPS redirect, so the browser loops. Without search domains, it's a 502.
+ *
  * Pods owns the proxy's PublishPort=, Environment= and Secret=, which its Quadlet doesn't set, so the
  * drop-in always resets them with an empty line first (Quadlet clears a list key's earlier values on
  * one). That cancels what an older drop-in gave them, such as lpod's lpod-proxy.conf of a host from
@@ -49,6 +54,7 @@ class RenderProxyDropIn
             ...($proxy->mode === 'http' ? ['Environment=PROXY_SCHEME=http'] : []),
             ...($proxy->isWildcard() ? ['Secret='.ProxySettingsData::DnsSecret.',type=env,target='.ProxySettingsData::DnsEnvironment[(string) $proxy->dns_provider]] : []),
             "Volume=%h/{$visits}:".RenderProxySite::VisitsFolder.':rw,z',
+            'DNSSearch=.',
             '',
             '[Service]',
             "ExecStartPre=/usr/bin/env mkdir -p %h/{$visits}",
