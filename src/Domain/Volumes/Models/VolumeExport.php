@@ -9,10 +9,12 @@ use Database\Factories\VolumeExportFactory;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
 use Domain\Volumes\Enums\VolumeExportStatus;
+use Domain\Volumes\QueryBuilders\VolumeExportQueryBuilder;
 use Foxws\Essentials\Casts\AsDateTime;
 use Foxws\Essentials\Concerns\HasUlid;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Attributes\RouteKey;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +30,7 @@ use Illuminate\Support\Facades\Storage;
  * @property CarbonInterface $created_at
  */
 #[RouteKey('ulid')]
+#[UseEloquentBuilder(VolumeExportQueryBuilder::class)]
 class VolumeExport extends Model
 {
     /** @use HasFactory<VolumeExportFactory> */

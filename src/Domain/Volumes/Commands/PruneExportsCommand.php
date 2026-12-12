@@ -44,7 +44,7 @@ class PruneExportsCommand extends Command
     protected function failUnfinished(): void
     {
         VolumeExport::query()
-            ->whereIn('status', [VolumeExportStatus::Pending, VolumeExportStatus::Running])
+            ->unfinished()
             ->where('created_at', '<', now()->subSeconds(ExportVolume::exportTimeout() * 2))
             ->each(function (VolumeExport $export): void {
                 $export->deleteArchive();

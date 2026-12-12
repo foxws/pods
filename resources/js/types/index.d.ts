@@ -95,6 +95,7 @@ export type VolumeOwnershipOption = {
 export type { StateData, UserData as User } from '@/types/generated'
 
 export type {
+  ActivityData,
   ApplicationData,
   ApplicationDetailData,
   ApplicationTaskData,

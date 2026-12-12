@@ -6,7 +6,6 @@ namespace Domain\Volumes\Actions;
 
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
-use Domain\Volumes\Enums\VolumeExportStatus;
 use Domain\Volumes\Jobs\ExportVolume;
 use Domain\Volumes\Models\VolumeExport;
 use Illuminate\Support\Collection;
@@ -23,7 +22,7 @@ class QueueVolumeExports
     public function __invoke(Environment $environment, User $user, array $volumes, bool $stopApplications = false): Collection
     {
         $unfinished = $environment->volumeExports()
-            ->whereIn('status', [VolumeExportStatus::Pending, VolumeExportStatus::Running])
+            ->unfinished()
             ->pluck('volume')
             ->all();
 

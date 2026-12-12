@@ -1,4 +1,13 @@
-import type { EchoConfig, EnvironmentData, Features, FlashData, OptionItem, QuadletTypeOption, User } from '@/types'
+import type {
+  ActivityData,
+  EchoConfig,
+  EnvironmentData,
+  Features,
+  FlashData,
+  OptionItem,
+  QuadletTypeOption,
+  User,
+} from '@/types'
 import type Pusher from 'pusher-js'
 
 declare global {
@@ -35,5 +44,7 @@ declare module '@inertiajs/core' {
     readonly notifications: number | undefined
     /** Seconds between reloads of an idle environment page; 0 turns them off. */
     readonly refresher: number | undefined
+    /** What Pods works on in the background on any host: installs, removals and volume exports. */
+    readonly activity: ActivityData[] | undefined
   }
 }

@@ -16,10 +16,12 @@ use Domain\Volumes\Enums\VolumeExportStatus;
 use Foundation\Settings\GeneralSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Laravel\Fortify\Features;
 use Modules\Web\Users\Responses\UserDataProperty;
 use Spatie\LaravelOptions\Options;
+use Support\Inertia\Responses\ActivityProperty;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -42,6 +44,7 @@ class HandleInertiaRequests extends Middleware
                 : [],
             'notifications' => fn (): int => $user?->unreadNotifications()->count() ?? 0,
             'refresher' => fn (): int => app(GeneralSettings::class)->host_refresh,
+            'activity' => Inertia::always(new ActivityProperty($user)),
         ]);
     }
 
