@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import EnvironmentSwitcher from '@/components/Environments/EnvironmentSwitcher.vue'
+import ActivityIndicator from '@/components/Ui/ActivityIndicator.vue'
 import AppLogo from '@/components/Ui/AppLogo.vue'
 import NotificationBell from '@/components/Ui/NotificationBell.vue'
 import UserMenu from '@/components/Ui/UserMenu.vue'
@@ -88,6 +89,8 @@ const { environment } = useNavigation()
         />
         {{ environment.last_seen_at ? 'Connected' : 'Not verified' }}
       </span>
+
+      <ActivityIndicator />
 
       <NotificationBell />
 

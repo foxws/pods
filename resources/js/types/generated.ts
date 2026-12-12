@@ -1,3 +1,14 @@
+export type ActivityData = {
+  id: string
+  environment: string
+  environment_name: string
+  title: string
+  status: string
+  running: boolean
+  url: string
+  created_at: string
+  task: ApplicationTaskData | null
+}
 export type ApplicationData = {
   name: string
   unit: string
