@@ -275,7 +275,7 @@ const fileErrors = computed(() =>
               />
             </template>
 
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-4">
               <UFormField
                 label="Name"
                 required
@@ -303,7 +303,6 @@ const fileErrors = computed(() =>
               <UFormField
                 label="Image"
                 required
-                class="sm:col-span-2"
               >
                 <UInput
                   v-model="fields.image"
@@ -393,48 +392,54 @@ const fileErrors = computed(() =>
               />
             </template>
 
-            <div class="flex flex-col gap-2">
+            <div class="flex flex-col gap-4">
               <div
                 v-for="(mount, index) in fields.mounts"
                 :key="index"
-                class="grid grid-cols-[1fr_1fr_8rem_8rem_11rem_auto] gap-2"
+                class="grid grid-cols-[1fr_1fr_auto] gap-2"
               >
                 <UInput
                   v-model="mount.source"
                   placeholder="Volume or host path"
                   aria-label="Source"
-                  class="font-mono"
+                  class="w-full min-w-0 font-mono"
                 />
                 <UInput
                   v-model="mount.destination"
                   placeholder="/app/data"
                   aria-label="Path in the container"
-                  class="font-mono"
+                  class="w-full min-w-0 font-mono"
                 />
-                <USelect
-                  v-model="mount.mode"
-                  :items="volumeModes"
-                  aria-label="Mode"
-                />
-                <USelect
-                  v-if="takesSelinuxLabel(mount.source)"
-                  v-model="mount.label"
-                  :items="selinuxLabels"
-                  aria-label="SELinux label"
-                />
-                <span v-else />
-                <USelect
-                  v-if="!isSystemPath(mount.source)"
-                  v-model="mount.ownership"
-                  :items="volumeOwnerships"
-                  aria-label="Owner"
-                />
-                <span v-else />
+                <div class="col-span-2 grid grid-cols-3 gap-2">
+                  <USelect
+                    v-model="mount.mode"
+                    :items="volumeModes"
+                    aria-label="Mode"
+                    class="w-full min-w-0"
+                  />
+                  <USelect
+                    v-if="takesSelinuxLabel(mount.source)"
+                    v-model="mount.label"
+                    :items="selinuxLabels"
+                    aria-label="SELinux label"
+                    class="w-full min-w-0"
+                  />
+                  <span v-else />
+                  <USelect
+                    v-if="!isSystemPath(mount.source)"
+                    v-model="mount.ownership"
+                    :items="volumeOwnerships"
+                    aria-label="Owner"
+                    class="w-full min-w-0"
+                  />
+                  <span v-else />
+                </div>
                 <UButton
                   icon="i-lucide-x"
                   color="neutral"
                   variant="ghost"
                   aria-label="Remove volume"
+                  class="col-start-3 row-start-1"
                   @click="fields.mounts.splice(index, 1)"
                 />
               </div>
