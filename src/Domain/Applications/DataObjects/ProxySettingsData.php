@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Applications\DataObjects;
 
+use Illuminate\Support\Facades\Config;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -32,10 +33,10 @@ class ProxySettingsData extends Data
     public const array DnsEnvironment = ['cloudflare' => 'CLOUDFLARE_API_TOKEN'];
 
     /**
-     * The image every mode runs unless the settings name another, as the proxy's Quadlet names it:
-     * Caddy with the DNS plugins and the Sablier plugin, which do nothing until the Caddyfile uses them.
+     * Pods' own image, as the proxy's Quadlet names it: Caddy with the DNS plugins and the Sablier plugin,
+     * which do nothing until the Caddyfile uses them. PODS_PROXY_IMAGE can name another.
      */
-    public const string DefaultImage = 'ghcr.io/foxws/pods-proxy:main';
+    public const string PodsImage = 'ghcr.io/foxws/pods-proxy:main';
 
     /**
      * The Podman secret the DNS token is kept in, on the host only.
@@ -45,7 +46,7 @@ class ProxySettingsData extends Data
     /**
      * @param  string|null  $mode  letsencrypt, local, wildcard or http, or null without a Caddyfile
      * @param  string|null  $domain  the wildcard site's domain, in the wildcard mode
-     * @param  string|null  $image  the image instead of DefaultImage, or null for that one
+     * @param  string|null  $image  the image instead of defaultImage(), or null for that one
      * @param  bool  $dns_token  whether the token for the DNS challenge is on the host
      * @param  int|null  $unprivileged_port_start  the lowest port rootless Podman may publish
      */
@@ -65,6 +66,15 @@ class ProxySettingsData extends Data
         public bool $rootless,
         public ?int $unprivileged_port_start,
     ) {}
+
+    /**
+     * The image a proxy runs whose settings name none: PODS_PROXY_IMAGE, or Pods' own. A change moves
+     * every such proxy on its next pods:sync or save.
+     */
+    public static function defaultImage(): string
+    {
+        return Config::string('services.pods.proxy_image', self::PodsImage) ?: self::PodsImage;
+    }
 
     /**
      * @param  array<string, mixed>  $payload

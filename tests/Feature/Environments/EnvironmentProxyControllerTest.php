@@ -269,6 +269,21 @@ it('writes the Caddyfile of the mode, and the drop-in with its ports and image',
         && $input === "# Written by Pods from the proxy settings of this host: its ports, image, DNS token and visits folder.\n[Container]\nPublishPort=\nEnvironment=\nSecret=\nPublishPort=28080:80\nPublishPort=28443:443\nPublishPort=28443:443/udp\nImage=ghcr.io/foxws/pods-proxy:main\nVolume=%h/.local/state/pods/visits:/var/log/pods-visits:rw,z\n\n[Service]\nExecStartPre=/usr/bin/env mkdir -p %h/.local/state/pods/visits\n");
 });
 
+it('runs the image PODS_PROXY_IMAGE names when the settings name none, and shows it on the page', function () {
+    config(['services.pods.proxy_image' => 'registry.example.com/caddy:2.11']);
+    $lpod = fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->get(action([EnvironmentSettingsController::class, 'show'], $this->environment))
+        ->assertInertia(fn ($page) => $page->where('proxyImage', 'registry.example.com/caddy:2.11'));
+
+    $this->actingAs($this->owner)
+        ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'local', 'http_port' => 80, 'https_port' => 443])
+        ->assertInertiaFlash('type', 'success');
+
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[2] ?? null) === 'write' && str_contains((string) $input, "\nImage=registry.example.com/caddy:2.11\n"));
+});
+
 it('writes the wildcard site, and restarts on its new image before the Caddyfile is checked there', function () {
     $lpod = fakeLpod()
         ->respond('secrets --json', secretsWithDnsToken())
