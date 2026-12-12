@@ -24,16 +24,6 @@ export type ApplicationDetailData = {
   secrets: string[]
   items: ContainerData[]
 }
-export type ApplicationInstallData = {
-  id: string
-  application: string
-  status: ApplicationInstallStatus
-  steps: InstallStepData[]
-  error: string | null
-  created_at: string
-  finished_at: string | null
-}
-export type ApplicationInstallStatus = 'pending' | 'running' | 'completed' | 'failed'
 export type ApplicationOperation = 'up' | 'down' | 'force-stop' | 'restart' | 'redeploy'
 export type ApplicationRoutesData = {
   proxy_installed: boolean
@@ -44,6 +34,21 @@ export type ApplicationRoutesData = {
   routes: RouteSuggestionData[]
   reachable: ReachableUpstreamData[]
 }
+export type ApplicationTaskData = {
+  id: string
+  application: string
+  kind: ApplicationTaskKind
+  title: string
+  summary: string | null
+  url: string
+  status: ApplicationTaskStatus
+  steps: TaskStepData[]
+  error: string | null
+  created_at: string
+  finished_at: string | null
+}
+export type ApplicationTaskKind = 'install' | 'remove'
+export type ApplicationTaskStatus = 'pending' | 'running' | 'completed' | 'failed'
 export type ApplicationUpdateData = {
   application: string
   tag: string
@@ -246,14 +251,6 @@ export type ImageData = {
   auto_update: string | null
   update: string | null
 }
-export type InstallStep = 'files' | 'drop-ins' | 'start' | 'timers' | 'routes'
-export type InstallStepData = {
-  step: InstallStep
-  label: string
-  status: InstallStepStatus
-  message: string | null
-}
-export type InstallStepStatus = 'pending' | 'running' | 'done' | 'warning' | 'failed'
 export type InstallationData = {
   repository: string | null
   reference: string | null
@@ -578,6 +575,14 @@ export type SuspendSuggestionData = {
   from_manifest: boolean
   visits: string | null
 }
+export type TaskStep = 'files' | 'drop-ins' | 'start' | 'timers' | 'routes' | 'unroute' | 'remove'
+export type TaskStepData = {
+  step: TaskStep
+  label: string
+  status: TaskStepStatus
+  message: string | null
+}
+export type TaskStepStatus = 'pending' | 'running' | 'done' | 'warning' | 'failed'
 export type TimerData = {
   name: string
   unit: string

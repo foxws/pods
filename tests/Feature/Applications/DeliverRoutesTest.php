@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use Domain\Applications\Enums\ApplicationTaskStatus;
+use Domain\Applications\Jobs\RemoveApplication;
 use Domain\Applications\Models\ApplicationRoute;
+use Domain\Applications\Models\ApplicationTask;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
 use Integrations\Ssh\HostResult;
@@ -303,7 +306,9 @@ it('takes a removed application\'s routes off the proxy before removing it', fun
 
     $this->actingAs($this->owner)
         ->delete(action([ApplicationController::class, 'destroy'], [$this->environment, 'immich']), ['confirmation' => 'immich'])
-        ->assertInertiaFlash('type', 'success');
+        ->assertRedirect();
+
+    runDispatched(RemoveApplication::class);
 
     expect(siteWrittenFor($lpod, 'immich')['file'])->toBe('none')
         ->and(ranAt($lpod, fn (array $arguments): bool => array_slice($arguments, 0, 3) === ['pods-proxy', 'mount', 'remove']))
@@ -316,8 +321,15 @@ it('still removes the application when the proxy cannot take its routes off, and
 
     $this->actingAs($this->owner)
         ->delete(action([ApplicationController::class, 'destroy'], [$this->environment, 'immich']), ['confirmation' => 'immich'])
-        ->assertInertiaFlash('type', 'error')
-        ->assertInertiaFlash('title', 'immich removed, but its routes are still on the proxy');
+        ->assertRedirect();
 
-    expect($this->environment->applicationRoutes()->count())->toBe(0);
+    runDispatched(RemoveApplication::class);
+
+    $task = ApplicationTask::sole();
+
+    expect($task->status)->toBe(ApplicationTaskStatus::Completed)
+        ->and($task->title())->toBe('immich is removed, but its routes are still on the proxy')
+        ->and($task->steps[0])->toMatchArray(['step' => 'unroute', 'status' => 'warning'])
+        ->and($task->steps[0]['message'])->toContain('Remove pods-proxy.container.d/pods-routes-immich.conf')
+        ->and($this->environment->applicationRoutes()->count())->toBe(0);
 });

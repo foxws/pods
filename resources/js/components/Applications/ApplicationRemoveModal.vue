@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { destroy } from '@/actions/Modules/Web/Applications/Controllers/ApplicationController'
 import ConfirmModal from '@/components/Ui/ConfirmModal.vue'
-import type { EnvironmentData } from '@/types'
+import type { ApplicationTaskData, EnvironmentData } from '@/types'
 import { useForm } from '@inertiajs/vue3'
 import { watch } from 'vue'
 
@@ -14,6 +14,11 @@ const props = defineProps<{
 
 const form = useForm({ confirmation: '', volumes: false, images: false, secrets: false })
 
+const emit = defineEmits<{
+  /** The removal Pods queued, for the page to follow. */
+  queued: [task: ApplicationTaskData]
+}>()
+
 watch(open, (isOpen) => {
   if (isOpen) {
     form.reset()
@@ -23,7 +28,15 @@ watch(open, (isOpen) => {
 
 const onConfirm = (close: () => void): void => {
   form.confirmation = props.application
-  form.delete(destroy.url([props.environment.id, props.application]), { onSuccess: () => close() })
+  form.delete(destroy.url([props.environment.id, props.application]), {
+    preserveScroll: true,
+    onFlash: ({ task: queued }) => {
+      if (queued) {
+        emit('queued', queued)
+      }
+    },
+    onSuccess: () => close(),
+  })
 }
 </script>
 

@@ -1,12 +1,6 @@
 import QuadletCheckController from '@/actions/Modules/Web/Quadlets/Controllers/QuadletCheckController'
 import { store } from '@/actions/Modules/Web/Quadlets/Controllers/QuadletController'
-import type {
-  ApplicationInstallData,
-  EnvironmentData,
-  HostProperty,
-  QuadletCheckData,
-  QuadletTypeOption,
-} from '@/types'
+import type { ApplicationTaskData, EnvironmentData, HostProperty, QuadletCheckData, QuadletTypeOption } from '@/types'
 import type { QuadletFile } from '@/utils/quadlet'
 import { useLiveVisit } from '@/composables/hostActions'
 import { useForm, useHttp, usePage } from '@inertiajs/vue3'
@@ -77,12 +71,12 @@ export function useQuadletInstall(environment: MaybeRefOrGetter<EnvironmentData>
 
   const liveVisit = useLiveVisit()
 
-  const install = (onSuccess?: () => void, onQueued?: (install: ApplicationInstallData) => void): void => {
+  const install = (onSuccess?: () => void, onQueued?: (task: ApplicationTaskData) => void): void => {
     form.post(store.url(toValue(environment).id), {
       ...liveVisit(),
-      onFlash: ({ install }) => {
-        if (install) {
-          onQueued?.(install)
+      onFlash: ({ task }) => {
+        if (task) {
+          onQueued?.(task)
         }
       },
       onSuccess: () => onSuccess?.(),

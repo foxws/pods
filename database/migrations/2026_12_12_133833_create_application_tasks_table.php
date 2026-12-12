@@ -10,12 +10,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('application_installs', function (Blueprint $table) {
+        Schema::create('application_tasks', function (Blueprint $table) {
             $table->id();
             $table->ulid('ulid')->unique();
             $table->foreignId('environment_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->string('application');
+            $table->string('kind');
             $table->string('status');
             $table->json('steps');
             $table->text('error')->nullable();
@@ -29,6 +30,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('application_installs');
+        Schema::dropIfExists('application_tasks');
     }
 };

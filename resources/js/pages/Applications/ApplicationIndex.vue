@@ -3,6 +3,7 @@ import { create, show } from '@/actions/Modules/Web/Applications/Controllers/App
 import ImageUpdateController from '@/actions/Modules/Web/Images/Controllers/ImageUpdateController'
 import ApplicationForceStopModal from '@/components/Applications/ApplicationForceStopModal.vue'
 import ApplicationRemoveModal from '@/components/Applications/ApplicationRemoveModal.vue'
+import ApplicationTaskModal from '@/components/Applications/ApplicationTaskModal.vue'
 import { index as secretsIndex } from '@/actions/Modules/Web/Secrets/Controllers/SecretController'
 import RestartsBadge from '@/components/Applications/RestartsBadge.vue'
 import SourceUpdateBadge from '@/components/Applications/SourceUpdateBadge.vue'
@@ -13,6 +14,7 @@ import PageHeading from '@/components/Ui/PageHeading.vue'
 import SortableHeader from '@/components/Ui/SortableHeader.vue'
 import TableSortControls from '@/components/Ui/TableSortControls.vue'
 import { useApplicationOperations, useHostPolling } from '@/composables/applications'
+import { useApplicationTask } from '@/composables/applicationTasks'
 import { usePins } from '@/composables/pins'
 import { useHostAction } from '@/composables/hostActions'
 import { useTableSort } from '@/composables/tables'
@@ -99,6 +101,7 @@ const pinAction = (application: ApplicationData): DropdownMenuItem => {
 }
 
 const removing = ref<string | null>(null)
+const { task: removal, follow: followRemoval, dismiss: dismissRemoval } = useApplicationTask(() => props.environment)
 const isRemoving = computed({
   get: () => removing.value !== null,
   set: (open) => {
@@ -498,6 +501,13 @@ const columns: TableColumn<ApplicationData>[] = [
         v-model:open="isRemoving"
         :environment="environment"
         :application="removing"
+        @queued="followRemoval"
+      />
+
+      <ApplicationTaskModal
+        :environment="environment"
+        :task="removal"
+        @dismiss="dismissRemoval"
       />
     </template>
   </UDashboardPanel>

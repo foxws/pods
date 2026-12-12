@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Domain\Environments\Models;
 
 use Database\Factories\EnvironmentFactory;
-use Domain\Applications\Models\ApplicationInstall;
 use Domain\Applications\Models\ApplicationRoute;
+use Domain\Applications\Models\ApplicationTask;
 use Domain\Applications\Models\Installation;
 use Domain\Environments\Collections\EnvironmentCollection;
 use Domain\Environments\QueryBuilders\EnvironmentQueryBuilder;
@@ -104,11 +104,11 @@ class Environment extends Model
     }
 
     /**
-     * @return HasMany<ApplicationInstall, $this>
+     * @return HasMany<ApplicationTask, $this>
      */
-    public function applicationInstalls(): HasMany
+    public function applicationTasks(): HasMany
     {
-        return $this->hasMany(ApplicationInstall::class)->chaperone();
+        return $this->hasMany(ApplicationTask::class)->chaperone();
     }
 
     /**

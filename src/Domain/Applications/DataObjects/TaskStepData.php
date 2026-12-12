@@ -4,21 +4,21 @@ declare(strict_types=1);
 
 namespace Domain\Applications\DataObjects;
 
-use Domain\Applications\Enums\InstallStep;
-use Domain\Applications\Enums\InstallStepStatus;
+use Domain\Applications\Enums\TaskStep;
+use Domain\Applications\Enums\TaskStepStatus;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 #[TypeScript]
-class InstallStepData extends Data
+class TaskStepData extends Data
 {
     /**
      * @param  string|null  $message  why the step failed or didn't work
      */
     public function __construct(
-        public InstallStep $step,
+        public TaskStep $step,
         public string $label,
-        public InstallStepStatus $status,
+        public TaskStepStatus $status,
         public ?string $message,
     ) {}
 
@@ -27,12 +27,12 @@ class InstallStepData extends Data
      */
     public static function fromEntry(array $entry): self
     {
-        $step = InstallStep::from($entry['step']);
+        $step = TaskStep::from($entry['step']);
 
         return new self(
             step: $step,
             label: $step->label(),
-            status: InstallStepStatus::from($entry['status']),
+            status: TaskStepStatus::from($entry['status']),
             message: $entry['message'],
         );
     }

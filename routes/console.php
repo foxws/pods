@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Domain\Applications\Commands\SyncCommand;
-use Domain\Applications\Models\ApplicationInstall;
+use Domain\Applications\Models\ApplicationTask;
 use Domain\Environments\Commands\VerifyCommand;
 use Domain\Volumes\Commands\PruneExportsCommand;
 use Illuminate\Auth\Console\ClearResetsCommand;
@@ -41,6 +41,6 @@ Schedule::command(PruneExportsCommand::class)
     ->withoutOverlapping(10)
     ->dailyAt('01:00');
 
-Schedule::command(PruneCommand::class, ['--model' => [ApplicationInstall::class]])
+Schedule::command(PruneCommand::class, ['--model' => [ApplicationTask::class]])
     ->withoutOverlapping(10)
     ->dailyAt('01:00');

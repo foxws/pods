@@ -1,5 +1,5 @@
-import { useApplicationInstall, useApplicationInstallNotifications } from '@/composables/applicationInstalls'
-import type { ApplicationInstallData, EnvironmentData } from '@/types'
+import { useApplicationTask, useApplicationTaskNotifications } from '@/composables/applicationTasks'
+import type { ApplicationTaskData, EnvironmentData } from '@/types'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick, ref } from 'vue'
 
@@ -20,8 +20,8 @@ vi.mock('@laravel/echo-vue', () => ({
   },
 }))
 
-vi.mock('@/actions/Modules/Web/Applications/Controllers/ApplicationInstallController', () => ({
-  show: { url: ([environment, install]: [string, string]) => `/installs/${environment}/${install}` },
+vi.mock('@/actions/Modules/Web/Applications/Controllers/ApplicationTaskController', () => ({
+  show: { url: ([environment, task]: [string, string]) => `/tasks/${environment}/${task}` },
 }))
 
 // The tests run without a DOM, where VueUse never starts an interval, so they take the poll and its controls.
@@ -41,9 +41,13 @@ vi.mock('@vueuse/core', () => ({
 
 const environment = { id: 'env', name: 'homelab' } as EnvironmentData
 
-const installOf = (id: string, status: ApplicationInstallData['status']): ApplicationInstallData => ({
+const taskOf = (id: string, status: ApplicationTaskData['status']): ApplicationTaskData => ({
   id,
   application: 'uptime-kuma',
+  kind: 'install',
+  title: status === 'completed' ? 'uptime-kuma is installed' : 'Installing uptime-kuma',
+  summary: status === 'completed' ? 'Pods installed it on homelab.' : null,
+  url: '/environments/env/applications/uptime-kuma',
   status,
   steps: [
     {
@@ -58,60 +62,59 @@ const installOf = (id: string, status: ApplicationInstallData['status']): Applic
   finished_at: null,
 })
 
-describe('useApplicationInstall', () => {
+describe('useApplicationTask', () => {
   afterEach(() => {
     vi.clearAllMocks()
   })
 
-  it('polls an install until it finishes', async () => {
-    const { install, follow } = useApplicationInstall(environment)
+  it('polls a task until it finishes', async () => {
+    const { task, follow } = useApplicationTask(environment)
 
-    follow(installOf('a', 'running'))
+    follow(taskOf('a', 'running'))
     await nextTick()
     expect(poll.resume).toHaveBeenCalledOnce()
 
-    http.get.mockResolvedValueOnce(installOf('a', 'completed'))
+    http.get.mockResolvedValueOnce(taskOf('a', 'completed'))
     await poll.refresh?.()
     await nextTick()
 
-    expect(http.get).toHaveBeenCalledExactlyOnceWith('/installs/env/a')
-    expect(install.value?.status).toBe('completed')
+    expect(http.get).toHaveBeenCalledExactlyOnceWith('/tasks/env/a')
+    expect(task.value?.status).toBe('completed')
     expect(poll.pause).toHaveBeenCalledOnce()
   })
 })
 
-describe('useApplicationInstallNotifications', () => {
+describe('useApplicationTaskNotifications', () => {
   afterEach(() => {
     vi.clearAllMocks()
   })
 
-  const finished = (install: ApplicationInstallData) => ({
-    type: 'application-install.finished',
+  const finished = (task: ApplicationTaskData) => ({
+    type: 'application-task.finished',
     environment: 'homelab',
-    url: '/environments/env/applications/uptime-kuma',
-    install,
+    task,
   })
 
-  it('is a toast for an install no overlay shows', () => {
-    useApplicationInstallNotifications('1')
+  it('is a toast for a task no overlay shows', () => {
+    useApplicationTaskNotifications('1')
 
-    echo.listener?.(finished(installOf('b', 'completed')))
+    echo.listener?.(finished(taskOf('b', 'completed')))
 
     expect(toast.add).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'uptime-kuma is installed' }))
   })
 
-  it('leaves an install an overlay shows to the overlay, until it is closed', async () => {
-    const { follow, dismiss } = useApplicationInstall(environment)
-    useApplicationInstallNotifications('1')
+  it('leaves a task an overlay shows to the overlay, until it is closed', async () => {
+    const { follow, dismiss } = useApplicationTask(environment)
+    useApplicationTaskNotifications('1')
 
-    follow(installOf('c', 'running'))
+    follow(taskOf('c', 'running'))
     await nextTick()
-    echo.listener?.(finished(installOf('c', 'completed')))
+    echo.listener?.(finished(taskOf('c', 'completed')))
     expect(toast.add).not.toHaveBeenCalled()
 
     dismiss()
     await nextTick()
-    echo.listener?.(finished(installOf('c', 'completed')))
+    echo.listener?.(finished(taskOf('c', 'completed')))
     expect(toast.add).toHaveBeenCalledOnce()
   })
 })

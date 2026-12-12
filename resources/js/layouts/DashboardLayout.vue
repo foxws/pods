@@ -3,7 +3,7 @@ import EnvironmentSwitcher from '@/components/Environments/EnvironmentSwitcher.v
 import AppLogo from '@/components/Ui/AppLogo.vue'
 import MobileTabBar from '@/components/Ui/MobileTabBar.vue'
 import { useAppearance } from '@/composables/appearance'
-import { useApplicationInstallNotifications } from '@/composables/applicationInstalls'
+import { useApplicationTaskNotifications } from '@/composables/applicationTasks'
 import { useAuth } from '@/composables/auth'
 import { useFlash } from '@/composables/flash'
 import { useNotificationUpdates } from '@/composables/notifications'
@@ -43,7 +43,7 @@ const { logOut, user } = useAuth()
 
 if (user.value) {
   useVolumeExportNotifications(user.value.id)
-  useApplicationInstallNotifications(user.value.id)
+  useApplicationTaskNotifications(user.value.id)
   useNotificationUpdates(user.value.id)
 }
 

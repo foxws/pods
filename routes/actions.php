@@ -7,12 +7,12 @@ use Modules\Web\Applications\Controllers\ApplicationController;
 use Modules\Web\Applications\Controllers\ApplicationDropInController;
 use Modules\Web\Applications\Controllers\ApplicationFolderController;
 use Modules\Web\Applications\Controllers\ApplicationInstallationController;
-use Modules\Web\Applications\Controllers\ApplicationInstallController;
 use Modules\Web\Applications\Controllers\ApplicationOperationController;
 use Modules\Web\Applications\Controllers\ApplicationRoutesController;
 use Modules\Web\Applications\Controllers\ApplicationSetupController;
 use Modules\Web\Applications\Controllers\ApplicationSourceController;
 use Modules\Web\Applications\Controllers\ApplicationSuspendController;
+use Modules\Web\Applications\Controllers\ApplicationTaskController;
 use Modules\Web\Applications\Controllers\ApplicationTimerController;
 use Modules\Web\Applications\Controllers\ApplicationUpdateController;
 use Modules\Web\Containers\Controllers\ContainerOperationController;
@@ -71,7 +71,7 @@ Route::prefix('/environments/{environment}')->name('environments.')->group(funct
     // Applications
     Route::resource('applications', ApplicationController::class)->only(['destroy']);
     Route::scopeBindings()->group(function () {
-        Route::apiResource('application-installs', ApplicationInstallController::class)->only(['show'])->parameters(['application-installs' => 'applicationInstall']);
+        Route::apiResource('application-tasks', ApplicationTaskController::class)->only(['show'])->parameters(['application-tasks' => 'applicationTask']);
     });
     Route::singleton('applications.installation', ApplicationInstallationController::class)->only(['update']);
     Route::singleton('applications.suspend', ApplicationSuspendController::class)->destroyable()->only(['update', 'destroy']);

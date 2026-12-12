@@ -156,8 +156,8 @@ class InstallQuadletsRequest extends QuadletFilesRequest
 
                 $application = $this->string('application')->toString();
 
-                if ($environment->applicationInstalls()->of($application)->unfinished()->exists()) {
-                    $validator->errors()->add('application', __(':application is being installed already.', ['application' => $application]));
+                if ($environment->applicationTasks()->of($application)->unfinished()->exists()) {
+                    $validator->errors()->add('application', __('Pods is installing or removing :application already.', ['application' => $application]));
                 }
             },
         ];

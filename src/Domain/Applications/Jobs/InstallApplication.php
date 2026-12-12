@@ -6,9 +6,9 @@ namespace Domain\Applications\Jobs;
 
 use Domain\Applications\Actions\ApplyManifestTimers;
 use Domain\Applications\Actions\SetApplicationRoutes;
-use Domain\Applications\Enums\InstallStep;
-use Domain\Applications\Models\ApplicationInstall;
-use Domain\Applications\Notifications\ApplicationInstallFinished;
+use Domain\Applications\Enums\TaskStep;
+use Domain\Applications\Models\ApplicationTask;
+use Domain\Applications\Notifications\ApplicationTaskFinished;
 use Domain\Quadlets\Actions\InstallQuadlets;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -42,7 +42,7 @@ class InstallApplication implements ShouldBeEncrypted, ShouldQueue
      * @param  list<array{role: string, host: string, upstream: string, main: bool, via: ?string}>  $routes
      */
     public function __construct(
-        public ApplicationInstall $install,
+        public ApplicationTask $task,
         public array $files,
         public bool $start = true,
         public bool $replace = false,
@@ -53,9 +53,9 @@ class InstallApplication implements ShouldBeEncrypted, ShouldQueue
 
     public function handle(InstallQuadlets $installQuadlets, ApplyManifestTimers $applyManifestTimers, SetApplicationRoutes $setApplicationRoutes): void
     {
-        $install = $this->install;
-        $environment = $install->environment;
-        $application = $install->application;
+        $task = $this->task;
+        $environment = $task->environment;
+        $application = $task->application;
 
         $previousManifest = $environment->installations()->firstWhere('application', $application)?->manifest();
 
@@ -68,7 +68,7 @@ class InstallApplication implements ShouldBeEncrypted, ShouldQueue
                 replace: $this->replace,
                 source: $this->source,
                 dropIns: $this->dropIns,
-                progress: fn (InstallStep $step) => $install->advanceTo($step),
+                progress: fn (TaskStep $step) => $task->advanceTo($step),
             );
         } catch (LpodException $exception) {
             // An install lpod refused is an outcome to show, not a job to retry.
@@ -77,27 +77,27 @@ class InstallApplication implements ShouldBeEncrypted, ShouldQueue
             return;
         }
 
-        if ($this->takes(InstallStep::Timers)) {
-            $install->advanceTo(InstallStep::Timers);
+        if ($this->takes(TaskStep::Timers)) {
+            $task->advanceTo(TaskStep::Timers);
 
             try {
                 $applyManifestTimers($environment, $application, $environment->installations()->firstWhere('application', $application)?->manifest(), $previousManifest);
             } catch (LpodException $exception) {
-                $install->warn($exception->getMessage());
+                $task->warn($exception->getMessage());
             }
         }
 
         if ($this->routes !== []) {
-            $install->advanceTo(InstallStep::Routes);
+            $task->advanceTo(TaskStep::Routes);
 
             try {
                 $setApplicationRoutes($environment, $application, $this->routes);
             } catch (LpodException $exception) {
-                $install->warn($exception->getMessage());
+                $task->warn($exception->getMessage());
             }
         }
 
-        $install->complete();
+        $task->complete();
 
         $this->notify();
     }
@@ -107,19 +107,19 @@ class InstallApplication implements ShouldBeEncrypted, ShouldQueue
      */
     public function failed(?Throwable $exception): void
     {
-        $this->install->fail($exception?->getMessage() ?: __('The install stopped before it finished.'));
+        $this->task->fail($exception?->getMessage() ?: __('The install stopped before it finished.'));
 
         $this->notify();
     }
 
-    protected function takes(InstallStep $step): bool
+    protected function takes(TaskStep $step): bool
     {
-        return collect($this->install->steps)->contains('step', $step->value);
+        return collect($this->task->steps)->contains('step', $step->value);
     }
 
     protected function notify(): void
     {
         // Reverb may be asleep; the overlay that polls the install shows the outcome anyway.
-        rescue(fn () => $this->install->user?->notify(new ApplicationInstallFinished($this->install)), report: false);
+        rescue(fn () => $this->task->user?->notify(new ApplicationTaskFinished($this->task)), report: false);
     }
 }

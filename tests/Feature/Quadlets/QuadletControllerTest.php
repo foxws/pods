@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Domain\Applications\Enums\ApplicationInstallStatus;
+use Domain\Applications\Enums\ApplicationTaskStatus;
 use Domain\Applications\Jobs\InstallApplication;
-use Domain\Applications\Models\ApplicationInstall;
+use Domain\Applications\Models\ApplicationTask;
 use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
@@ -938,22 +938,22 @@ it('creates the secrets and queues the rest of a background install, with the st
             'background' => true,
         ])
         ->assertRedirect()
-        ->assertInertiaFlash('install.application', 'uptime-kuma')
-        ->assertInertiaFlash('install.status', 'pending');
+        ->assertInertiaFlash('task.application', 'uptime-kuma')
+        ->assertInertiaFlash('task.status', 'pending');
 
-    $install = ApplicationInstall::sole();
+    $task = ApplicationTask::sole();
 
-    expect($install)
+    expect($task)
         ->application->toBe('uptime-kuma')
-        ->status->toBe(ApplicationInstallStatus::Pending)
+        ->status->toBe(ApplicationTaskStatus::Pending)
         ->user_id->toBe($this->owner->id)
         ->environment_id->toBe($this->environment->id)
-        ->and(array_column($install->steps, 'step'))->toBe(['files', 'drop-ins', 'start', 'timers', 'routes']);
+        ->and(array_column($task->steps, 'step'))->toBe(['files', 'drop-ins', 'start', 'timers', 'routes']);
 
     // Validation reads the proxy's routes; the secret is the only write before the job runs.
     expect(collect($lpod->recorded())->pluck('arguments')->reject(fn (array $arguments): bool => $arguments === ['proxy', 'routes', '--json'])->values()->all())
         ->toBe([['secret', 'create', 'uptime-kuma-password', '--driver', 'file', '--stdin', '--json']]);
-    Bus::assertDispatched(InstallApplication::class, fn (InstallApplication $job): bool => $job->install->is($install)
+    Bus::assertDispatched(InstallApplication::class, fn (InstallApplication $job): bool => $job->task->is($task)
         && $job->files === [...$this->files, $dropIn]
         && $job->start
         && $job->source['commit'] === 'a41f9c2'
@@ -970,7 +970,7 @@ it('only lists the steps a background install needs', function () {
         'background' => true,
     ])->assertSessionHasNoErrors();
 
-    expect(array_column(ApplicationInstall::sole()->steps, 'step'))->toBe(['files']);
+    expect(array_column(ApplicationTask::sole()->steps, 'step'))->toBe(['files']);
 });
 
 it('queues nothing when the secrets of a background install could not be created', function () {
@@ -986,13 +986,13 @@ it('queues nothing when the secrets of a background install could not be created
         ->assertInertiaFlash('type', 'error')
         ->assertInertiaFlash('title', 'uptime-kuma not installed');
 
-    expect(ApplicationInstall::query()->exists())->toBeFalse();
+    expect(ApplicationTask::query()->exists())->toBeFalse();
     Bus::assertNotDispatched(InstallApplication::class);
 });
 
 it('refuses a background install of an application that is being installed already', function () {
     $lpod = fakeLpod();
-    ApplicationInstall::factory()->for($this->environment)->create(['status' => ApplicationInstallStatus::Running]);
+    ApplicationTask::factory()->for($this->environment)->create(['status' => ApplicationTaskStatus::Running]);
 
     $this->actingAs($this->owner)
         ->post(action([QuadletController::class, 'store'], $this->environment), [
@@ -1000,7 +1000,7 @@ it('refuses a background install of an application that is being installed alrea
             'files' => $this->files,
             'background' => true,
         ])
-        ->assertSessionHasErrors(['application' => 'uptime-kuma is being installed already.']);
+        ->assertSessionHasErrors(['application' => 'Pods is installing or removing uptime-kuma already.']);
 
     $lpod->assertNothingRan();
     Bus::assertNotDispatched(InstallApplication::class);
@@ -1020,12 +1020,12 @@ it('installs an application again once its last install finished, or its worker 
 
     Bus::assertDispatched(InstallApplication::class);
 })->with([
-    'failed' => fn () => fn (Environment $environment) => ApplicationInstall::factory()->for($environment)->failed()->create(),
-    'lost by its worker' => fn () => fn (Environment $environment) => ApplicationInstall::factory()->for($environment)->create([
-        'status' => ApplicationInstallStatus::Running,
-        'updated_at' => now()->subSeconds(ApplicationInstall::StaleAfter + 1),
+    'failed' => fn () => fn (Environment $environment) => ApplicationTask::factory()->for($environment)->failed()->create(),
+    'lost by its worker' => fn () => fn (Environment $environment) => ApplicationTask::factory()->for($environment)->create([
+        'status' => ApplicationTaskStatus::Running,
+        'updated_at' => now()->subSeconds(ApplicationTask::StaleAfter + 1),
     ]),
-    'of another host' => fn () => fn (Environment $environment) => ApplicationInstall::factory()->create(['status' => ApplicationInstallStatus::Running]),
+    'of another host' => fn () => fn (Environment $environment) => ApplicationTask::factory()->create(['status' => ApplicationTaskStatus::Running]),
 ]);
 
 it('does not install edited files in the background', function () {

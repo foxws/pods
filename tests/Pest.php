@@ -48,6 +48,16 @@ uses(TestCase::class, CreatesApplication::class, RefreshDatabase::class)
     ->in(__DIR__);
 
 /**
+ * Runs the jobs of a class that the faked bus took, as the queue worker would.
+ *
+ * @param  class-string  $job
+ */
+function runDispatched(string $job): void
+{
+    Bus::dispatched($job)->each(fn (object $dispatched) => app()->call([$dispatched, 'handle']));
+}
+
+/**
  * Binds a fake host that answers lpod commands with the contract fixtures.
  */
 function fakeLpod(): FakeHostRunner

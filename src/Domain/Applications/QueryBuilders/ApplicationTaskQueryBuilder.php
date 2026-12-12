@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Domain\Applications\QueryBuilders;
 
-use Domain\Applications\Enums\ApplicationInstallStatus;
-use Domain\Applications\Models\ApplicationInstall;
+use Domain\Applications\Enums\ApplicationTaskStatus;
+use Domain\Applications\Models\ApplicationTask;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * @template TModel of ApplicationInstall
+ * @template TModel of ApplicationTask
  *
  * @extends Builder<TModel>
  */
-class ApplicationInstallQueryBuilder extends Builder
+class ApplicationTaskQueryBuilder extends Builder
 {
     /**
      * @return $this
@@ -32,7 +32,7 @@ class ApplicationInstallQueryBuilder extends Builder
     public function unfinished(): static
     {
         return $this
-            ->whereIn('status', ApplicationInstallStatus::unfinished())
-            ->where('updated_at', '>=', now()->subSeconds(ApplicationInstall::StaleAfter));
+            ->whereIn('status', ApplicationTaskStatus::unfinished())
+            ->where('updated_at', '>=', now()->subSeconds(ApplicationTask::StaleAfter));
     }
 }

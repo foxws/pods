@@ -9,7 +9,7 @@ use Foxws\Essentials\Contracts\Enumerable;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 #[TypeScript]
-enum InstallStepStatus: string implements Enumerable
+enum TaskStepStatus: string implements Enumerable
 {
     use HasLabels;
 

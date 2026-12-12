@@ -1,5 +1,6 @@
 import type {
-  ApplicationInstallData,
+  ApplicationTaskData,
+  ApplicationTaskKind,
   Locale,
   QuadletType,
   SelinuxLabel,
@@ -15,8 +16,8 @@ export type FlashData = {
   readonly title?: string
   readonly description?: string
   readonly type?: FlashType
-  /** An install Pods queued, flashed once so the page can show its steps. */
-  readonly install?: ApplicationInstallData
+  /** An install or a removal Pods queued, flashed once so the page can show its steps. */
+  readonly task?: ApplicationTaskData
   /** What a setup step printed, flashed once after it ran. */
   readonly setup?: SetupOutput
 }
@@ -96,8 +97,9 @@ export type { StateData, UserData as User } from '@/types/generated'
 export type {
   ApplicationData,
   ApplicationDetailData,
-  ApplicationInstallData,
-  ApplicationInstallStatus,
+  ApplicationTaskData,
+  ApplicationTaskKind,
+  ApplicationTaskStatus,
   ApplicationOperation,
   ApplicationRoutesData,
   CatalogApplicationData,
@@ -115,9 +117,9 @@ export type {
   HostStatsData,
   HostVolumeData,
   ImageData,
-  InstallStep,
-  InstallStepData,
-  InstallStepStatus,
+  TaskStep,
+  TaskStepData,
+  TaskStepStatus,
   InstallationData,
   JournalEntryData,
   LpodVersionData,

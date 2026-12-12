@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Domain\Applications\Enums\ApplicationInstallStatus;
-use Domain\Applications\Enums\InstallStep;
+use Domain\Applications\Enums\ApplicationTaskStatus;
+use Domain\Applications\Enums\TaskStep;
 use Domain\Applications\Jobs\InstallApplication;
-use Domain\Applications\Models\ApplicationInstall;
-use Domain\Applications\Notifications\ApplicationInstallFinished;
+use Domain\Applications\Models\ApplicationTask;
+use Domain\Applications\Notifications\ApplicationTaskFinished;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Integrations\Ssh\HostResult;
@@ -19,47 +19,47 @@ beforeEach(function () {
 });
 
 /**
- * @param  list<InstallStep>  $steps
+ * @param  list<TaskStep>  $steps
  */
-function queuedInstall(array $steps): ApplicationInstall
+function queuedTask(array $steps): ApplicationTask
 {
-    return ApplicationInstall::factory()->create(['steps' => ApplicationInstall::waitingSteps($steps)]);
+    return ApplicationTask::factory()->create(['steps' => ApplicationTask::waitingSteps($steps)]);
 }
 
 /**
  * @return array<string, string>
  */
-function stepStatuses(ApplicationInstall $install): array
+function stepStatuses(ApplicationTask $task): array
 {
-    return array_column($install->refresh()->steps, 'status', 'step');
+    return array_column($task->refresh()->steps, 'status', 'step');
 }
 
 it('installs the files, starts the application and tells the user', function () {
     $lpod = fakeLpod();
-    $install = queuedInstall([InstallStep::Files, InstallStep::Start]);
+    $task = queuedTask([TaskStep::Files, TaskStep::Start]);
 
-    app()->call([new InstallApplication($install, $this->files), 'handle']);
+    app()->call([new InstallApplication($task, $this->files), 'handle']);
 
-    expect($install->refresh())
-        ->status->toBe(ApplicationInstallStatus::Completed)
+    expect($task->refresh())
+        ->status->toBe(ApplicationTaskStatus::Completed)
         ->started_at->not->toBeNull()
         ->finished_at->not->toBeNull()
-        ->and(stepStatuses($install))->toBe(['files' => 'done', 'start' => 'done'])
-        ->and($install->environment->installations()->sole()->application)->toBe('uptime-kuma');
+        ->and(stepStatuses($task))->toBe(['files' => 'done', 'start' => 'done'])
+        ->and($task->environment->installations()->sole()->application)->toBe('uptime-kuma');
 
     $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments === ['quadlet', 'install', 'uptime-kuma', '--start', '--stdin', '--json']
         && json_decode($input, true) === ['files' => $this->files]);
-    Notification::assertSentTo($install->user, ApplicationInstallFinished::class, fn (ApplicationInstallFinished $notification): bool => $notification->install->is($install));
+    Notification::assertSentTo($task->user, ApplicationTaskFinished::class, fn (ApplicationTaskFinished $notification): bool => $notification->task->is($task));
 });
 
 it('writes the drop-ins before the units first start', function () {
     $lpod = fakeLpod();
-    $install = queuedInstall([InstallStep::Files, InstallStep::DropIns, InstallStep::Start]);
+    $task = queuedTask([TaskStep::Files, TaskStep::DropIns, TaskStep::Start]);
     $dropIn = ['name' => 'uptime-kuma-data.volume.d/folder.local.conf', 'content' => "[Volume]\nDevice=%h/kuma\n"];
 
-    app()->call([new InstallApplication($install, $this->files, dropIns: [$dropIn]), 'handle']);
+    app()->call([new InstallApplication($task, $this->files, dropIns: [$dropIn]), 'handle']);
 
-    expect(stepStatuses($install))->toBe(['files' => 'done', 'drop-ins' => 'done', 'start' => 'done']);
+    expect(stepStatuses($task))->toBe(['files' => 'done', 'drop-ins' => 'done', 'start' => 'done']);
 
     $calls = collect($lpod->recorded())->map(fn (array $call): string => implode(' ', $call['arguments']));
 
@@ -72,53 +72,53 @@ it('writes the drop-ins before the units first start', function () {
 
 it('keeps lpod\'s error on the step that failed, and does not go on', function () {
     $lpod = fakeLpod()->respond('quadlet install *', new HostResult(1, '', 'uptime-kuma.container: unsupported key Imagee'));
-    $install = queuedInstall([InstallStep::Files, InstallStep::Start, InstallStep::Routes]);
+    $task = queuedTask([TaskStep::Files, TaskStep::Start, TaskStep::Routes]);
 
-    app()->call([new InstallApplication($install, $this->files, routes: [['role' => 'app', 'host' => 'kuma.home.arpa', 'upstream' => 'systemd-uptime-kuma:3001', 'main' => true, 'via' => null]]), 'handle']);
+    app()->call([new InstallApplication($task, $this->files, routes: [['role' => 'app', 'host' => 'kuma.home.arpa', 'upstream' => 'systemd-uptime-kuma:3001', 'main' => true, 'via' => null]]), 'handle']);
 
-    $install->refresh();
+    $task->refresh();
 
-    expect($install)
-        ->status->toBe(ApplicationInstallStatus::Failed)
+    expect($task)
+        ->status->toBe(ApplicationTaskStatus::Failed)
         ->error->toContain('unsupported key Imagee')
-        ->and($install->steps[0])->toMatchArray(['step' => 'files', 'status' => 'failed'])
-        ->and($install->steps[0]['message'])->toContain('unsupported key Imagee')
-        ->and(stepStatuses($install))->toMatchArray(['start' => 'pending', 'routes' => 'pending'])
-        ->and($install->environment->installations()->exists())->toBeFalse()
-        ->and($install->environment->applicationRoutes()->of('uptime-kuma')->exists())->toBeFalse();
+        ->and($task->steps[0])->toMatchArray(['step' => 'files', 'status' => 'failed'])
+        ->and($task->steps[0]['message'])->toContain('unsupported key Imagee')
+        ->and(stepStatuses($task))->toMatchArray(['start' => 'pending', 'routes' => 'pending'])
+        ->and($task->environment->installations()->exists())->toBeFalse()
+        ->and($task->environment->applicationRoutes()->of('uptime-kuma')->exists())->toBeFalse();
 
     expect(collect($lpod->recorded())->pluck('arguments')->filter(fn (array $arguments): bool => in_array('exec', $arguments, true)))->toBeEmpty();
-    Notification::assertSentTo($install->user, ApplicationInstallFinished::class);
+    Notification::assertSentTo($task->user, ApplicationTaskFinished::class);
 });
 
 it('still counts the install when its timers could not be set up', function () {
     fakeLpod()->respond('nextcloud timers set *', new HostResult(1, '', 'nextcloud-cron.container is not one of nextcloud\'s containers'));
-    $install = ApplicationInstall::factory()->create([
+    $task = ApplicationTask::factory()->create([
         'application' => 'nextcloud',
-        'steps' => ApplicationInstall::waitingSteps([InstallStep::Files, InstallStep::Start, InstallStep::Timers]),
+        'steps' => ApplicationTask::waitingSteps([TaskStep::Files, TaskStep::Start, TaskStep::Timers]),
     ]);
     $manifest = "version: 1\nname: nextcloud\ntimers:\n  cron:\n    container: nextcloud-cron\n    on_calendar: hourly\n";
 
-    app()->call([new InstallApplication($install, $this->files, source: [
+    app()->call([new InstallApplication($task, $this->files, source: [
         'repository' => 'https://github.com/foxws/quadlets', 'reference' => 'main', 'path' => 'nextcloud', 'commit' => 'a41f9c2', 'manifest' => $manifest, 'manifest_path' => '',
     ]), 'handle']);
 
-    $install->refresh();
+    $task->refresh();
 
-    expect($install->status)->toBe(ApplicationInstallStatus::Completed)
-        ->and(stepStatuses($install))->toBe(['files' => 'done', 'start' => 'done', 'timers' => 'warning'])
-        ->and($install->steps[2]['message'])->toContain('is not one of nextcloud\'s containers')
-        ->and($install->hasWarnings())->toBeTrue();
+    expect($task->status)->toBe(ApplicationTaskStatus::Completed)
+        ->and(stepStatuses($task))->toBe(['files' => 'done', 'start' => 'done', 'timers' => 'warning'])
+        ->and($task->steps[2]['message'])->toContain('is not one of nextcloud\'s containers')
+        ->and($task->hasWarnings())->toBeTrue();
 });
 
 it('routes the hostnames once the application is installed', function () {
     $lpod = fakeLpod();
-    $install = queuedInstall([InstallStep::Files, InstallStep::Start, InstallStep::Routes]);
+    $task = queuedTask([TaskStep::Files, TaskStep::Start, TaskStep::Routes]);
 
-    app()->call([new InstallApplication($install, $this->files, routes: [['role' => 'app', 'host' => 'kuma.home.arpa', 'upstream' => 'systemd-uptime-kuma:3001', 'main' => true, 'via' => null]]), 'handle']);
+    app()->call([new InstallApplication($task, $this->files, routes: [['role' => 'app', 'host' => 'kuma.home.arpa', 'upstream' => 'systemd-uptime-kuma:3001', 'main' => true, 'via' => null]]), 'handle']);
 
-    expect(stepStatuses($install))->toBe(['files' => 'done', 'start' => 'done', 'routes' => 'done'])
-        ->and($install->environment->applicationRoutes()->of('uptime-kuma')->sole())
+    expect(stepStatuses($task))->toBe(['files' => 'done', 'start' => 'done', 'routes' => 'done'])
+        ->and($task->environment->applicationRoutes()->of('uptime-kuma')->sole())
         ->application->toBe('uptime-kuma')
         ->host->toBe('kuma.home.arpa');
 
@@ -127,26 +127,26 @@ it('routes the hostnames once the application is installed', function () {
 });
 
 it('fails an install the worker gave up on', function () {
-    $install = queuedInstall([InstallStep::Files, InstallStep::Start]);
-    $install->advanceTo(InstallStep::Files);
+    $task = queuedTask([TaskStep::Files, TaskStep::Start]);
+    $task->advanceTo(TaskStep::Files);
 
-    (new InstallApplication($install, $this->files))->failed(null);
+    (new InstallApplication($task, $this->files))->failed(null);
 
-    expect($install->refresh())
-        ->status->toBe(ApplicationInstallStatus::Failed)
+    expect($task->refresh())
+        ->status->toBe(ApplicationTaskStatus::Failed)
         ->error->toBe('The install stopped before it finished.')
-        ->and(stepStatuses($install))->toBe(['files' => 'failed', 'start' => 'pending']);
+        ->and(stepStatuses($task))->toBe(['files' => 'failed', 'start' => 'pending']);
 
-    Notification::assertSentTo($install->user, ApplicationInstallFinished::class);
+    Notification::assertSentTo($task->user, ApplicationTaskFinished::class);
 });
 
 it('keeps the files out of the queue in plain text', function () {
-    $install = queuedInstall([InstallStep::Files]);
+    $task = queuedTask([TaskStep::Files]);
     $files = [['name' => 'shop.env', 'content' => 'STRIPE_SECRET=sk_live_hunter2']];
 
     // The suite fakes the queue, so push onto the real database queue.
     app()->forgetInstance('queue');
-    app('queue')->connection('database')->push(new InstallApplication($install, $files));
+    app('queue')->connection('database')->push(new InstallApplication($task, $files));
 
     expect(DB::table('jobs')->sole()->payload)->not->toContain('sk_live_hunter2');
 });

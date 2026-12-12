@@ -6,7 +6,7 @@ namespace Domain\Quadlets\Actions;
 
 use Closure;
 use Domain\Applications\Actions\TrackInstallation;
-use Domain\Applications\Enums\InstallStep;
+use Domain\Applications\Enums\TaskStep;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\Support\UnitFile;
 use Integrations\Lpod\LpodClient;
@@ -33,7 +33,7 @@ class InstallQuadlets
      * @param  array{repository: string, reference: string, path: string, commit: ?string, manifest: ?string, manifest_path: ?string}|null  $source
      * @param  bool  $edit  whether these are edited files of the installed application, which keeps its other files
      * @param  list<array{name: string, content: string}>  $dropIns  local drop-ins to write before the units first start, such as a bind volume's folder
-     * @param  (Closure(InstallStep): void)|null  $progress  told of each step as it begins, for an install in the background
+     * @param  (Closure(TaskStep): void)|null  $progress  told of each step as it begins, for an install in the background
      */
     public function __invoke(
         Environment $environment,
@@ -51,12 +51,12 @@ class InstallQuadlets
 
         $writes = [...UnitFile::dropIns($files), ...$dropIns];
 
-        $progress?->__invoke(InstallStep::Files);
+        $progress?->__invoke(TaskStep::Files);
 
         $this->lpod->installQuadlets($environment, $application, UnitFile::withoutDropIns($files), start: $start && $writes === [], replace: $replace);
 
         if ($writes !== []) {
-            $progress?->__invoke(InstallStep::DropIns);
+            $progress?->__invoke(TaskStep::DropIns);
         }
 
         foreach ($writes as $dropIn) {
@@ -64,7 +64,7 @@ class InstallQuadlets
         }
 
         if ($start) {
-            $progress?->__invoke(InstallStep::Start);
+            $progress?->__invoke(TaskStep::Start);
         }
 
         if ($start && $writes !== []) {

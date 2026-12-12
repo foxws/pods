@@ -9,10 +9,10 @@ use Foxws\Essentials\Contracts\Enumerable;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
- * What an install in the background does, in order. Only the steps an install needs are shown.
+ * What an install or a removal in the background does, in order. Only the steps a task needs are shown.
  */
 #[TypeScript]
-enum InstallStep: string implements Enumerable
+enum TaskStep: string implements Enumerable
 {
     use HasLabels;
 
@@ -21,6 +21,8 @@ enum InstallStep: string implements Enumerable
     case Start = 'start';
     case Timers = 'timers';
     case Routes = 'routes';
+    case Unroute = 'unroute';
+    case Remove = 'remove';
 
     public function label(): string
     {
@@ -30,14 +32,8 @@ enum InstallStep: string implements Enumerable
             self::Start => __('Start the units'),
             self::Timers => __('Set up the timers'),
             self::Routes => __('Route the hostnames'),
+            self::Unroute => __('Take the hostnames off the proxy'),
+            self::Remove => __('Stop and remove the application'),
         };
-    }
-
-    /**
-     * Whether a failure of this step still leaves the application installed.
-     */
-    public function isOptional(): bool
-    {
-        return $this === self::Timers || $this === self::Routes;
     }
 }

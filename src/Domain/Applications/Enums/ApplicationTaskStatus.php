@@ -9,7 +9,7 @@ use Foxws\Essentials\Contracts\Enumerable;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 #[TypeScript]
-enum ApplicationInstallStatus: string implements Enumerable
+enum ApplicationTaskStatus: string implements Enumerable
 {
     use HasLabels;
 
@@ -22,8 +22,8 @@ enum ApplicationInstallStatus: string implements Enumerable
     {
         return match ($this) {
             self::Pending => __('Waiting'),
-            self::Running => __('Installing'),
-            self::Completed => __('Installed'),
+            self::Running => __('Running'),
+            self::Completed => __('Done'),
             self::Failed => __('Failed'),
         };
     }

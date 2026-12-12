@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { show as applicationShow } from '@/actions/Modules/Web/Applications/Controllers/ApplicationController'
-import { hasInstallWarnings, isInstallFinished } from '@/composables/applicationInstalls'
-import type { ApplicationInstallData, EnvironmentData, InstallStepStatus } from '@/types'
+import { isTaskFinished } from '@/composables/applicationTasks'
+import type { ApplicationTaskData, EnvironmentData, TaskStepStatus } from '@/types'
 import { router } from '@inertiajs/vue3'
 import { useTimeoutFn } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 
 const props = defineProps<{
   environment: EnvironmentData
-  install: ApplicationInstallData | null
+  task: ApplicationTaskData | null
 }>()
 
 const emit = defineEmits<{
@@ -16,7 +15,7 @@ const emit = defineEmits<{
 }>()
 
 const open = computed({
-  get: () => props.install !== null,
+  get: () => props.task !== null,
   set: (value: boolean) => {
     if (!value) {
       emit('dismiss')
@@ -24,7 +23,7 @@ const open = computed({
   },
 })
 
-const stepIcons: Record<InstallStepStatus, { name: string; class: string }> = {
+const stepIcons: Record<TaskStepStatus, { name: string; class: string }> = {
   pending: { name: 'i-lucide-circle-dashed', class: 'text-dimmed' },
   running: { name: 'i-lucide-loader-circle', class: 'text-primary animate-spin' },
   done: { name: 'i-lucide-circle-check', class: 'text-success' },
@@ -32,10 +31,10 @@ const stepIcons: Record<InstallStepStatus, { name: string; class: string }> = {
   failed: { name: 'i-lucide-circle-x', class: 'text-error' },
 }
 
-const finished = computed(() => (props.install ? isInstallFinished(props.install) : false))
+const finished = computed(() => (props.task ? isTaskFinished(props.task) : false))
 
 /**
- * Whether the install has waited for a worker long enough that the worker may be paused.
+ * Whether the task has waited for a worker long enough that the worker may be paused.
  */
 const waitingLong = ref(false)
 
@@ -48,77 +47,71 @@ const { start: startWaiting, stop: stopWaiting } = useTimeoutFn(
 )
 
 watch(
-  () => props.install?.id,
+  () => props.task?.id,
   () => {
     waitingLong.value = false
     stopWaiting()
 
-    if (props.install?.status === 'pending') {
+    if (props.task?.status === 'pending') {
       startWaiting()
     }
   },
   { immediate: true },
 )
 
-const title = computed(() => {
-  const install = props.install
-
-  if (!install) {
-    return ''
-  }
-
-  if (install.status === 'failed') {
-    return `${install.application} wasn't installed`
-  }
-
-  if (install.status === 'completed') {
-    return hasInstallWarnings(install)
-      ? `${install.application} is installed, but not all of it is set up`
-      : `${install.application} is installed`
-  }
-
-  return `Installing ${install.application}`
-})
-
 const description = computed(() => {
-  const install = props.install
+  const task = props.task
 
-  if (!install || finished.value) {
+  if (!task || finished.value) {
     return undefined
   }
 
-  return install.status === 'pending'
-    ? 'Waiting for the queue worker to pick the install up.'
-    : `Pods installs it on ${props.environment.name} in the background.`
+  if (task.status === 'pending') {
+    return 'Waiting for the queue worker to pick it up.'
+  }
+
+  return task.kind === 'install'
+    ? `Pods installs it on ${props.environment.name} in the background.`
+    : `Pods removes it from ${props.environment.name} in the background.`
 })
 
-const openApplication = (): void => {
-  const install = props.install
+const next = computed(() => {
+  const task = props.task
 
-  if (!install) {
+  if (task?.status !== 'completed') {
+    return null
+  }
+
+  return task.kind === 'install' ? 'Open application' : 'Go to applications'
+})
+
+const goNext = (): void => {
+  const task = props.task
+
+  if (!task) {
     return
   }
 
   emit('dismiss')
-  router.visit(applicationShow.url([props.environment.id, install.application]))
+  router.visit(task.url)
 }
 </script>
 
 <template>
   <UModal
     v-model:open="open"
-    :title="title"
+    :title="task?.title ?? ''"
     :description="description"
     :ui="{ footer: 'justify-end' }"
   >
     <template #body>
       <div
-        v-if="install"
+        v-if="task"
         class="flex flex-col gap-4"
       >
         <ol class="flex flex-col gap-3">
           <li
-            v-for="step in install.steps"
+            v-for="step in task.steps"
             :key="step.step"
             class="flex items-start gap-3"
           >
@@ -130,7 +123,7 @@ const openApplication = (): void => {
               <span :class="step.status === 'pending' ? 'text-muted' : 'text-highlighted'">{{ step.label }}</span>
               <span
                 v-if="step.message"
-                class="text-sm break-words text-muted"
+                class="text-sm wrap-break-word text-muted"
               >
                 {{ step.message }}
               </span>
@@ -139,27 +132,27 @@ const openApplication = (): void => {
         </ol>
 
         <UAlert
-          v-if="waitingLong && install.status === 'pending'"
+          v-if="waitingLong && task.status === 'pending'"
           color="warning"
           variant="subtle"
           icon="i-lucide-hourglass"
-          title="No worker has picked the install up yet"
+          title="No worker has picked it up yet"
           description="Pods' queue container may be paused by suspend. A visit to Pods through the Pods proxy wakes it, but not one on 127.0.0.1:9393, through an SSH tunnel, or through a proxy site lpod wrote: then start Pods' application from its page, or save its routes once so the proxy logs visits."
         />
 
         <UAlert
-          v-if="install.status === 'failed' && !install.steps.some((step) => step.status === 'failed')"
+          v-if="task.status === 'failed' && !task.steps.some((step) => step.status === 'failed')"
           color="error"
           variant="subtle"
           icon="i-lucide-circle-x"
-          :description="install.error ?? 'The install stopped before it finished.'"
+          :description="task.summary ?? undefined"
         />
 
         <p
           v-if="!finished"
           class="text-sm text-muted"
         >
-          You can close this: the install goes on, and Pods lets you know when it's done.
+          You can close this: Pods goes on, and lets you know when it's done.
         </p>
       </div>
     </template>
@@ -173,10 +166,10 @@ const openApplication = (): void => {
       />
 
       <UButton
-        v-if="install?.status === 'completed'"
-        label="Open application"
+        v-if="next"
+        :label="next"
         trailing-icon="i-lucide-arrow-right"
-        @click.prevent="openApplication"
+        @click.prevent="goNext"
       />
     </template>
   </UModal>

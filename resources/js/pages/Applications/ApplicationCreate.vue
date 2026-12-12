@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import CardHeader from '@/components/Ui/CardHeader.vue'
-import ApplicationInstallModal from '@/components/Applications/ApplicationInstallModal.vue'
+import ApplicationTaskModal from '@/components/Applications/ApplicationTaskModal.vue'
 import { index as applicationsIndex } from '@/actions/Modules/Web/Applications/Controllers/ApplicationController'
 import QuadletFetchController from '@/actions/Modules/Web/Quadlets/Controllers/QuadletFetchController'
 import HostError from '@/components/Environments/HostError.vue'
@@ -8,7 +8,7 @@ import QuadletCheckStatus from '@/components/Quadlets/QuadletCheckStatus.vue'
 import QuadletHostAccess from '@/components/Quadlets/QuadletHostAccess.vue'
 import AppNavbar from '@/components/Ui/AppNavbar.vue'
 import PageHeading from '@/components/Ui/PageHeading.vue'
-import { useApplicationInstall } from '@/composables/applicationInstalls'
+import { useApplicationTask } from '@/composables/applicationTasks'
 import { useNavigation } from '@/composables/navigation'
 import {
   useQuadletCheck,
@@ -379,11 +379,7 @@ const unfilled = computed(() => missing.value.filter((secret) => !values[secret.
 
 const { result, checking } = useQuadletCheck(() => props.environment, files)
 const { form, install } = useQuadletInstall(() => props.environment)
-const {
-  install: queuedInstall,
-  follow: followInstall,
-  dismiss: dismissInstall,
-} = useApplicationInstall(() => props.environment)
+const { task, follow: followTask, dismiss: dismissTask } = useApplicationTask(() => props.environment)
 
 const submit = (): void => {
   form.application = application.name
@@ -418,7 +414,7 @@ const submit = (): void => {
     for (const key of Object.keys(values)) {
       values[key] = ''
     }
-  }, followInstall)
+  }, followTask)
 }
 
 const counts = computed(() => {
@@ -1226,10 +1222,10 @@ const serverErrors = computed(() =>
         </div>
       </div>
 
-      <ApplicationInstallModal
+      <ApplicationTaskModal
         :environment="environment"
-        :install="queuedInstall"
-        @dismiss="dismissInstall"
+        :task="task"
+        @dismiss="dismissTask"
       />
     </template>
   </UDashboardPanel>

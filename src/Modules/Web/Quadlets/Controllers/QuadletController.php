@@ -7,7 +7,7 @@ namespace Modules\Web\Quadlets\Controllers;
 use Domain\Applications\Actions\ApplyManifestTimers;
 use Domain\Applications\Actions\QueueApplicationInstall;
 use Domain\Applications\Actions\SetApplicationRoutes;
-use Domain\Applications\DataObjects\ApplicationInstallData;
+use Domain\Applications\DataObjects\ApplicationTaskData;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\Actions\InstallQuadlets;
 use Domain\Users\Models\User;
@@ -135,7 +135,7 @@ class QuadletController implements HasMiddleware
             return back();
         }
 
-        $install = $queueApplicationInstall(
+        $task = $queueApplicationInstall(
             environment: $environment,
             user: $user,
             application: $application,
@@ -148,7 +148,7 @@ class QuadletController implements HasMiddleware
             routes: $request->routes(),
         );
 
-        Inertia::flash('install', ApplicationInstallData::fromModel($install)->toArray());
+        Inertia::flash('task', ApplicationTaskData::fromModel($task)->toArray());
 
         return back();
     }

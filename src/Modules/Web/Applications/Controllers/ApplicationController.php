@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Web\Applications\Controllers;
 
-use Domain\Applications\Actions\DeliverRoutes;
-use Domain\Applications\Actions\InstallProxy;
 use Domain\Applications\Actions\ListApplicationUpdates;
+use Domain\Applications\Actions\QueueApplicationRemoval;
+use Domain\Applications\DataObjects\ApplicationTaskData;
 use Domain\Catalog\Actions\ListCatalog;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
@@ -14,6 +14,7 @@ use Domain\Users\DataObjects\PinData;
 use Domain\Users\Enums\PinType;
 use Domain\Users\Models\User;
 use Foundation\Settings\ProxySettings;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -21,17 +22,14 @@ use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
-use Integrations\Lpod\Exceptions\LpodException;
 use Integrations\Lpod\LpodClient;
 use Modules\Web\Applications\Props\ApplicationShowProps;
 use Modules\Web\Applications\Requests\DestroyApplicationRequest;
 use Modules\Web\Environments\Concerns\ReadsFromHost;
-use Modules\Web\Environments\Concerns\WritesToHost;
 
 class ApplicationController implements HasMiddleware
 {
     use ReadsFromHost;
-    use WritesToHost;
 
     public static function middleware(): array
     {
@@ -79,52 +77,24 @@ class ApplicationController implements HasMiddleware
     }
 
     /**
-     * Removes the application. Its routes come off the proxy first: a proxy drop-in that names the
-     * application's network, which goes with it, would keep the proxy from starting.
+     * Queues the removal, which stops units and can delete volumes, so it can take longer than a
+     * request may. The page shows its steps from the flashed task.
      */
-    public function destroy(DestroyApplicationRequest $request, Environment $environment, string $application, LpodClient $lpod, DeliverRoutes $deliverRoutes): RedirectResponse
+    public function destroy(DestroyApplicationRequest $request, Environment $environment, string $application, #[CurrentUser] User $user, QueueApplicationRemoval $queueApplicationRemoval): RedirectResponse
     {
         Gate::authorize('operate', $environment);
 
-        $routesFailure = null;
-
-        if ($application !== InstallProxy::Application && $environment->applicationRoutes()->of($application)->exists()) {
-            try {
-                $deliverRoutes($environment, [$application => []]);
-            } catch (LpodException $exception) {
-                $routesFailure = $exception->getMessage();
-            }
-        }
-
-        $removed = $this->toHost(
-            fn () => $lpod->removeApplication(
-                $environment,
-                $application,
-                volumes: $request->boolean('volumes'),
-                images: $request->boolean('images'),
-                secrets: $request->boolean('secrets'),
-            ),
-            success: __(':application removed', ['application' => $application]),
-            description: __('Its units are stopped and its Quadlet files are gone.'),
-            failure: __(':application not removed', ['application' => $application]),
+        $task = $queueApplicationRemoval(
+            environment: $environment,
+            user: $user,
+            application: $application,
+            volumes: $request->boolean('volumes'),
+            images: $request->boolean('images'),
+            secrets: $request->boolean('secrets'),
         );
 
-        if (! $removed) {
-            return back();
-        }
+        Inertia::flash('task', ApplicationTaskData::fromModel($task)->toArray());
 
-        $environment->installations()->where('application', $application)->delete();
-        $environment->pins()->ofType(PinType::Application)->where('name', $application)->delete();
-        $environment->applicationRoutes()->of($application)->delete();
-
-        if ($routesFailure !== null) {
-            toast(
-                title: __(':application removed, but its routes are still on the proxy', ['application' => $application]),
-                description: __('Remove pods-proxy.container.d/:file on the proxy\'s page if it doesn\'t start. :error', ['file' => basename(DeliverRoutes::networksDropIn($application)), 'error' => $routesFailure]),
-                type: 'error',
-            );
-        }
-
-        return to_action([self::class, 'index'], $environment);
+        return back();
     }
 }
