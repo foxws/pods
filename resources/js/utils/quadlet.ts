@@ -1,4 +1,4 @@
-import type { QuadletTypeOption, SelinuxLabel } from '@/types'
+import type { QuadletTypeOption, SelinuxLabel, VolumeMode } from '@/types'
 import hardening from '@/drop-ins/hardening.conf?raw'
 import hostNetwork from '@/drop-ins/host-network.conf?raw'
 import lifecycle from '@/drop-ins/lifecycle.conf?raw'
@@ -440,7 +440,7 @@ export function takesSelinuxLabel(source: string): boolean {
 /**
  * The options of a Volume= line: ro, and the SELinux label for a host folder that takes one, such as ro,Z.
  */
-export function volumeOptions(source: string, mode: 'rw' | 'ro', label: SelinuxLabel): string {
+export function volumeOptions(source: string, mode: VolumeMode, label: SelinuxLabel): string {
   return [mode === 'ro' ? 'ro' : null, label !== 'none' && takesSelinuxLabel(source) ? label : null]
     .filter(Boolean)
     .join(',')

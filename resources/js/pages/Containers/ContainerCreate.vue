@@ -14,6 +14,8 @@ import type {
   SecretData,
   SelinuxLabel,
   SelinuxLabelOption,
+  VolumeMode,
+  VolumeModeOption,
 } from '@/types'
 import {
   isHostPath,
@@ -33,13 +35,14 @@ const props = defineProps<{
   networks?: HostProperty<NetworkData[]>
   secrets?: HostProperty<SecretData[]>
   selinuxLabels: SelinuxLabelOption[]
+  volumeModes: VolumeModeOption[]
 }>()
 
 const page = usePage()
 const prefillImage = new URL(page.url, 'http://pods.local').searchParams.get('image') ?? ''
 
 type Port = { host: string; container: string; protocol: 'tcp' | 'udp' }
-type Mount = { source: string; destination: string; mode: 'rw' | 'ro'; label: SelinuxLabel }
+type Mount = { source: string; destination: string; mode: VolumeMode; label: SelinuxLabel }
 type Variable = { name: string; value: string }
 type SecretRef = { name: string; target: string; type: 'env' | 'mount' }
 
@@ -361,7 +364,7 @@ const fileErrors = computed(() =>
               <div
                 v-for="(mount, index) in fields.mounts"
                 :key="index"
-                class="grid grid-cols-[1fr_1fr_5rem_8rem_auto] gap-2"
+                class="grid grid-cols-[1fr_1fr_8rem_8rem_auto] gap-2"
               >
                 <UInput
                   v-model="mount.source"
@@ -377,7 +380,7 @@ const fileErrors = computed(() =>
                 />
                 <USelect
                   v-model="mount.mode"
-                  :items="['rw', 'ro']"
+                  :items="volumeModes"
                   aria-label="Mode"
                 />
                 <USelect

@@ -81,7 +81,7 @@ it('shows no quadlet for a container started outside Quadlet', function () {
         ->toBeEmpty();
 });
 
-it('shows the add container form with the networks, secrets and SELinux labels to pick from', function () {
+it('shows the add container form with the networks, secrets, volume modes and SELinux labels to pick from', function () {
     fakeLpod();
 
     $this->actingAs($this->owner)
@@ -90,6 +90,7 @@ it('shows the add container form with the networks, secrets and SELinux labels t
         ->assertInertia(fn ($page) => $page
             ->component('Containers/ContainerCreate')
             ->where('selinuxLabels', fn ($labels): bool => collect($labels)->pluck('value')->all() === ['Z', 'z', 'none'])
+            ->where('volumeModes', fn ($modes): bool => collect($modes)->pluck('value')->all() === ['rw', 'ro'])
             ->loadDeferredProps(fn ($reload) => $reload
                 ->has('networks.data', 5)
                 ->has('secrets.data', 6)

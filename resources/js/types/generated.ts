@@ -615,3 +615,4 @@ export type VolumeFolderData = {
   overridden_by: string | null
   follows: string | null
 }
+export type VolumeMode = 'rw' | 'ro'

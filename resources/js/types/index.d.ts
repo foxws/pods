@@ -1,4 +1,4 @@
-import type { Locale, QuadletType, SelinuxLabel, UpstreamReach } from '@/types/generated'
+import type { Locale, QuadletType, SelinuxLabel, UpstreamReach, VolumeMode } from '@/types/generated'
 import type { SelectItem } from '@nuxt/ui'
 
 export type FlashType = 'success' | 'error' | 'warning' | 'info' | 'primary'
@@ -65,6 +65,14 @@ export type SelinuxLabelOption = {
   value: SelinuxLabel
 }
 
+/**
+ * A mode for a volume a container mounts, as VolumeMode::options() gives it.
+ */
+export type VolumeModeOption = {
+  label: string
+  value: VolumeMode
+}
+
 export type { StateData, UserData as User } from '@/types/generated'
 
 export type {
@@ -129,6 +137,7 @@ export type {
   VolumeExportData,
   VolumeExportStatus,
   VolumeFolderData,
+  VolumeMode,
 } from '@/types/generated'
 
 /**
