@@ -1,4 +1,4 @@
-import type { QuadletTypeOption, SelinuxLabel, VolumeMode } from '@/types'
+import type { QuadletHostAccessData, QuadletTypeOption, SelinuxLabel, VolumeMode } from '@/types'
 import hardening from '@/drop-ins/hardening.conf?raw'
 import hostNetwork from '@/drop-ins/host-network.conf?raw'
 import lifecycle from '@/drop-ins/lifecycle.conf?raw'
@@ -444,6 +444,23 @@ export function volumeOptions(source: string, mode: VolumeMode, label: SelinuxLa
   return [mode === 'ro' ? 'ro' : null, label !== 'none' && takesSelinuxLabel(source) ? label : null]
     .filter(Boolean)
     .join(',')
+}
+
+/**
+ * Whether a Volume= value mounts a host folder without an SELinux label (z or Z), so a container can't read it on a
+ * host with SELinux enforcing. A system path is left out, since it must never get one.
+ */
+export function lacksSelinuxLabel(value: string): boolean {
+  const [source = '', , options = ''] = value.split(':')
+
+  return takesSelinuxLabel(source) && !options.split(',').some((option) => option === 'z' || option === 'Z')
+}
+
+/**
+ * Whether a line lpod quadlet check reports as reaching the host is a Volume= host folder without an SELinux label.
+ */
+export function isUnlabelledBind(access: QuadletHostAccessData): boolean {
+  return access.kind === 'bind' && access.key === 'Volume' && lacksSelinuxLabel(access.value)
 }
 
 const hostAccessKinds: Record<string, string> = {

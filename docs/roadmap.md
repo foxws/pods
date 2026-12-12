@@ -54,7 +54,7 @@ The application page adds, edits and removes drop-ins (see [Getting started](get
 
 ## SELinux
 
-The container builder doesn't label bind mounts, so on a host with SELinux enforcing, a container can't read a host folder until `:Z` or `:z` is added by hand. lpod 4.9.0 reports SELinux's mode in `host --json`, which the overview shows. Next, the builder can label host folders by default (`Z` for one container, `z` for shared ones), and the Quadlet editor can warn about an unlabelled host folder. Named volumes don't need a label.
+The container builder labels host folders, and the Quadlet editor and the install page point out a `Volume=` host folder without a label. Still open: a host folder behind a `.volume` with `Type=none` (`jellyfin-media.volume:/media`), whose label goes on the container's `Volume=` line while lpod reports the volume's `Device=`. Pointing that one out needs both files, and lpod to report which containers mount the volume.
 
 ## NixOS
 

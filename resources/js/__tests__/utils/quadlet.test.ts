@@ -10,6 +10,8 @@ import {
   isHostPath,
   isQuadletFile,
   isSystemPath,
+  isUnlabelledBind,
+  lacksSelinuxLabel,
   quadletDocsUrl,
   localDropInName,
   renderQuadlet,
@@ -306,4 +308,19 @@ test('writes the label of a host folder after ro, and leaves it out where it nev
   expect(volumeOptions('%h/Media', 'rw', 'none')).toBe('')
   expect(volumeOptions('/etc/localtime', 'ro', 'Z')).toBe('ro')
   expect(volumeOptions('uptime-kuma-data', 'rw', 'Z')).toBe('')
+})
+
+test('points out a host folder a Volume= line mounts without an SELinux label', () => {
+  expect(lacksSelinuxLabel('%h/uptime-kuma:/app/data')).toBe(true)
+  expect(lacksSelinuxLabel('/var/mnt/photos:/photos:ro')).toBe(true)
+  expect(lacksSelinuxLabel('%h/uptime-kuma:/app/data:Z')).toBe(false)
+  expect(lacksSelinuxLabel('%h/Media:/media:ro,z,U')).toBe(false)
+  expect(lacksSelinuxLabel('/etc/localtime:/etc/localtime:ro')).toBe(false)
+  expect(lacksSelinuxLabel('jellyfin-media.volume:/media:rw')).toBe(false)
+
+  const access = { file: 'uptime-kuma.container', kind: 'bind', key: 'Volume', value: '%h/uptime-kuma:/app/data' }
+
+  expect(isUnlabelledBind(access)).toBe(true)
+  expect(isUnlabelledBind({ ...access, key: 'Device', value: '%h/uptime-kuma' })).toBe(false)
+  expect(isUnlabelledBind({ ...access, kind: 'device', key: 'AddDevice', value: '/dev/dri' })).toBe(false)
 })
