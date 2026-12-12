@@ -11,7 +11,7 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 /**
  * How the Pods proxy of a host gets its certificates, which ports it publishes and which image
  * it runs, as Pods keeps them (ProxyConfiguration), with what the host says about the proxy. While
- * the Caddyfile is a hand-written one ( is false), the settings are the ones Pods read from
+ * the Caddyfile is a hand-written one ($managed is false), the settings are the ones Pods read from
  * it as far as they could be, so the form can start from that setup.
  */
 #[TypeScript]
