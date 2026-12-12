@@ -1,25 +1,50 @@
-# The Pods proxy image, published by CI to ghcr.io/foxws/pods-proxy: Caddy
-# built with xcaddy and the DNS plugins a wildcard certificate needs, so the
-# proxy can prove a domain through a DNS challenge on a host the internet
-# can't reach. The other proxy modes use docker.io/library/caddy:2. Build it
-# from the repository root:
+# The Pods proxy image, published by CI to ghcr.io/foxws/pods-proxy and run
+# by every proxy mode: Caddy built with xcaddy and these modules, which do
+# nothing until the Caddyfile uses them:
 #
-#   podman build -f containers/runtimes/proxy/Containerfile -t pods-proxy .
+# - github.com/caddy-dns/cloudflare: a wildcard certificate through a DNS
+#   challenge, on a host the internet can't reach;
+# - github.com/sablierapp/sablier-caddy-plugin: starting an application that
+#   sleeps on the first visit, see https://sablierapp.dev.
 #
-# Add a plugin with another --with line, such as
-# github.com/caddy-dns/porkbun, and see https://github.com/caddy-dns for more.
-ARG CADDY_VERSION=2
+# Every version is pinned, so the repository at the image's revision is its
+# build script. Bump the plugins here, and see https://github.com/caddy-dns for
+# other DNS providers. Build it from the repository root:
+#
+#   podman build -f containers/runtimes/proxy/Containerfile -t pods-proxy containers/runtimes/proxy
+#
+# Licenses: Caddy and the Cloudflare plugin are Apache-2.0, and the Sablier
+# plugin is AGPL-3.0, so the binary as a whole is AGPL-3.0. The image keeps
+# their license texts in /usr/share/licenses/pods-proxy and every Go module
+# it was built from, at its version, in /usr/share/doc/pods-proxy/build-info.txt.
 
-FROM docker.io/library/caddy:${CADDY_VERSION}-builder AS builder
+# Dependabot bumps both Caddy tags together. It can't bump the plugins, so
+# check their releases when it does.
+FROM docker.io/library/caddy:2.11.9-builder AS builder
+
+ARG CLOUDFLARE_VERSION=v0.2.4
+ARG SABLIER_VERSION=v1.0.2
 
 RUN xcaddy build \
-    --with github.com/caddy-dns/cloudflare
+        --with github.com/caddy-dns/cloudflare@${CLOUDFLARE_VERSION} \
+        --with github.com/sablierapp/sablier-caddy-plugin@${SABLIER_VERSION} \
+    && mkdir -p /licenses /doc \
+    && /usr/bin/caddy build-info > /doc/build-info.txt \
+    && modules="$(go env GOMODCACHE)" \
+    && cp "${modules}"/github.com/caddyserver/caddy/v2*/LICENSE /licenses/caddy-Apache-2.0.txt \
+    && cp "${modules}/github.com/caddy-dns/cloudflare@${CLOUDFLARE_VERSION}/LICENSE" /licenses/caddy-dns-cloudflare-Apache-2.0.txt \
+    && cp "${modules}/github.com/sablierapp/sablier-caddy-plugin@${SABLIER_VERSION}/LICENSE" /licenses/sablier-caddy-plugin-AGPL-3.0.txt
 
-FROM docker.io/library/caddy:${CADDY_VERSION}
+FROM docker.io/library/caddy:2.11.9
+
+ARG REVISION=unknown
 
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
+COPY --from=builder /licenses/ /usr/share/licenses/pods-proxy/
+COPY --from=builder /doc/ /usr/share/doc/pods-proxy/
 
 LABEL org.opencontainers.image.title="Pods proxy" \
-      org.opencontainers.image.description="Caddy with DNS plugins, for the Pods proxy" \
+      org.opencontainers.image.description="Caddy with the Cloudflare DNS and Sablier plugins, for the Pods proxy" \
       org.opencontainers.image.source="https://github.com/foxws/pods" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.licenses="AGPL-3.0-only AND Apache-2.0"

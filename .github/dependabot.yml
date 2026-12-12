@@ -14,3 +14,10 @@ updates:
       directory: '/'
       schedule:
           interval: 'daily'
+
+    # The proxy image's Caddy tags. Its plugins are pinned in the same file,
+    # and bumped by hand.
+    - package-ecosystem: 'docker'
+      directory: '/containers/runtimes/proxy'
+      schedule:
+          interval: 'weekly'

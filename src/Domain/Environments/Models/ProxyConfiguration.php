@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $resolvers in the wildcard mode
  * @property int $http_port
  * @property int|null $https_port null in the http mode
- * @property string|null $image the image instead of the mode's own
+ * @property string|null $image the image instead of ProxySettingsData::DefaultImage
  * @property bool $managed false while the Caddyfile is a hand-written one Pods read the settings from
  * @property-read Environment $environment
  */

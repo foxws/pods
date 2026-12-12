@@ -12,7 +12,10 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Container]
-Image=docker.io/library/caddy:2
+# Caddy with the DNS and Sablier plugins, built from
+# containers/runtimes/proxy/Containerfile. The drop-in Pods writes names it
+# too, or your own image from the proxy settings.
+Image=ghcr.io/foxws/pods-proxy:main
 AutoUpdate=registry
 # The configuration lives on the host, so routes can be added without
 # reinstalling the proxy. The first start writes a default Caddyfile. Caddy

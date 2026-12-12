@@ -297,9 +297,39 @@ it('gives a proxy from Pods 1.x the drop-in that mounts the visits folder', func
     $lpod = fakeLpod()->respond('pods-proxy files --json', proxyFilesFromPods1());
 
     $this->artisan('pods:sync')
-        ->expectsOutputToContain('podman-01: the proxy mounts the visits folder now, so a visit wakes what suspend paused.')
+        ->expectsOutputToContain('podman-01: Pods rewrote the proxy\'s drop-in from its settings, with the image and the visits folder they give.')
         ->assertSuccessful();
 
     $lpod->assertRan(['pods-proxy', 'files', 'write', RenderProxyDropIn::Name, '--stdin', '--json']);
     $lpod->assertRan(['pods-proxy', 'restart', '--json']);
+});
+
+it('moves a proxy that Pods gave caddy:2 to the Pods proxy image', function () {
+    $configuration = ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'local', 'image' => null]);
+    $dropIn = app(RenderProxyDropIn::class)($configuration);
+    $lpod = fakeLpod()->respond('pods-proxy files --json', lpodFiles([
+        'pods-proxy.container' => "[Container]\nImage=docker.io/library/caddy:2\n",
+        RenderProxyDropIn::Name => str_replace('Image=ghcr.io/foxws/pods-proxy:main', 'Image=docker.io/library/caddy:2', $dropIn),
+    ]));
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['pods-proxy', 'files', 'write', RenderProxyDropIn::Name, '--stdin', '--json']
+        && $input === $dropIn
+        && str_contains($input, "\nImage=ghcr.io/foxws/pods-proxy:main\n"));
+    $lpod->assertRan(['pods-proxy', 'restart', '--json']);
+});
+
+it('keeps a custom proxy image on sync', function () {
+    $configuration = ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'local', 'image' => 'docker.io/library/caddy:2']);
+    $lpod = fakeLpod()->respond('pods-proxy files --json', lpodFiles([
+        'pods-proxy.container' => "[Container]\nImage=docker.io/library/caddy:2\n",
+        RenderProxyDropIn::Name => app(RenderProxyDropIn::class)($configuration),
+    ]));
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    expect(collect($lpod->recorded())->pluck('arguments'))
+        ->not->toContain(['pods-proxy', 'files', 'write', RenderProxyDropIn::Name, '--stdin', '--json'])
+        ->not->toContain(['pods-proxy', 'restart', '--json']);
 });

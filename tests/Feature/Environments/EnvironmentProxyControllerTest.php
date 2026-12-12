@@ -266,10 +266,10 @@ it('writes the Caddyfile of the mode, and the drop-in with its ports and image',
 
         CADDY);
     $lpod->assertRan(fn (array $arguments, ?string $input): bool => $arguments === ['pods-proxy', 'files', 'write', 'pods-proxy.container.d/pods-proxy.conf', '--stdin', '--json']
-        && $input === "# Written by Pods from the proxy settings of this host: its ports, image, DNS token and visits folder.\n[Container]\nPublishPort=\nEnvironment=\nSecret=\nPublishPort=28080:80\nPublishPort=28443:443\nPublishPort=28443:443/udp\nImage=docker.io/library/caddy:2\nVolume=%h/.local/state/pods/visits:/var/log/pods-visits:rw,z\n\n[Service]\nExecStartPre=/usr/bin/env mkdir -p %h/.local/state/pods/visits\n");
+        && $input === "# Written by Pods from the proxy settings of this host: its ports, image, DNS token and visits folder.\n[Container]\nPublishPort=\nEnvironment=\nSecret=\nPublishPort=28080:80\nPublishPort=28443:443\nPublishPort=28443:443/udp\nImage=ghcr.io/foxws/pods-proxy:main\nVolume=%h/.local/state/pods/visits:/var/log/pods-visits:rw,z\n\n[Service]\nExecStartPre=/usr/bin/env mkdir -p %h/.local/state/pods/visits\n");
 });
 
-it('writes the wildcard site, and restarts on the DNS image before the Caddyfile is checked there', function () {
+it('writes the wildcard site, and restarts on its new image before the Caddyfile is checked there', function () {
     $lpod = fakeLpod()
         ->respond('secrets --json', secretsWithDnsToken())
         ->respond('proxy routes --json', json_encode(['contract' => 1, 'proxy' => ['installed' => true, 'running' => true, 'layout' => 'sites', 'domain' => null], 'routes' => []]));

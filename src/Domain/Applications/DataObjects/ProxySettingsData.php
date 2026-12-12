@@ -32,14 +32,10 @@ class ProxySettingsData extends Data
     public const array DnsEnvironment = ['cloudflare' => 'CLOUDFLARE_API_TOKEN'];
 
     /**
-     * The image with the DNS plugins, which the wildcard mode runs unless the settings name another.
+     * The image every mode runs unless the settings name another, as the proxy's Quadlet names it:
+     * Caddy with the DNS plugins and the Sablier plugin, which do nothing until the Caddyfile uses them.
      */
-    public const string DnsImage = 'ghcr.io/foxws/pods-proxy:main';
-
-    /**
-     * The image of the other modes, as the proxy's Quadlet names it.
-     */
-    public const string DefaultImage = 'docker.io/library/caddy:2';
+    public const string DefaultImage = 'ghcr.io/foxws/pods-proxy:main';
 
     /**
      * The Podman secret the DNS token is kept in, on the host only.
@@ -49,7 +45,7 @@ class ProxySettingsData extends Data
     /**
      * @param  string|null  $mode  letsencrypt, local, wildcard or http, or null without a Caddyfile
      * @param  string|null  $domain  the wildcard site's domain, in the wildcard mode
-     * @param  string|null  $image  the image instead of the mode's own, or null for that one
+     * @param  string|null  $image  the image instead of DefaultImage, or null for that one
      * @param  bool  $dns_token  whether the token for the DNS challenge is on the host
      * @param  int|null  $unprivileged_port_start  the lowest port rootless Podman may publish
      */

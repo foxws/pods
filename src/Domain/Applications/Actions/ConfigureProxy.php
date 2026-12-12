@@ -25,9 +25,11 @@ use SensitiveParameter;
  *   exec), then moved into place (APP mount rename), after keeping a hand-written one next to it;
  * - the routes, again, when the mode moves them into or out of the wildcard site.
  *
- * The order follows the image: only the wildcard mode's has the DNS plugin, so into that mode the proxy
- * restarts on its new image before the Caddyfile is checked there, and out of it the Caddyfile is checked
- * first, in the container that still has the plugin. Without a proxy on the host, Pods only keeps them.
+ * The order follows the image, since the one the proxy runs may lack the DNS plugin: a custom one, or
+ * caddy:2 on a host whose drop-in Pods wrote before every mode ran ghcr.io/foxws/pods-proxy. So into the
+ * wildcard mode the proxy restarts on its new image before the Caddyfile is checked there, and out of it
+ * the Caddyfile is checked first, in the container that still runs. Without a proxy on the host, Pods
+ * only keeps them.
  */
 class ConfigureProxy
 {
