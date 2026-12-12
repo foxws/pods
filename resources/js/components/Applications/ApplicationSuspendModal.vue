@@ -134,7 +134,7 @@ const onSubmit = (close: () => void): void => {
           />
         </UFormField>
 
-        <div class="grid gap-4 sm:grid-cols-[1fr_12rem]">
+        <div class="grid grid-cols-1 gap-4">
           <UFormField
             label="Idle command"
             description="Optional. Runs once it's quiet, and only lets the containers pause when it succeeds, such as php artisan podman:idle."
