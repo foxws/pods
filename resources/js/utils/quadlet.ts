@@ -5,6 +5,7 @@ import lifecycle from '@/drop-ins/lifecycle.conf?raw'
 import logging from '@/drop-ins/logging.conf?raw'
 import manualStart from '@/drop-ins/manual-start.conf?raw'
 import resources from '@/drop-ins/resources.conf?raw'
+import sleep from '@/drop-ins/sleep.conf?raw'
 import startAtBoot from '@/drop-ins/start-at-boot.conf?raw'
 import volumes from '@/drop-ins/volumes.conf?raw'
 
@@ -345,6 +346,13 @@ export const dropInPresets: DropInPreset[] = [
     types: ['container', 'pod', 'kube'],
     content: manualStart,
     name: 'start',
+  },
+  {
+    value: 'sleep',
+    label: 'Sleep with Sablier',
+    description: 'Stop the unit while idle, and start it on a visit',
+    types: ['container'],
+    content: sleep,
   },
 ]
 

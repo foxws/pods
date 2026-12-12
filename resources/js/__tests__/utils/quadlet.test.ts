@@ -221,6 +221,7 @@ test('offers only the presets that fit a Quadlet, and starts a drop-in with the 
     'host-network',
     'start-at-boot',
     'manual-start',
+    'sleep',
   ])
   expect(dropInPresetsFor('hello.pod', quadletTypes).map((preset) => preset.value)).toEqual([
     'lifecycle',
@@ -342,4 +343,12 @@ test('writes the commands that label a host folder or give it back, with %h as $
   expect(commands).toContain('chcon -Rt container_file_t "$HOME/Media"\n')
   expect(selinuxLabelCommands('/var/mnt/photos')).toContain('restorecon -Rv "/var/mnt/photos"')
   expect(restoreOwnerCommand('%h/Media')).toBe('podman unshare chown -R 0:0 "$HOME/Media"')
+})
+
+test('opts a container in to Sablier, with the exit code of a stop by SIGTERM counted as clean', () => {
+  const template = dropInTemplate('hello.container', quadletTypes, 'sleep')
+
+  expect(template.startsWith('[X-Sablier]\n')).toBe(true)
+  expect(template).toContain('\nEnable=true\n')
+  expect(template).toMatch(/\[Service\][\s\S]*\nSuccessExitStatus=143\n$/)
 })
