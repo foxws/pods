@@ -131,6 +131,18 @@ Pods also reads them from its `pods-env` secret, when the unit doesn't set them.
 
 `PHP_MEMORY_LIMIT` in a drop-in for `pods.container` applies to the web server only. In `pods-env`, it applies to the queue worker, Reverb and the scheduler too, since they read the same secret. Commands run with `podman exec` get 512M either way.
 
+### Logs
+
+Pods writes its log to the journal: `journalctl --user -u pods` for the web server, and `pods-queue`, `pods-reverb` and `pods-schedule` for the others. **Settings, General, Logging** picks what goes there, and applies at once, to every one of them:
+
+| Choice                   | What Pods logs                                                                                                                                                                                                          |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Errors in Pods           | Errors in Pods itself, such as a failed job or a bug, with their stack traces. A host that fails (lpod or SSH) is left out: the page or a toast shows it                                                                |
+| Errors and host problems | Also warnings, and a host that fails as one line, at most once every 10 minutes per message. The default                                                                                                                |
+| Everything               | Every entry, and every host error with its stack trace. Mails Pods sends while no mailer is set up (`MAIL_MAILER=log`), password reset links among them, are entries too, so pick it only while you look into a problem |
+
+The setting doesn't cover what Pods prints itself: the setup code, the lines each container writes while it starts, the queue worker's line per job, and FrankenPHP's warnings.
+
 ### Update
 
 `install.sh` also installs `pods-update` in `~/.local/bin`. Run it as the same user to update Pods to the newest release:

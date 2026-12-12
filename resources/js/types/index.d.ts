@@ -2,6 +2,7 @@ import type {
   ApplicationTaskData,
   ApplicationTaskKind,
   Locale,
+  Logging,
   QuadletType,
   SelinuxLabel,
   UpstreamReach,
@@ -181,6 +182,7 @@ export type ApplicationSettings = {
   default_locale: Locale
   allow_registration: boolean
   host_refresh: number
+  logging: Logging
 }
 
 export type ProxyMode = 'letsencrypt' | 'local' | 'wildcard' | 'http'

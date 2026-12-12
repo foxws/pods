@@ -11,6 +11,7 @@ use Domain\Quadlets\Enums\QuadletType;
 use Domain\Shared\Enums\HostRefresh;
 use Domain\Shared\Enums\Language;
 use Domain\Shared\Enums\Locale;
+use Domain\Shared\Enums\Logging;
 use Domain\Users\Models\User;
 use Domain\Volumes\Enums\VolumeExportStatus;
 use Foundation\Settings\GeneralSettings;
@@ -59,6 +60,7 @@ class HandleInertiaRequests extends Middleware
             'locales' => fn (): Options => Options::forEnum(Locale::class),
             'languages' => fn (): Options => Options::forEnum(Language::class),
             'hostRefreshes' => fn (): Options => Options::forEnum(HostRefresh::class),
+            'loggingLevels' => fn (): Options => Options::forEnum(Logging::class),
             'unitStatuses' => fn (): Options => Options::forEnum(UnitStatus::class),
             'volumeExportStatuses' => fn (): Options => Options::forEnum(VolumeExportStatus::class),
             'quadletTypes' => fn (): Options => QuadletType::options(),

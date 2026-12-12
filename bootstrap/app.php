@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Domain\Shared\Enums\Logging;
 use Foundation\Http\Middleware\RedirectToOwnerSetup;
 use Foundation\Http\Middleware\SetCacheHeaders;
 use Foxws\Essentials\Csp\Middleware\AddTelescopeCspNonce;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -12,7 +14,9 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Integrations\Lpod\Exceptions\LpodException;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use Spatie\Csp\AddCspHeaders;
@@ -103,5 +107,26 @@ return Application::configure(basePath: $basePath)
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // A host error (lpod or SSH failing) already shows on the page or in a toast, and a page polls, so an
+        // unreachable host would log the same stack trace every few seconds. The Logging setting (Settings,
+        // General) leaves it out, logs it as one line at most every 10 minutes per message, or logs all of it
+        $exceptions->dontReportWhen(
+            fn (Throwable $exception): bool => $exception instanceof LpodException && Logging::current() === Logging::Errors,
+        );
+
+        $exceptions->throttle(fn (LpodException $exception): ?Limit => Logging::current() === Logging::Problems
+            ? Limit::perMinutes(10, 1)->by("lpod:{$exception->getMessage()}")
+            : null);
+
+        $exceptions->report(function (LpodException $exception): ?bool {
+            if (Logging::current() !== Logging::Problems) {
+                return null;
+            }
+
+            Log::warning($exception->getMessage());
+
+            return false;
+        });
     })
     ->create();

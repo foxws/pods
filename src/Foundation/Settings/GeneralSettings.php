@@ -24,6 +24,11 @@ class GeneralSettings extends Settings
      */
     public int $host_refresh = 10;
 
+    /**
+     * What Pods writes to its log, which production sends to the journal. The choices are the cases of Logging.
+     */
+    public string $logging = 'problems';
+
     public static function group(): string
     {
         return 'general';

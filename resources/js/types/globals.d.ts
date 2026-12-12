@@ -29,6 +29,8 @@ declare module '@inertiajs/core' {
     readonly languages: OptionItem[] | undefined
     /** The choices of how often an idle environment page reloads, from HostRefresh. */
     readonly hostRefreshes: OptionItem[] | undefined
+    /** The choices of what Pods writes to its log, from Logging. */
+    readonly loggingLevels: OptionItem[] | undefined
     /** The labels of the unit statuses, from UnitStatus. */
     readonly unitStatuses: OptionItem[] | undefined
     /** The labels of the volume export statuses, from VolumeExportStatus. */
