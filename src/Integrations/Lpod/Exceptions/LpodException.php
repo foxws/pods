@@ -82,6 +82,14 @@ class LpodException extends RuntimeException
     }
 
     /**
+     * The sites Pods wrote didn't pass caddy validate in the proxy's container, so it put back the ones it had.
+     */
+    public static function sitesInvalid(string $error): self
+    {
+        return new self('The proxy refused the new routes, so it keeps the ones it had: '.(trim($error) ?: 'caddy validate failed').'.');
+    }
+
+    /**
      * caddy reload failed in the proxy's container, so it still serves what it loaded before.
      */
     public static function proxyNotReloaded(string $error): self
