@@ -1,24 +1,48 @@
 import { useApplicationTask, useApplicationTaskNotifications } from '@/composables/applicationTasks'
 import type { ApplicationTaskData, EnvironmentData } from '@/types'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, type Ref } from 'vue'
+
+type LiveEvent = { detail: { payload: unknown } }
 
 const http = vi.hoisted(() => ({ processing: false, get: vi.fn<(url: string) => Promise<unknown>>() }))
 const toast = vi.hoisted(() => ({ add: vi.fn<(toast: { title: string }) => void>() }))
-const echo = vi.hoisted(() => ({ listener: undefined as ((notification: unknown) => void) | undefined }))
+const echo = vi.hoisted(() => ({
+  listener: undefined as ((notification: unknown) => void) | undefined,
+  status: undefined as Ref<string> | undefined,
+}))
+const live = vi.hoisted(() => ({ handler: undefined as ((event: LiveEvent) => void) | undefined }))
 
 vi.mock('@inertiajs/vue3', () => ({
-  router: { visit: vi.fn<(url: string) => void>() },
+  router: {
+    visit: vi.fn<(url: string) => void>(),
+    on: (event: string, handler: (event: LiveEvent) => void) => {
+      if (event === 'live') {
+        live.handler = handler
+      }
+
+      return () => {}
+    },
+  },
   useHttp: () => http,
 }))
 
 vi.mock('@nuxt/ui/composables', () => ({ useToast: () => toast }))
 
-vi.mock('@laravel/echo-vue', () => ({
-  useEchoNotification: (_channel: string, listener: (notification: unknown) => void) => {
-    echo.listener = listener
-  },
-}))
+vi.mock('@laravel/echo-vue', async () => {
+  const { ref: vueRef } = await import('vue')
+
+  return {
+    useConnectionStatus: () => {
+      echo.status = vueRef('connected')
+
+      return echo.status
+    },
+    useEchoNotification: (_channel: string, listener: (notification: unknown) => void) => {
+      echo.listener = listener
+    },
+  }
+})
 
 vi.mock('@/actions/Modules/Web/Applications/Controllers/ApplicationTaskController', () => ({
   show: { url: ([environment, task]: [string, string]) => `/tasks/${environment}/${task}` },
@@ -27,13 +51,15 @@ vi.mock('@/actions/Modules/Web/Applications/Controllers/ApplicationTaskControlle
 // The tests run without a DOM, where VueUse never starts an interval, so they take the poll and its controls.
 const poll = vi.hoisted(() => ({
   refresh: undefined as (() => Promise<void>) | undefined,
+  interval: undefined as Readonly<Ref<number>> | undefined,
   pause: vi.fn<() => void>(),
   resume: vi.fn<() => void>(),
 }))
 
 vi.mock('@vueuse/core', () => ({
-  useIntervalFn: (refresh: () => Promise<void>) => {
+  useIntervalFn: (refresh: () => Promise<void>, interval: Readonly<Ref<number>>) => {
     poll.refresh = refresh
+    poll.interval = interval
 
     return { isActive: ref(false), pause: poll.pause, resume: poll.resume }
   },
@@ -81,6 +107,33 @@ describe('useApplicationTask', () => {
     expect(http.get).toHaveBeenCalledExactlyOnceWith('/tasks/env/a')
     expect(task.value?.status).toBe('completed')
     expect(poll.pause).toHaveBeenCalledOnce()
+  })
+
+  it('reads the task again when a broadcast names it, and not for another task', async () => {
+    const { task, follow } = useApplicationTask(environment)
+
+    follow(taskOf('d', 'running'))
+    await nextTick()
+
+    live.handler?.({ detail: { payload: { kind: 'application-task', id: 'other' } } })
+    live.handler?.({ detail: { payload: { kind: 'volume-export', id: 'd' } } })
+    expect(http.get).not.toHaveBeenCalled()
+
+    http.get.mockResolvedValueOnce(taskOf('d', 'completed'))
+    live.handler?.({ detail: { payload: { kind: 'application-task', id: 'd' } } })
+
+    await vi.waitFor(() => expect(task.value?.status).toBe('completed'))
+    expect(http.get).toHaveBeenCalledExactlyOnceWith('/tasks/env/d')
+  })
+
+  it('polls slowly while Reverb is connected, and quickly while it is not', () => {
+    useApplicationTask(environment)
+
+    expect(poll.interval?.value).toBe(15_000)
+
+    echo.status!.value = 'disconnected'
+
+    expect(poll.interval?.value).toBe(1_500)
   })
 })
 

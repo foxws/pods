@@ -24,6 +24,7 @@ import { formatBytes } from '@/utils/format'
 import type { SortableColumn } from '@/utils/sorting'
 import { displayName, isInPodmanStorage, isUnusedVolume, volumeBadge } from '@/utils/volumes'
 import { Head, Link } from '@inertiajs/vue3'
+import { useConnectionStatus } from '@laravel/echo-vue'
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import { computed, ref, watch } from 'vue'
 
@@ -121,12 +122,16 @@ const hasUnfinishedExports = computed(() =>
   props.exports.some((item) => item.status === 'pending' || item.status === 'running'),
 )
 
-// The notification reloads the list when Reverb is up; this also catches it when it isn't.
+// `exports` is a live prop, which ActivityChanged reloads; this only catches up while Reverb is unreachable.
 const exportPolling = useHostReload(['exports'], 5000, { immediate: false })
 
-watch(hasUnfinishedExports, (unfinished) => (unfinished ? exportPolling.resume() : exportPolling.pause()), {
-  immediate: true,
-})
+const connection = useConnectionStatus()
+
+watch(
+  () => hasUnfinishedExports.value && connection.value !== 'connected',
+  (shouldPoll) => (shouldPoll ? exportPolling.resume() : exportPolling.pause()),
+  { immediate: true },
+)
 
 const actions = (volume: HostVolumeData): DropdownMenuItem[] => [
   ...exportItems(volume),

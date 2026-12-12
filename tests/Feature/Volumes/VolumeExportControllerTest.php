@@ -92,7 +92,7 @@ it('leaves out a volume that is already being exported', function () {
         ->assertInertiaFlash('type', 'info');
 
     expect(VolumeExport::count())->toBe(1);
-    Bus::assertNothingDispatched();
+    Bus::assertNotDispatched(ExportVolume::class);
 });
 
 it('rejects volume names that look like options', function () {
