@@ -16,11 +16,15 @@ import type {
   SelinuxLabelOption,
   VolumeMode,
   VolumeModeOption,
+  VolumeOwnership,
+  VolumeOwnershipOption,
 } from '@/types'
 import {
   isHostPath,
   isSystemPath,
   renderQuadlet,
+  restoreOwnerCommand,
+  selinuxLabelCommands,
   takesSelinuxLabel,
   volumeOptions,
   type QuadletFile,
@@ -36,13 +40,20 @@ const props = defineProps<{
   secrets?: HostProperty<SecretData[]>
   selinuxLabels: SelinuxLabelOption[]
   volumeModes: VolumeModeOption[]
+  volumeOwnerships: VolumeOwnershipOption[]
 }>()
 
 const page = usePage()
 const prefillImage = new URL(page.url, 'http://pods.local').searchParams.get('image') ?? ''
 
 type Port = { host: string; container: string; protocol: 'tcp' | 'udp' }
-type Mount = { source: string; destination: string; mode: VolumeMode; label: SelinuxLabel }
+type Mount = {
+  source: string
+  destination: string
+  mode: VolumeMode
+  label: SelinuxLabel
+  ownership: VolumeOwnership
+}
 type Variable = { name: string; value: string }
 type SecretRef = { name: string; target: string; type: 'env' | 'mount' }
 
@@ -120,6 +131,20 @@ const hasSystemPaths = computed(() =>
   fields.mounts.some((mount) => isHostPath(mount.source) && isSystemPath(mount.source)),
 )
 
+const uniqueSources = (mounts: Mount[]): string[] => [...new Set(mounts.map((mount) => mount.source.trim()))]
+
+/** Host folders left without a label, which can be labelled on the host instead. */
+const unlabelledFolders = computed(() =>
+  uniqueSources(fields.mounts.filter((mount) => mount.label === 'none' && takesSelinuxLabel(mount.source))),
+)
+
+/** Host folders whose owner U changes, which is hard to undo on the host. */
+const chownedFolders = computed(() =>
+  uniqueSources(
+    fields.mounts.filter((mount) => mount.ownership === 'U' && isHostPath(mount.source) && !isSystemPath(mount.source)),
+  ),
+)
+
 const generated = computed(() =>
   renderQuadlet(
     {
@@ -140,7 +165,7 @@ const generated = computed(() =>
         ...fields.mounts
           .filter((mount) => mount.source && mount.destination)
           .map<[string, string]>((mount) => {
-            const options = volumeOptions(mount.source, mount.mode, mount.label)
+            const options = volumeOptions(mount.source, mount.mode, mount.label, mount.ownership)
 
             return ['Volume', `${volumeSource(mount.source)}:${mount.destination}${options ? `:${options}` : ''}`]
           }),
@@ -372,7 +397,7 @@ const fileErrors = computed(() =>
               <div
                 v-for="(mount, index) in fields.mounts"
                 :key="index"
-                class="grid grid-cols-[1fr_1fr_8rem_8rem_auto] gap-2"
+                class="grid grid-cols-[1fr_1fr_8rem_8rem_11rem_auto] gap-2"
               >
                 <UInput
                   v-model="mount.source"
@@ -398,6 +423,13 @@ const fileErrors = computed(() =>
                   aria-label="SELinux label"
                 />
                 <span v-else />
+                <USelect
+                  v-if="!isSystemPath(mount.source)"
+                  v-model="mount.ownership"
+                  :items="volumeOwnerships"
+                  aria-label="Owner"
+                />
+                <span v-else />
                 <UButton
                   icon="i-lucide-x"
                   color="neutral"
@@ -413,7 +445,9 @@ const fileErrors = computed(() =>
                   color="neutral"
                   variant="outline"
                   class="border-dashed"
-                  @click="fields.mounts.push({ source: '', destination: '', mode: 'rw', label: 'Z' })"
+                  @click="
+                    fields.mounts.push({ source: '', destination: '', mode: 'rw', label: 'Z', ownership: 'keep' })
+                  "
                 />
                 <span
                   v-if="newVolumes.length"
@@ -433,9 +467,39 @@ const fileErrors = computed(() =>
                 v-if="hasSystemPaths"
                 class="text-sm text-muted"
               >
-                System folders, such as /etc or your home folder itself, never get a label, since other services on the
-                host use them.
+                System folders, such as /etc or your home folder itself, never get a label or a new owner, since other
+                services on the host use them.
               </p>
+              <CodeBlock
+                v-for="folder in unlabelledFolders"
+                :key="`label-${folder}`"
+                :title="`Label ${folder} on the host`"
+                subtitle="Without z or Z, a host with SELinux enforcing needs the folder labelled for containers."
+                :content="selinuxLabelCommands(folder)"
+              />
+              <UAlert
+                v-if="chownedFolders.length"
+                color="warning"
+                variant="subtle"
+                icon="i-lucide-triangle-alert"
+                title="U changes who owns the folder on the host"
+              >
+                <template #description>
+                  <p>
+                    On every start, U makes the container's user the owner of {{ chownedFolders.join(', ') }} and
+                    everything in it, on every host, with or without SELinux. On a rootless host that's one of your
+                    subordinate UIDs, so you can't edit those files on the host any more without podman unshare. Use it
+                    only when the container runs as another user: with UserNS=keep-id it's a slow no-op. To give a
+                    folder back to you:
+                  </p>
+                  <code
+                    v-for="folder in chownedFolders"
+                    :key="`owner-${folder}`"
+                    class="mt-1 block font-mono text-xs break-all"
+                    >{{ restoreOwnerCommand(folder) }}</code
+                  >
+                </template>
+              </UAlert>
             </div>
           </UCard>
 

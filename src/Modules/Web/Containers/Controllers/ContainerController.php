@@ -8,6 +8,7 @@ use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\Enums\SelinuxLabel;
 use Domain\Quadlets\Enums\VolumeMode;
+use Domain\Quadlets\Enums\VolumeOwnership;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Gate;
@@ -51,6 +52,7 @@ class ContainerController implements HasMiddleware
             'secrets' => $this->deferFromHost(fn (): array => $lpod->secrets($environment)),
             'selinuxLabels' => SelinuxLabel::options(),
             'volumeModes' => VolumeMode::options(),
+            'volumeOwnerships' => VolumeOwnership::options(),
         ]);
     }
 

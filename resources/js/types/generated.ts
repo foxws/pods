@@ -616,3 +616,4 @@ export type VolumeFolderData = {
   follows: string | null
 }
 export type VolumeMode = 'rw' | 'ro'
+export type VolumeOwnership = 'keep' | 'U'
