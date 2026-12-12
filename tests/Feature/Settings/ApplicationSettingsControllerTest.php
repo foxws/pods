@@ -91,3 +91,24 @@ it('moves a host refresh still on the old default of 30 seconds to 10, and keeps
     'chosen' => [180, 180],
     'off' => [0, 0],
 ]);
+
+it('saves what Pods logs', function () {
+    $user = User::factory()->create()->assignRole('super-admin');
+
+    $this->actingAs($user)
+        ->patch(action([ApplicationSettingsController::class, 'update']), ['logging' => 'errors'])
+        ->assertRedirect()
+        ->assertInertiaFlash('type', 'success');
+
+    expect(app(GeneralSettings::class)->logging)->toBe('errors');
+});
+
+it('refuses a logging choice that is not one of the choices', function () {
+    $user = User::factory()->create()->assignRole('super-admin');
+
+    $this->actingAs($user)
+        ->patch(action([ApplicationSettingsController::class, 'update']), ['logging' => 'debug'])
+        ->assertSessionHasErrors('logging');
+
+    expect(app(GeneralSettings::class)->logging)->toBe('problems');
+});

@@ -313,6 +313,7 @@ export type LengthAwarePaginator<TKey, TValue> = {
 }
 export type LengthAwarePaginatorInterface<TKey, TValue> = LengthAwarePaginator<TKey, TValue>
 export type Locale = 'en-US' | 'nl-NL'
+export type Logging = 'errors' | 'problems' | 'everything'
 export type LpodVersionData = {
   installed: string | null
   required: string

@@ -11,7 +11,9 @@ StartLimitBurst=5
 Image=ghcr.io/foxws/pods:2.6.0
 AutoUpdate=registry
 HealthCmd=none
-Environment=APP_COMMAND="php -d variables_order=EGPCS /app/artisan schedule:work"
+# --whisper leaves out "No scheduled commands are ready to run.", which it
+# would otherwise write to the journal every minute.
+Environment=APP_COMMAND="php -d variables_order=EGPCS /app/artisan schedule:work --whisper"
 # Maps your host user onto the image's "docker" user (1000), whatever your
 # user's ID is, so files on the pods-data volume stay yours on the host.
 UserNS=keep-id:uid=1000,gid=1000
