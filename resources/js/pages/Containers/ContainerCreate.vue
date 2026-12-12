@@ -46,12 +46,20 @@ type Mount = { source: string; destination: string; mode: VolumeMode; label: Sel
 type Variable = { name: string; value: string }
 type SecretRef = { name: string; target: string; type: 'env' | 'mount' }
 
+/**
+ * The select values of a new application and Podman's default network. A select item can't have an empty value,
+ * which Reka UI keeps for no selection, so these can never be a name: an application's starts with a letter or digit,
+ * and a network Quadlet ends with .network.
+ */
+const newApplication = '_new'
+const defaultNetwork = '_default'
+
 const fields = reactive({
   name: '',
-  application: '',
+  application: newApplication,
   image: prefillImage,
   pod: '',
-  network: '',
+  network: defaultNetwork,
   ports: [] as Port[],
   mounts: [] as Mount[],
   variables: [] as Variable[],
@@ -70,15 +78,15 @@ const modes: TabsItem[] = [
   { label: 'Quadlet file', value: 'file', icon: 'i-lucide-file-code' },
 ]
 
-const applicationName = computed(() => fields.application || fields.name)
+const applicationName = computed(() => (fields.application === newApplication ? fields.name : fields.application))
 
 const applicationItems = computed<SelectItem[]>(() => [
-  { label: `New application${fields.name ? ` · ${fields.name}` : ''}`, value: '' },
+  { label: `New application${fields.name ? ` · ${fields.name}` : ''}`, value: newApplication },
   ...(props.applications?.data ?? []).map((application) => ({ label: application.name, value: application.name })),
 ])
 
 const networkItems = computed<SelectItem[]>(() => [
-  { label: 'Default (podman)', value: '' },
+  { label: 'Default (podman)', value: defaultNetwork },
   ...(props.networks?.data ?? [])
     .filter((network) => network.quadlet?.endsWith('.network'))
     .map((network) => ({ label: network.quadlet!, value: network.quadlet! })),
@@ -121,7 +129,7 @@ const generated = computed(() =>
         ['Image', fields.image],
         ['AutoUpdate', fields.autoUpdate ? 'registry' : null],
         ['Pod', fields.pod],
-        ['Network', fields.network],
+        ['Network', fields.network === defaultNetwork ? null : fields.network],
         ['ReadOnly', fields.readOnly],
         ...fields.ports
           .filter((port) => port.container)
