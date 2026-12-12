@@ -36,9 +36,15 @@ Volume=pods-proxy-config.volume:/config:rw,Z
 ExposeHostPort=80
 ExposeHostPort=443
 # Caddy's admin API listens on a socket in /config, or on port 2019 when the
-# Caddyfile doesn't say so.
+# Caddyfile doesn't say so. After a start, it's checked every 2 seconds until
+# Caddy answers, so the proxy shows healthy at once, not after the first slow check.
+HealthStartupCmd=test -S /config/admin.sock || wget -q -O /dev/null http://127.0.0.1:2019/config/
+HealthStartupInterval=2s
+HealthStartupTimeout=5s
 HealthCmd=test -S /config/admin.sock || wget -q -O /dev/null http://127.0.0.1:2019/config/
-HealthInterval=1m
+# Every check is a systemd timer run, which leaves lines in the journal, and
+# nothing restarts on a failed one, so a slow check only shows the status.
+HealthInterval=5m
 HealthTimeout=5s
 HealthRetries=3
 # "lpod pods-proxy reload" (systemctl reload) loads the sites again without
