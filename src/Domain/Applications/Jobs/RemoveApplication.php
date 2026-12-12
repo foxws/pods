@@ -63,6 +63,11 @@ class RemoveApplication implements ShouldQueue
         $task->advanceTo(TaskStep::Remove);
 
         try {
+            // Other applications' routes can join its network too, such as Sablier's, which they go through.
+            if ($deliverRoutes->joinsNetworksOf($environment, $application)) {
+                $deliverRoutes($environment, $environment->applicationRoutes()->notOf($application)->ordered()->get()->toRouteDataByApplication(), withoutSablierOf: $application);
+            }
+
             $lpod->removeApplication($environment, $application, volumes: $this->volumes, images: $this->images, secrets: $this->secrets);
         } catch (LpodException $exception) {
             // A removal lpod refused is an outcome to show, not a job to retry.
