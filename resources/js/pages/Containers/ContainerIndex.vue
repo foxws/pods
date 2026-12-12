@@ -44,7 +44,7 @@ const memory = computed(() => running.value.reduce((total, container) => total +
 
 const isBusy = computed(() => list.value.some((container) => containerState(container).busy))
 
-useHostPolling(['containers', 'host'], isBusy)
+useHostPolling(['containers'], isBusy)
 
 const filters: DataTableFilter<HostContainerData>[] = [
   { label: 'All', value: 'all' },
