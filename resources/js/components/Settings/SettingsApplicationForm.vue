@@ -17,9 +17,11 @@ const form = useForm<ApplicationSettings>(update(), {
   default_locale: 'en-US',
   allow_registration: false,
   host_refresh: 10,
+  logging: 'problems',
 })
 
 const hostRefreshChoices = computed(() => usePage().props.hostRefreshes ?? [])
+const loggingChoices = computed(() => usePage().props.loggingLevels ?? [])
 
 const onSubmit = () =>
   form.submit({
@@ -111,6 +113,20 @@ onMounted(async () => {
             <USelect
               v-model="form.host_refresh"
               :items="hostRefreshChoices"
+              class="w-56"
+            />
+          </FormRow>
+
+          <USeparator />
+
+          <FormRow
+            label="Logging"
+            description="What Pods writes to its log, which goes to the journal (journalctl --user -u pods). Errors and host problems leaves out routine entries and logs a host that fails as one line, at most once every 10 minutes. Everything also logs mails sent while no mailer is set up, password reset links among them, so only pick it while you look into a problem."
+            :error="form.errors.logging"
+          >
+            <USelect
+              v-model="form.logging"
+              :items="loggingChoices"
               class="w-56"
             />
           </FormRow>

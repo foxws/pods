@@ -6,6 +6,7 @@ namespace Modules\Web\Settings\Requests;
 
 use Domain\Shared\Enums\HostRefresh;
 use Domain\Shared\Enums\Locale;
+use Domain\Shared\Enums\Logging;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -29,6 +30,7 @@ class ApplicationSettingsRequest extends FormRequest
             'default_locale' => ['sometimes', new Enum(Locale::class)],
             'allow_registration' => ['sometimes', 'boolean'],
             'host_refresh' => ['sometimes', 'integer', Rule::enum(HostRefresh::class)],
+            'logging' => ['sometimes', Rule::enum(Logging::class)],
         ];
     }
 }
