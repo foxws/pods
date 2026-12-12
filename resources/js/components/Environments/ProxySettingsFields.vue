@@ -47,7 +47,7 @@ const isWildcard = computed(() => props.form.mode === 'wildcard')
 
 const environments = computed(() => page.props.environments ?? [])
 
-const defaultImage = computed(() => (isWildcard.value ? 'ghcr.io/foxws/pods-proxy:main' : 'docker.io/library/caddy:2'))
+const defaultImage = computed(() => page.props.proxyImage ?? '')
 
 /**
  * Rootless Podman can't publish ports below the host's ip_unprivileged_port_start.

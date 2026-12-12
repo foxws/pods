@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Support\Inertia\Middleware;
 
+use Domain\Applications\DataObjects\ProxySettingsData;
 use Domain\Applications\Enums\UnitStatus;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
@@ -64,6 +65,7 @@ class HandleInertiaRequests extends Middleware
             'unitStatuses' => fn (): Options => Options::forEnum(UnitStatus::class),
             'volumeExportStatuses' => fn (): Options => Options::forEnum(VolumeExportStatus::class),
             'quadletTypes' => fn (): Options => QuadletType::options(),
+            'proxyImage' => fn (): string => ProxySettingsData::defaultImage(),
             'features' => fn (): array => [
                 'registration' => Features::enabled(Features::registration()) && app(GeneralSettings::class)->allow_registration,
                 'resetPasswords' => Features::enabled(Features::resetPasswords()),

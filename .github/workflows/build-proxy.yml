@@ -2,11 +2,17 @@ name: Build proxy
 
 # Builds ghcr.io/foxws/pods-proxy (containers/runtimes/proxy/Containerfile)
 # when it changes, and every week, so hosts that run it with
-# AutoUpdate=registry get new Caddy and DNS plugin releases.
+# AutoUpdate=registry get the base image's updates. Caddy and its modules are
+# pinned in the Containerfile. A pull request builds and checks it, and pushes
+# nothing.
 on:
     push:
         branches:
             - main
+        paths:
+            - containers/runtimes/proxy/**
+            - .github/workflows/build-proxy.yml
+    pull_request:
         paths:
             - containers/runtimes/proxy/**
             - .github/workflows/build-proxy.yml
@@ -55,6 +61,7 @@ jobs:
               run: echo "pair=${PLATFORM//\//-}" >> "$GITHUB_OUTPUT"
 
             - name: Login to GitHub Container Registry
+              if: github.event_name != 'pull_request'
               run: echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u ${{ github.actor }} --password-stdin
 
             - name: Build image
@@ -66,10 +73,25 @@ jobs:
                   containerfiles: containers/runtimes/proxy/Containerfile
                   context: containers/runtimes/proxy
                   platform: ${{ matrix.platform }}
+                  build-args: |
+                      REVISION=${{ github.sha }}
                   layers: true
                   squash: false
 
+            # Every mode runs this image, so a build that lost a module fails here
+            # instead of on a host.
+            - name: Check modules and licenses
+              env:
+                  IMAGE_REF: ${{ steps.build.outputs.image-with-tag }}
+              run: |
+                  modules=$(podman run --rm "$IMAGE_REF" caddy list-modules)
+                  for module in dns.providers.cloudflare http.handlers.sablier; do
+                    grep -qx "$module" <<< "$modules" || { echo "::error::$module is missing"; exit 1; }
+                  done
+                  podman run --rm "$IMAGE_REF" ls /usr/share/licenses/pods-proxy /usr/share/doc/pods-proxy/build-info.txt
+
             - name: Push image by tag
+              if: github.event_name != 'pull_request'
               id: push
               uses: redhat-actions/push-to-registry@94ade333c38ecc0e60e94785125d9a52ca423b37 # v3
               with:
@@ -81,6 +103,7 @@ jobs:
                   digestfile: /tmp/digest.txt
 
             - name: Upload digest
+              if: github.event_name != 'pull_request'
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               with:
                   name: digests-${{ steps.platform.outputs.pair }}
@@ -91,6 +114,7 @@ jobs:
     merge:
         name: Merge & push manifest
         needs: build
+        if: github.event_name != 'pull_request'
         runs-on: ubuntu-latest
         permissions:
             contents: read

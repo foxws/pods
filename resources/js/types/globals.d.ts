@@ -37,6 +37,8 @@ declare module '@inertiajs/core' {
     readonly volumeExportStatuses: OptionItem[] | undefined
     /** The Quadlet unit types Pods installs, with their sections, from QuadletType. */
     readonly quadletTypes: QuadletTypeOption[] | undefined
+    /** The image a proxy runs when its settings name none: PODS_PROXY_IMAGE, or Pods' own. */
+    readonly proxyImage: string | undefined
     readonly features: Features | undefined
     readonly auth: User | null | undefined
     readonly environments: EnvironmentData[] | undefined

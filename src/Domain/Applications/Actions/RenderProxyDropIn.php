@@ -37,7 +37,7 @@ class RenderProxyDropIn
     public function __invoke(ProxyConfiguration $proxy): string
     {
         $visits = $this->resolveVisitsFile->directory();
-        $image = $proxy->image ?? ($proxy->isWildcard() ? ProxySettingsData::DnsImage : ProxySettingsData::DefaultImage);
+        $image = $proxy->image ?? ProxySettingsData::defaultImage();
 
         $lines = [
             '# Written by Pods from the proxy settings of this host: its ports, image, DNS token and visits folder.',

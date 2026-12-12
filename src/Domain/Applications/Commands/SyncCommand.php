@@ -43,7 +43,7 @@ class SyncCommand extends Command
     {
         try {
             if ($configureProxy->ensureDropIn($environment)) {
-                info("{$environment->name}: the proxy mounts the visits folder now, so a visit wakes what suspend paused.");
+                info("{$environment->name}: Pods rewrote the proxy's drop-in from its settings, with the image and the visits folder they give.");
             }
 
             foreach ($moveOnDemandApplications->once($environment) as $application) {

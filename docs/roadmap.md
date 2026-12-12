@@ -29,8 +29,9 @@ Open questions:
 
 Still open for the optional per-host proxy (see [Proxy](proxy.md)):
 
-- **More DNS providers** for the wildcard mode, each a `--with` line in `containers/runtimes/proxy/Containerfile`, a name in `ProxySettingsData::DnsProviders` and its token variable in lpod.
+- **More DNS providers** for the wildcard mode, each a pinned `--with` line in `containers/runtimes/proxy/Containerfile`, a name in `ProxySettingsData::DnsProviders` and its token variable in lpod.
 - **An application's own health checks** for suspend's visits: the proxy leaves out a fixed list of health paths and uptime monitors. A `pods.yml` could name more, such as `suspend.health_paths`, for an application whose checks are elsewhere.
+- **Sleeping whole applications** through [Sablier](https://sablierapp.dev) (foxws/pods#248): suspend keeps the website running, while Sablier stops all of an application and starts it on the first visit, with a waiting page. The proxy image has its Caddy plugin already. Rootless hosts first.
 
 ## Pods 2.0
 
