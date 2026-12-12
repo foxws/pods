@@ -350,7 +350,7 @@ class LpodClient
             ...($images ? ['--images'] : []),
             ...($secrets ? ['--secrets'] : []),
             '--json',
-        ]);
+        ], timeout: 300);
 
         $this->forget($environment, 'apps', "apps.{$application}", 'host', 'containers', 'pods', 'images', 'volumes', 'networks', 'secrets');
     }

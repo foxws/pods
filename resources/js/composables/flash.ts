@@ -20,10 +20,16 @@ export const useFlash = createSharedComposable(() => {
 
   const unsubFlash = router.on('flash', (event) => {
     const flash = (event.detail?.flash ?? {}) as FlashData
+
+    // Data flashed for the page alone, such as a queued install, isn't a toast.
+    if (!flash.title) {
+      return
+    }
+
     const { icon, color } = resolveType(flash.type)
 
     toast.add({
-      title: flash.title ?? 'Notice',
+      title: flash.title,
       description: flash.description ?? 'No message provided.',
       color,
       icon,

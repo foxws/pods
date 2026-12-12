@@ -6,6 +6,7 @@ namespace Domain\Environments\Models;
 
 use Database\Factories\EnvironmentFactory;
 use Domain\Applications\Models\ApplicationRoute;
+use Domain\Applications\Models\ApplicationTask;
 use Domain\Applications\Models\Installation;
 use Domain\Environments\Collections\EnvironmentCollection;
 use Domain\Environments\QueryBuilders\EnvironmentQueryBuilder;
@@ -100,6 +101,14 @@ class Environment extends Model
     public function applicationRoutes(): HasMany
     {
         return $this->hasMany(ApplicationRoute::class)->chaperone();
+    }
+
+    /**
+     * @return HasMany<ApplicationTask, $this>
+     */
+    public function applicationTasks(): HasMany
+    {
+        return $this->hasMany(ApplicationTask::class)->chaperone();
     }
 
     /**

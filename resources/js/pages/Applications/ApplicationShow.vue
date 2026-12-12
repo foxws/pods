@@ -11,6 +11,7 @@ import ApplicationFoldersCard from '@/components/Applications/ApplicationFolders
 import ApplicationTimersCard from '@/components/Applications/ApplicationTimersCard.vue'
 import ApplicationForceStopModal from '@/components/Applications/ApplicationForceStopModal.vue'
 import ApplicationRemoveModal from '@/components/Applications/ApplicationRemoveModal.vue'
+import ApplicationTaskModal from '@/components/Applications/ApplicationTaskModal.vue'
 import ApplicationSuspendModal from '@/components/Applications/ApplicationSuspendModal.vue'
 import { index as secretsIndex } from '@/actions/Modules/Web/Secrets/Controllers/SecretController'
 import JournalLog from '@/components/Applications/JournalLog.vue'
@@ -21,6 +22,7 @@ import ConfirmModal from '@/components/Ui/ConfirmModal.vue'
 import StateBadge from '@/components/Ui/StateBadge.vue'
 import AppNavbar from '@/components/Ui/AppNavbar.vue'
 import { useApplicationOperations, useHostPolling } from '@/composables/applications'
+import { useApplicationTask } from '@/composables/applicationTasks'
 import { usePins } from '@/composables/pins'
 import type {
   ApplicationDetailData,
@@ -207,6 +209,20 @@ const isPinned = computed({
 })
 
 const isRemoving = ref(false)
+const { task: removal, follow: followRemoval, dismiss: dismissRemoval } = useApplicationTask(() => props.environment)
+
+/**
+ * The page of an application that's gone has nothing left to show, so closing the overlay leaves it.
+ */
+const onRemovalDismissed = (): void => {
+  const removed = removal.value?.status === 'completed' ? removal.value : null
+
+  dismissRemoval()
+
+  if (removed) {
+    router.visit(removed.url)
+  }
+}
 </script>
 
 <template>
@@ -808,6 +824,13 @@ const isRemoving = ref(false)
         v-model:open="isRemoving"
         :environment="environment"
         :application="name"
+        @queued="followRemoval"
+      />
+
+      <ApplicationTaskModal
+        :environment="environment"
+        :task="removal"
+        @dismiss="onRemovalDismissed"
       />
     </template>
   </UDashboardPanel>

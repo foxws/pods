@@ -1,4 +1,13 @@
-import type { Locale, QuadletType, SelinuxLabel, UpstreamReach, VolumeMode, VolumeOwnership } from '@/types/generated'
+import type {
+  ApplicationTaskData,
+  ApplicationTaskKind,
+  Locale,
+  QuadletType,
+  SelinuxLabel,
+  UpstreamReach,
+  VolumeMode,
+  VolumeOwnership,
+} from '@/types/generated'
 import type { SelectItem } from '@nuxt/ui'
 
 export type FlashType = 'success' | 'error' | 'warning' | 'info' | 'primary'
@@ -7,6 +16,8 @@ export type FlashData = {
   readonly title?: string
   readonly description?: string
   readonly type?: FlashType
+  /** An install or a removal Pods queued, flashed once so the page can show its steps. */
+  readonly task?: ApplicationTaskData
   /** What a setup step printed, flashed once after it ran. */
   readonly setup?: SetupOutput
 }
@@ -86,6 +97,9 @@ export type { StateData, UserData as User } from '@/types/generated'
 export type {
   ApplicationData,
   ApplicationDetailData,
+  ApplicationTaskData,
+  ApplicationTaskKind,
+  ApplicationTaskStatus,
   ApplicationOperation,
   ApplicationRoutesData,
   CatalogApplicationData,
@@ -103,6 +117,9 @@ export type {
   HostStatsData,
   HostVolumeData,
   ImageData,
+  TaskStep,
+  TaskStepData,
+  TaskStepStatus,
   InstallationData,
   JournalEntryData,
   LpodVersionData,

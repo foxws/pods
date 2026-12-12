@@ -12,6 +12,7 @@ use Modules\Web\Applications\Controllers\ApplicationRoutesController;
 use Modules\Web\Applications\Controllers\ApplicationSetupController;
 use Modules\Web\Applications\Controllers\ApplicationSourceController;
 use Modules\Web\Applications\Controllers\ApplicationSuspendController;
+use Modules\Web\Applications\Controllers\ApplicationTaskController;
 use Modules\Web\Applications\Controllers\ApplicationTimerController;
 use Modules\Web\Applications\Controllers\ApplicationUpdateController;
 use Modules\Web\Containers\Controllers\ContainerOperationController;
@@ -69,6 +70,9 @@ Route::prefix('/environments/{environment}')->name('environments.')->group(funct
 
     // Applications
     Route::resource('applications', ApplicationController::class)->only(['destroy']);
+    Route::scopeBindings()->group(function () {
+        Route::apiResource('application-tasks', ApplicationTaskController::class)->only(['show'])->parameters(['application-tasks' => 'applicationTask']);
+    });
     Route::singleton('applications.installation', ApplicationInstallationController::class)->only(['update']);
     Route::singleton('applications.suspend', ApplicationSuspendController::class)->destroyable()->only(['update', 'destroy']);
     Route::singleton('applications.source', ApplicationSourceController::class)->only(['update']);

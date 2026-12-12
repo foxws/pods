@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use Domain\Applications\Enums\ApplicationTaskStatus;
+use Domain\Applications\Jobs\InstallApplication;
+use Domain\Applications\Models\ApplicationTask;
 use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
+use Illuminate\Support\Facades\Bus;
 use Integrations\Ssh\HostResult;
 use Modules\Web\Applications\Controllers\ApplicationController;
 use Modules\Web\Quadlets\Controllers\QuadletCheckController;
@@ -917,3 +921,124 @@ it('refuses a pods.yml whose volume follows one it cannot follow', function (str
     'a volume it does not name' => ["  app-videos:\n    follows: app-source\n"],
     'a volume that follows another' => ["  app-source: {}\n  app-library:\n    follows: app-source\n  app-videos:\n    follows: app-library\n"],
 ]);
+
+it('creates the secrets and queues the rest of a background install, with the steps it takes', function () {
+    $lpod = fakeLpod();
+    $manifest = "version: 1\nname: uptime-kuma\ntimers:\n  backup:\n    container: uptime-kuma\n    on_calendar: daily\n";
+    $dropIn = ['name' => 'uptime-kuma.container.d/memory.conf', 'content' => "[Container]\nMemory=1G\n"];
+    $route = ['role' => 'app', 'host' => 'kuma.home.arpa', 'upstream' => 'systemd-uptime-kuma:3001', 'main' => true, 'via' => null];
+
+    $this->actingAs($this->owner)
+        ->post(action([QuadletController::class, 'store'], $this->environment), [
+            'application' => 'uptime-kuma',
+            'files' => [...$this->files, $dropIn],
+            'secrets' => [['name' => 'uptime-kuma-password', 'driver' => 'file', 'value' => 'correct horse battery staple']],
+            'source' => ['repository' => 'https://github.com/foxws/quadlets', 'reference' => 'main', 'path' => 'uptime-kuma', 'commit' => 'a41f9c2', 'manifest' => $manifest, 'manifest_path' => ''],
+            'routes' => [$route],
+            'background' => true,
+        ])
+        ->assertRedirect()
+        ->assertInertiaFlash('task.application', 'uptime-kuma')
+        ->assertInertiaFlash('task.status', 'pending');
+
+    $task = ApplicationTask::sole();
+
+    expect($task)
+        ->application->toBe('uptime-kuma')
+        ->status->toBe(ApplicationTaskStatus::Pending)
+        ->user_id->toBe($this->owner->id)
+        ->environment_id->toBe($this->environment->id)
+        ->and(array_column($task->steps, 'step'))->toBe(['files', 'drop-ins', 'start', 'timers', 'routes']);
+
+    // Validation reads the proxy's routes; the secret is the only write before the job runs.
+    expect(collect($lpod->recorded())->pluck('arguments')->reject(fn (array $arguments): bool => $arguments === ['proxy', 'routes', '--json'])->values()->all())
+        ->toBe([['secret', 'create', 'uptime-kuma-password', '--driver', 'file', '--stdin', '--json']]);
+    Bus::assertDispatched(InstallApplication::class, fn (InstallApplication $job): bool => $job->task->is($task)
+        && $job->files === [...$this->files, $dropIn]
+        && $job->start
+        && $job->source['commit'] === 'a41f9c2'
+        && $job->routes === [$route]);
+});
+
+it('only lists the steps a background install needs', function () {
+    fakeLpod();
+
+    $this->actingAs($this->owner)->post(action([QuadletController::class, 'store'], $this->environment), [
+        'application' => 'uptime-kuma',
+        'files' => $this->files,
+        'start' => false,
+        'background' => true,
+    ])->assertSessionHasNoErrors();
+
+    expect(array_column(ApplicationTask::sole()->steps, 'step'))->toBe(['files']);
+});
+
+it('queues nothing when the secrets of a background install could not be created', function () {
+    fakeLpod()->respond('secret create *', new HostResult(1, '', 'a secret named uptime-kuma-password already exists'));
+
+    $this->actingAs($this->owner)
+        ->post(action([QuadletController::class, 'store'], $this->environment), [
+            'application' => 'uptime-kuma',
+            'files' => $this->files,
+            'secrets' => [['name' => 'uptime-kuma-password', 'driver' => 'file', 'value' => 'correct horse battery staple']],
+            'background' => true,
+        ])
+        ->assertInertiaFlash('type', 'error')
+        ->assertInertiaFlash('title', 'uptime-kuma not installed');
+
+    expect(ApplicationTask::query()->exists())->toBeFalse();
+    Bus::assertNotDispatched(InstallApplication::class);
+});
+
+it('refuses a background install of an application that is being installed already', function () {
+    $lpod = fakeLpod();
+    ApplicationTask::factory()->for($this->environment)->create(['status' => ApplicationTaskStatus::Running]);
+
+    $this->actingAs($this->owner)
+        ->post(action([QuadletController::class, 'store'], $this->environment), [
+            'application' => 'uptime-kuma',
+            'files' => $this->files,
+            'background' => true,
+        ])
+        ->assertSessionHasErrors(['application' => 'Pods is installing or removing uptime-kuma already.']);
+
+    $lpod->assertNothingRan();
+    Bus::assertNotDispatched(InstallApplication::class);
+});
+
+it('installs an application again once its last install finished, or its worker lost it', function (Closure $earlier) {
+    fakeLpod();
+    $earlier($this->environment);
+
+    $this->actingAs($this->owner)
+        ->post(action([QuadletController::class, 'store'], $this->environment), [
+            'application' => 'uptime-kuma',
+            'files' => $this->files,
+            'background' => true,
+        ])
+        ->assertSessionHasNoErrors();
+
+    Bus::assertDispatched(InstallApplication::class);
+})->with([
+    'failed' => fn () => fn (Environment $environment) => ApplicationTask::factory()->for($environment)->failed()->create(),
+    'lost by its worker' => fn () => fn (Environment $environment) => ApplicationTask::factory()->for($environment)->create([
+        'status' => ApplicationTaskStatus::Running,
+        'updated_at' => now()->subSeconds(ApplicationTask::StaleAfter + 1),
+    ]),
+    'of another host' => fn () => fn (Environment $environment) => ApplicationTask::factory()->create(['status' => ApplicationTaskStatus::Running]),
+]);
+
+it('does not install edited files in the background', function () {
+    fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->post(action([QuadletController::class, 'store'], $this->environment), [
+            'application' => 'uptime-kuma',
+            'files' => $this->files,
+            'edit' => true,
+            'background' => true,
+        ])
+        ->assertSessionHasErrors(['background']);
+
+    Bus::assertNotDispatched(InstallApplication::class);
+});

@@ -2,14 +2,21 @@
 
 declare(strict_types=1);
 
+use Domain\Applications\Enums\ApplicationTaskStatus;
+use Domain\Applications\Enums\TaskStep;
+use Domain\Applications\Jobs\RemoveApplication;
 use Domain\Applications\Models\ApplicationRoute;
+use Domain\Applications\Models\ApplicationTask;
 use Domain\Applications\Models\Installation;
+use Domain\Applications\Notifications\ApplicationTaskFinished;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\Pin;
 use Domain\Users\Models\User;
 use Foundation\Settings\CatalogSettings;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Process\Exceptions\ProcessTimedOutException;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Notification;
 use Integrations\Ssh\Contracts\RunsHostCommands;
 use Integrations\Ssh\HostResult;
 use Modules\Web\Applications\Controllers\ApplicationController;
@@ -317,10 +324,19 @@ it('removes an application and the data it owns once confirmed', function () {
             'volumes' => true,
             'secrets' => true,
         ])
-        ->assertRedirect(action([ApplicationController::class, 'index'], $this->environment))
-        ->assertInertiaFlash('type', 'success');
+        ->assertRedirect()
+        ->assertInertiaFlash('task.kind', 'remove')
+        ->assertInertiaFlash('task.status', 'pending');
+
+    $lpod->assertNothingRan();
+
+    runDispatched(RemoveApplication::class);
 
     $lpod->assertRan(['immich', 'remove', '--volumes', '--secrets', '--json']);
+    expect(ApplicationTask::sole())
+        ->status->toBe(ApplicationTaskStatus::Completed)
+        ->user_id->toBe($this->owner->id)
+        ->and(array_column(ApplicationTask::sole()->steps, 'step'))->toBe(['remove']);
 });
 
 it('forgets the installation of a removed application', function () {
@@ -329,7 +345,9 @@ it('forgets the installation of a removed application', function () {
 
     $this->actingAs($this->owner)
         ->delete(action([ApplicationController::class, 'destroy'], [$this->environment, 'immich']), ['confirmation' => 'immich'])
-        ->assertRedirect(action([ApplicationController::class, 'index'], $this->environment));
+        ->assertRedirect();
+
+    runDispatched(RemoveApplication::class);
 
     $this->assertModelMissing($installation);
 });
@@ -341,7 +359,9 @@ it('forgets the pins of a removed application', function () {
 
     $this->actingAs($this->owner)
         ->delete(action([ApplicationController::class, 'destroy'], [$this->environment, 'immich']), ['confirmation' => 'immich'])
-        ->assertRedirect(action([ApplicationController::class, 'index'], $this->environment));
+        ->assertRedirect();
+
+    runDispatched(RemoveApplication::class);
 
     $this->assertModelMissing($pin);
     $this->assertModelExists($other);
@@ -354,7 +374,9 @@ it('forgets the routes of a removed application', function () {
 
     $this->actingAs($this->owner)
         ->delete(action([ApplicationController::class, 'destroy'], [$this->environment, 'immich']), ['confirmation' => 'immich'])
-        ->assertRedirect(action([ApplicationController::class, 'index'], $this->environment));
+        ->assertRedirect();
+
+    runDispatched(RemoveApplication::class);
 
     $this->assertModelMissing($route);
     $this->assertModelExists($other);
@@ -393,10 +415,14 @@ it('keeps the installation when the application could not be removed', function 
     fakeLpod()->respond('* remove*--json', new HostResult(1, '', 'Unit immich-pod.service is busy'));
 
     $this->actingAs($this->owner)
-        ->delete(action([ApplicationController::class, 'destroy'], [$this->environment, 'immich']), ['confirmation' => 'immich'])
-        ->assertInertiaFlash('type', 'error');
+        ->delete(action([ApplicationController::class, 'destroy'], [$this->environment, 'immich']), ['confirmation' => 'immich']);
+
+    runDispatched(RemoveApplication::class);
 
     $this->assertModelExists($installation);
+    expect(ApplicationTask::sole())
+        ->status->toBe(ApplicationTaskStatus::Failed)
+        ->error->toContain('Unit immich-pod.service is busy');
 });
 
 it('does not remove an application without typing its name', function () {
@@ -428,3 +454,42 @@ function saveCatalog(string ...$repositories): void
     );
     $settings->save();
 }
+
+it('takes the routes of an application off the proxy before it removes it, but not the proxy\'s own', function (string $application, array $steps) {
+    ApplicationRoute::factory()->for($this->environment)->create(['application' => $application]);
+    fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->delete(action([ApplicationController::class, 'destroy'], [$this->environment, $application]), ['confirmation' => $application])
+        ->assertRedirect();
+
+    expect(array_column(ApplicationTask::sole()->steps, 'step'))->toBe($steps);
+})->with([
+    'an application' => ['immich', ['unroute', 'remove']],
+    'the proxy' => ['pods-proxy', ['remove']],
+]);
+
+it('does not remove an application Pods is installing or removing already', function () {
+    $lpod = fakeLpod();
+    ApplicationTask::factory()->for($this->environment)->create(['application' => 'immich', 'status' => ApplicationTaskStatus::Running]);
+
+    $this->actingAs($this->owner)
+        ->delete(action([ApplicationController::class, 'destroy'], [$this->environment, 'immich']), ['confirmation' => 'immich'])
+        ->assertSessionHasErrors(['confirmation' => 'Pods is installing or removing immich already.']);
+
+    $lpod->assertNothingRan();
+    Bus::assertNotDispatched(RemoveApplication::class);
+});
+
+it('fails a removal the worker gave up on, and tells the user', function () {
+    $task = ApplicationTask::factory()->for($this->environment)->removal()->create(['application' => 'immich']);
+    $task->advanceTo(TaskStep::Remove);
+
+    (new RemoveApplication($task))->failed(null);
+
+    expect($task->refresh())
+        ->status->toBe(ApplicationTaskStatus::Failed)
+        ->error->toBe('The removal stopped before it finished.');
+
+    Notification::assertSentTo($task->user, ApplicationTaskFinished::class);
+});

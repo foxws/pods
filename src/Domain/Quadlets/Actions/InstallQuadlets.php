@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Domain\Quadlets\Actions;
 
+use Closure;
 use Domain\Applications\Actions\TrackInstallation;
+use Domain\Applications\Enums\TaskStep;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\Support\UnitFile;
 use Integrations\Lpod\LpodClient;
+use SensitiveParameter;
 
 class InstallQuadlets
 {
@@ -30,6 +33,7 @@ class InstallQuadlets
      * @param  array{repository: string, reference: string, path: string, commit: ?string, manifest: ?string, manifest_path: ?string}|null  $source
      * @param  bool  $edit  whether these are edited files of the installed application, which keeps its other files
      * @param  list<array{name: string, content: string}>  $dropIns  local drop-ins to write before the units first start, such as a bind volume's folder
+     * @param  (Closure(TaskStep): void)|null  $progress  told of each step as it begins, for an install in the background
      */
     public function __invoke(
         Environment $environment,
@@ -41,17 +45,26 @@ class InstallQuadlets
         ?array $source = null,
         bool $edit = false,
         array $dropIns = [],
+        ?Closure $progress = null,
     ): void {
-        foreach ($secrets as $secret) {
-            $this->lpod->createSecret($environment, $secret['name'], $secret['driver'], $secret['value']);
-        }
+        $this->createSecrets($environment, $secrets);
 
         $writes = [...UnitFile::dropIns($files), ...$dropIns];
 
+        $progress?->__invoke(TaskStep::Files);
+
         $this->lpod->installQuadlets($environment, $application, UnitFile::withoutDropIns($files), start: $start && $writes === [], replace: $replace);
+
+        if ($writes !== []) {
+            $progress?->__invoke(TaskStep::DropIns);
+        }
 
         foreach ($writes as $dropIn) {
             $this->lpod->writeFile($environment, $application, $dropIn['name'], $dropIn['content']);
+        }
+
+        if ($start) {
+            $progress?->__invoke(TaskStep::Start);
         }
 
         if ($start && $writes !== []) {
@@ -65,5 +78,18 @@ class InstallQuadlets
         }
 
         ($this->trackInstallation)($environment, $application, $files, $source);
+    }
+
+    /**
+     * Creates the secrets on the host, before the files that need them are installed. An install
+     * in the background does this in the request, so the values never go in the queue.
+     *
+     * @param  list<array{name: string, driver: string, value: string}>  $secrets
+     */
+    public function createSecrets(Environment $environment, #[SensitiveParameter] array $secrets): void
+    {
+        foreach ($secrets as $secret) {
+            $this->lpod->createSecret($environment, $secret['name'], $secret['driver'], $secret['value']);
+        }
     }
 }

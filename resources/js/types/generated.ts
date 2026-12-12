@@ -34,6 +34,21 @@ export type ApplicationRoutesData = {
   routes: RouteSuggestionData[]
   reachable: ReachableUpstreamData[]
 }
+export type ApplicationTaskData = {
+  id: string
+  application: string
+  kind: ApplicationTaskKind
+  title: string
+  summary: string | null
+  url: string
+  status: ApplicationTaskStatus
+  steps: TaskStepData[]
+  error: string | null
+  created_at: string
+  finished_at: string | null
+}
+export type ApplicationTaskKind = 'install' | 'remove'
+export type ApplicationTaskStatus = 'pending' | 'running' | 'completed' | 'failed'
 export type ApplicationUpdateData = {
   application: string
   tag: string
@@ -560,6 +575,14 @@ export type SuspendSuggestionData = {
   from_manifest: boolean
   visits: string | null
 }
+export type TaskStep = 'files' | 'drop-ins' | 'start' | 'timers' | 'routes' | 'unroute' | 'remove'
+export type TaskStepData = {
+  step: TaskStep
+  label: string
+  status: TaskStepStatus
+  message: string | null
+}
+export type TaskStepStatus = 'pending' | 'running' | 'done' | 'warning' | 'failed'
 export type TimerData = {
   name: string
   unit: string
