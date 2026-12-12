@@ -333,3 +333,63 @@ it('still removes the application when the proxy cannot take its routes off, and
         ->and($task->steps[0]['message'])->toContain('Remove pods-proxy.container.d/pods-routes-immich.conf')
         ->and($this->environment->applicationRoutes()->count())->toBe(0);
 });
+
+/**
+ * Has caddy validate in the proxy's container refuse its Caddyfile with the error.
+ */
+function failProxyValidation(FakeHostRunner $lpod, string $error): FakeHostRunner
+{
+    return $lpod->respond('container systemd-pods-proxy exec --json -- caddy validate *', json_encode([
+        'contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => $error,
+    ]));
+}
+
+it('checks the proxy\'s Caddyfile with the new sites before reloading it', function () use ($helloRoutes) {
+    $lpod = fakeLpod()->respond('proxy routes --json', proxyWithoutLpodRoutes());
+
+    saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
+
+    $validate = ranAt($lpod, fn (array $arguments): bool => $arguments === ['container', 'systemd-pods-proxy', 'exec', '--json', '--', 'caddy', 'validate', '--config', '/etc/caddy/Caddyfile', '--adapter', 'caddyfile']);
+
+    expect($validate)->toBeGreaterThan(mountWriteAt($lpod, '/etc/caddy/sites/hello.Caddyfile'))
+        ->and(ranAt($lpod, fn (array $arguments): bool => in_array('reload', $arguments, true)))->toBeGreaterThan($validate);
+});
+
+it('puts back the sites the proxy had when Caddy refuses the new ones, and keeps the old routes', function () use ($helloRoutes) {
+    ApplicationRoute::factory()->for($this->environment)->create(['application' => 'hello', 'host' => 'old.home.arpa']);
+    $lpod = failProxyValidation(fakeLpod(), 'Error: adapting config using caddyfile: /etc/caddy/sites/hello.Caddyfile:3: unrecognized directive: sablier')
+        ->respond('proxy routes --json', proxyWithoutLpodRoutes())
+        ->respond('pods-proxy mount read /etc/caddy/sites/hello.Caddyfile --json', json_encode(['contract' => 1, 'file' => [
+            'path' => '/etc/caddy/sites/hello.Caddyfile', 'host' => '/home/blue/.config/pods-proxy/sites/hello.Caddyfile', 'content' => "old.home.arpa {\n}\n",
+        ]]))
+        ->respond('pods-proxy mount read /etc/caddy/sites/hello.caddy --json', json_encode(['contract' => 1, 'file' => null]));
+
+    saveHelloRoutes($this, $helloRoutes)
+        ->assertInertiaFlash('type', 'error')
+        ->assertInertiaFlash('description', 'The proxy refused the new routes, so it keeps the ones it had: Error: adapting config using caddyfile: /etc/caddy/sites/hello.Caddyfile:3: unrecognized directive: sablier.');
+
+    expect(siteWrittenFor($lpod, 'hello'))->toBe(['file' => 'hello.Caddyfile', 'content' => "old.home.arpa {\n}\n"])
+        ->and(routesKeptFor($this->environment, 'hello'))->sequence(fn ($route) => $route->host->toBe('old.home.arpa'));
+    $lpod->assertRan(['pods-proxy', 'mount', 'remove', '/etc/caddy/sites/hello.caddy', '--json']);
+    expect(collect($lpod->recorded())->pluck('arguments'))
+        ->not->toContain(['container', 'systemd-pods-proxy', 'exec', '--json', '--', 'caddy', 'reload', '--config', '/etc/caddy/Caddyfile']);
+});
+
+it('removes a site the proxy didn\'t have when Caddy refuses it', function () use ($helloRoutes) {
+    $lpod = failProxyValidation(fakeLpod(), 'Error: unrecognized directive: sablier')
+        ->respond('proxy routes --json', proxyWithoutLpodRoutes())
+        ->respond('pods-proxy mount read * --json', json_encode(['contract' => 1, 'file' => null]));
+
+    saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'error');
+
+    expect(siteWrittenFor($lpod, 'hello'))->toBe(['file' => 'none', 'content' => null]);
+});
+
+it('doesn\'t check the sites of a stopped proxy, which has no container to check them in', function () use ($helloRoutes) {
+    $lpod = fakeLpod()->respond('proxy routes --json', proxyWithoutLpodRoutes(['running' => false]));
+
+    saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
+
+    expect(ranAt($lpod, fn (array $arguments): bool => in_array('validate', $arguments, true)))->toBeFalse()
+        ->and(ranAt($lpod, fn (array $arguments): bool => ($arguments[2] ?? null) === 'read'))->toBeFalse();
+});

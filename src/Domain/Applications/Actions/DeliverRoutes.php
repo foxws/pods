@@ -20,8 +20,13 @@ use Integrations\Lpod\LpodClient;
  * 3. a running proxy whose networks changed restarts, once for all of them;
  * 4. the site file goes into its sites folder (APP mount write, on the host, through the proxy's
  *    read-only /etc/caddy), in the layout of its Caddyfile, and the other layout's file goes;
- * 5. a running proxy reloads once (ReloadProxy, caddy reload in its container), keeping open
+ * 5. a running proxy checks its Caddyfile with the new sites (caddy validate in its container). When
+ *    Caddy refuses them, the sites it had are put back, so its next start doesn't fail on them;
+ * 6. a running proxy reloads once (ReloadProxy, caddy reload in its container), keeping open
  *    connections up. A stopped one reads the files when it starts, so it stays stopped.
+ *
+ * Sites written in another layout, before the Caddyfile changes to it, are checked with that Caddyfile
+ * (ConfigureProxy), since the one the proxy has now doesn't import them.
  *
  * Without a proxy on the host there's nothing to deliver: Pods keeps the routes, and installing the proxy
  * delivers them all.
@@ -63,8 +68,15 @@ class DeliverRoutes
             $this->lpod->restartAndWait($environment, InstallProxy::Application);
         }
 
+        $validate = $proxy->running && ($layout === null || $layout === $proxy->layout);
+        $previous = $validate ? $this->readSites($environment, array_map(strval(...), array_keys($routes))) : [];
+
         foreach ($routes as $application => $applicationRoutes) {
             $this->writeSite($environment, (string) $application, $applicationRoutes, $layout ?? $proxy->layout);
+        }
+
+        if ($validate) {
+            $this->validate($environment, $previous);
         }
 
         if ($reload && $proxy->running) {
@@ -165,6 +177,71 @@ class DeliverRoutes
     }
 
     /**
+     * The site files of the applications, in both layouts, as they are before Pods writes them.
+     *
+     * @param  list<string>  $applications
+     * @return array<string, string|null> each file's content, or null when there's none
+     *
+     * @throws LpodException
+     */
+    protected function readSites(Environment $environment, array $applications): array
+    {
+        $sites = [];
+
+        foreach ($applications as $application) {
+            foreach ($this->siteFiles($application) as $file) {
+                $sites[$file] = $this->lpod->readMountedFile($environment, InstallProxy::Application, $file)?->content;
+            }
+        }
+
+        return $sites;
+    }
+
+    /**
+     * Checks the proxy's Caddyfile with the sites as they are now, and puts back the ones it had when
+     * Caddy refuses it.
+     *
+     * @param  array<string, string|null>  $previous
+     *
+     * @throws LpodException
+     */
+    protected function validate(Environment $environment, array $previous): void
+    {
+        $validation = $this->lpod->exec($environment, InstallProxy::Container, ['caddy', 'validate', '--config', ConfigureProxy::Caddyfile, '--adapter', 'caddyfile'], timeout: 60);
+
+        if ($validation->successful()) {
+            return;
+        }
+
+        foreach ($previous as $file => $content) {
+            if ($content !== null) {
+                $this->lpod->writeMountedFile($environment, InstallProxy::Application, $file, $content);
+            }
+        }
+
+        $missing = array_keys(array_filter($previous, fn (?string $content): bool => $content === null));
+
+        if ($missing !== []) {
+            $this->lpod->removeMountedFiles($environment, InstallProxy::Application, $missing);
+        }
+
+        throw LpodException::sitesInvalid($validation->plainStderr() ?: $validation->plainStdout());
+    }
+
+    /**
+     * The application's site file in each layout.
+     *
+     * @return list<string>
+     */
+    protected function siteFiles(string $application): array
+    {
+        return array_map(
+            fn (string $layout): string => self::SitesFolder.'/'.RenderProxySite::fileName($application, $layout),
+            [RenderProxySite::SitesLayout, RenderProxySite::HandlersLayout],
+        );
+    }
+
+    /**
      * Writes the application's site file, or removes it when it has no routes. The new file is written
      * first, through a file that replaces it, then the other layout's goes, so the routes are never gone.
      *
@@ -174,10 +251,7 @@ class DeliverRoutes
      */
     protected function writeSite(Environment $environment, string $application, array $routes, string $layout): void
     {
-        $files = array_map(
-            fn (string $layout): string => self::SitesFolder.'/'.RenderProxySite::fileName($application, $layout),
-            [RenderProxySite::SitesLayout, RenderProxySite::HandlersLayout],
-        );
+        $files = $this->siteFiles($application);
 
         if ($routes === []) {
             $this->lpod->removeMountedFiles($environment, InstallProxy::Application, $files);
