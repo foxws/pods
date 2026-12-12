@@ -25,19 +25,26 @@ const form = useForm({
 const containers = computed(() => props.suggestion?.containers ?? [])
 
 /**
- * Reka UI refuses a select item with an empty value, so None is null here and an empty string in the form.
+ * The container the idle command runs in. A select shows its placeholder only without a value, so an empty string is undefined here.
  */
-const idleContainerItems = computed(() => [
-  { label: 'None', value: null },
-  ...containers.value.map((name) => ({ label: name, value: name })),
-])
-
 const idleContainer = computed({
-  get: (): string | null => (form.idle_container === '' ? null : form.idle_container),
-  set: (container: string | null) => {
+  get: (): string | undefined => (form.idle_container === '' ? undefined : form.idle_container),
+  set: (container: string | undefined) => {
     form.idle_container = container ?? ''
   },
 })
+
+/**
+ * Typing a command before picking where it runs picks the first container that pauses, usually the queue worker.
+ */
+watch(
+  () => form.idle_command,
+  (command) => {
+    if (command.trim() !== '' && form.idle_container === '' && form.containers.length > 0) {
+      form.idle_container = form.containers[0]
+    }
+  },
+)
 
 watch(open, (isOpen) => {
   if (!isOpen) {
@@ -64,7 +71,7 @@ const liveVisit = useLiveVisit()
 const onSubmit = (close: () => void): void => {
   form
     .transform((data) => {
-      const hasIdleCommand = data.idle_container !== '' && data.idle_command.trim() !== ''
+      const hasIdleCommand = data.idle_command.trim() !== ''
 
       return {
         ...data,
@@ -127,29 +134,33 @@ const onSubmit = (close: () => void): void => {
           />
         </UFormField>
 
-        <UFormField
-          label="Idle command"
-          description="Optional. Runs in a container once it's quiet, and only lets the containers pause when it succeeds, such as php artisan podman:idle."
-          :error="form.errors.idle_container"
-        >
-          <USelect
-            v-model="idleContainer"
-            :items="idleContainerItems"
-            class="w-full font-mono"
-          />
-        </UFormField>
+        <div class="grid gap-4 sm:grid-cols-[1fr_12rem]">
+          <UFormField
+            label="Idle command"
+            description="Optional. Runs once it's quiet, and only lets the containers pause when it succeeds, such as php artisan podman:idle."
+            :error="form.errors.idle_command"
+          >
+            <UInput
+              v-model="form.idle_command"
+              placeholder="php artisan podman:idle"
+              class="w-full font-mono"
+            />
+          </UFormField>
 
-        <UFormField
-          v-if="form.idle_container"
-          label="Command"
-          :error="form.errors.idle_command"
-        >
-          <UInput
-            v-model="form.idle_command"
-            placeholder="php artisan podman:idle"
-            class="w-full font-mono"
-          />
-        </UFormField>
+          <UFormField
+            label="Runs in"
+            description="The container that runs it."
+            :error="form.errors.idle_container"
+          >
+            <USelect
+              v-model="idleContainer"
+              :items="containers"
+              placeholder="Pick a container"
+              :disabled="form.idle_command.trim() === ''"
+              class="w-full font-mono"
+            />
+          </UFormField>
+        </div>
       </div>
     </template>
   </FormModal>
