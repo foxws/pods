@@ -3,9 +3,13 @@
 declare(strict_types=1);
 
 use Domain\Environments\Models\Environment;
+use Illuminate\Broadcasting\Broadcasters\Broadcaster;
+use Illuminate\Broadcasting\BroadcastEvent;
+use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
@@ -55,6 +59,37 @@ uses(TestCase::class, CreatesApplication::class, RefreshDatabase::class)
 function runDispatched(string $job): void
 {
     Bus::dispatched($job)->each(fn (object $dispatched) => app()->call([$dispatched, 'handle']));
+}
+
+/**
+ * Sends broadcasts to a broadcaster that always throws, as an unreachable Reverb would, and lets
+ * them through the faked bus, which they go through, so a test sees whether a failed broadcast
+ * fails what sent it.
+ */
+function broadcastToFailingBroadcaster(): void
+{
+    Broadcast::extend('failing', fn (): Broadcaster => new class extends Broadcaster
+    {
+        public function auth($request): mixed
+        {
+            return null;
+        }
+
+        public function validAuthenticationResponse($request, $result): mixed
+        {
+            return null;
+        }
+
+        public function broadcast(array $channels, $event, array $payload = []): void
+        {
+            throw new BroadcastException('Reverb is down.');
+        }
+    });
+
+    config(['broadcasting.connections.failing' => ['driver' => 'failing'], 'broadcasting.default' => 'failing']);
+    Broadcast::forgetDrivers();
+
+    Bus::getFacadeRoot()->except(BroadcastEvent::class);
 }
 
 /**
