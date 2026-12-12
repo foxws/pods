@@ -31,7 +31,9 @@ HealthStartupCmd=curl -fsS -o /dev/null http://127.0.0.1:8000/up
 HealthStartupInterval=2s
 HealthStartupTimeout=5s
 HealthCmd=curl -fsS -o /dev/null http://127.0.0.1:8000/up
-HealthInterval=1m
+# Every check is a systemd timer run, which leaves lines in the journal, and
+# nothing restarts on a failed one, so a slow check only shows the status.
+HealthInterval=5m
 HealthTimeout=5s
 HealthRetries=3
 
