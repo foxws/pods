@@ -9,11 +9,7 @@ use Domain\Shared\Events\ActivityChanged;
 use Domain\Users\Models\User;
 use Domain\Volumes\Enums\VolumeExportStatus;
 use Domain\Volumes\Models\VolumeExport;
-use Illuminate\Broadcasting\Broadcasters\Broadcaster;
-use Illuminate\Broadcasting\BroadcastEvent;
-use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Support\Facades\Broadcast;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Modules\Web\Notifications\Controllers\NotificationController;
@@ -86,29 +82,7 @@ it('broadcasts on every host\'s channel and on the host\'s own', function () {
 });
 
 it('still saves the task when the broadcaster fails', function () {
-    Broadcast::extend('failing', fn () => new class extends Broadcaster
-    {
-        public function auth($request): mixed
-        {
-            return null;
-        }
-
-        public function validAuthenticationResponse($request, $result): mixed
-        {
-            return null;
-        }
-
-        public function broadcast(array $channels, $event, array $payload = []): void
-        {
-            throw new BroadcastException('Reverb is down.');
-        }
-    });
-
-    config(['broadcasting.connections.failing' => ['driver' => 'failing'], 'broadcasting.default' => 'failing']);
-    Broadcast::forgetDrivers();
-
-    // Every test fakes the bus, which broadcasts go through, so let broadcasts through it.
-    Bus::getFacadeRoot()->except(BroadcastEvent::class);
+    broadcastToFailingBroadcaster();
 
     $task = ApplicationTask::factory()->for($this->environment)->create();
     $task->complete();

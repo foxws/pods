@@ -109,8 +109,8 @@ it('broadcasts once after a write, on the channels of every read it changed', fu
     });
 });
 
-it('still finishes the write when the broadcaster is unreachable', function () {
-    useReverb();
+it('still finishes the write when the broadcaster fails', function () {
+    broadcastToFailingBroadcaster();
     $lpod = fakeLpod();
 
     $this->actingAs($this->owner)

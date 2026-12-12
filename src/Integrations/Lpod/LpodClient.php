@@ -867,7 +867,8 @@ class LpodClient
      * request forgot: a write that runs several lpod commands sends one event, and only the props
      * that show one of those reads reload. Each call replaces the deferred callback, so the last
      * one, with every key, runs. The tab that made the change reloads with its own redirect, so
-     * it's left out, and a broadcaster that can't be reached never fails the write.
+     * it's left out. A broadcaster that can't be reached never fails the write: the event goes out
+     * after the response, and Laravel rescues every deferred callback, so the others still run.
      *
      * @param  list<string>  $keys
      */
@@ -880,7 +881,7 @@ class LpodClient
         $event = new EnvironmentChanged($environment, array_keys($this->changed[$environment->ulid]));
         $event->dontBroadcastToCurrentUser();
 
-        defer(fn () => rescue(fn () => event($event)), "pods.environment-changed.{$environment->ulid}");
+        defer(fn () => event($event), "pods.environment-changed.{$environment->ulid}");
     }
 
     protected function cacheKey(Environment $environment, string $key): string
