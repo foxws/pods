@@ -6,6 +6,7 @@ namespace Modules\Web\Volumes\Controllers;
 
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
+use Domain\Shared\Events\ActivityChanged;
 use Domain\Volumes\DataObjects\VolumeExportData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -39,7 +40,11 @@ class VolumeController implements HasMiddleware
             'volumes' => $this->deferFromHost(fn (): array => $lpod->volumes($environment), live: $this->changesTo($environment, 'volumes')),
             // Slow (lpod walks every file), so in a group of its own, and neither live nor polled.
             'sizes' => $this->deferFromHost(fn (): array => $lpod->volumeSizes($environment), 'sizes'),
-            'exports' => fn (): array => VolumeExportData::collect($environment->volumeExports()->latest('id')->limit(25)->get())->all(),
+            'exports' => Inertia::live(
+                fn (): array => VolumeExportData::collect($environment->volumeExports()->latest('id')->limit(25)->get())->all(),
+                on: ActivityChanged::class,
+                channel: ActivityChanged::environmentChannel($environment),
+            ),
         ]);
     }
 

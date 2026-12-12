@@ -12,6 +12,7 @@ use Domain\Applications\Enums\TaskStep;
 use Domain\Applications\Enums\TaskStepStatus;
 use Domain\Applications\QueryBuilders\ApplicationTaskQueryBuilder;
 use Domain\Environments\Models\Environment;
+use Domain\Shared\Events\ActivityChanged;
 use Domain\Users\Models\User;
 use Foxws\Essentials\Casts\AsDateTime;
 use Foxws\Essentials\Concerns\HasUlid;
@@ -83,6 +84,11 @@ class ApplicationTask extends Model
             'created_at' => AsDateTime::class,
             'updated_at' => AsDateTime::class,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(ActivityChanged::broadcastFor(...));
     }
 
     protected static function newFactory(): ApplicationTaskFactory

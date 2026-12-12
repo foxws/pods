@@ -7,6 +7,7 @@ namespace Domain\Volumes\Models;
 use Carbon\CarbonInterface;
 use Database\Factories\VolumeExportFactory;
 use Domain\Environments\Models\Environment;
+use Domain\Shared\Events\ActivityChanged;
 use Domain\Users\Models\User;
 use Domain\Volumes\Enums\VolumeExportStatus;
 use Domain\Volumes\QueryBuilders\VolumeExportQueryBuilder;
@@ -74,6 +75,8 @@ class VolumeExport extends Model
 
     protected static function booted(): void
     {
+        static::saved(ActivityChanged::broadcastFor(...));
+
         static::deleted(function (self $export): void {
             $export->deleteArchive();
         });

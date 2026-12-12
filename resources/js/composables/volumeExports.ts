@@ -1,6 +1,5 @@
 import type { VolumeExportData } from '@/types'
 import { useEchoNotification } from '@laravel/echo-vue'
-import { router, usePage } from '@inertiajs/vue3'
 import { useToast } from '@nuxt/ui/composables'
 import { formatBytes } from '@/utils/format'
 
@@ -12,11 +11,10 @@ type VolumeExportFinished = {
 
 /**
  * Tells the user when one of their volume exports is ready, or why it failed, on whichever page
- * they're on, and refreshes the Volumes page's list of exports.
+ * they're on. The Volumes page's list of exports is a live prop of its own.
  */
 export function useVolumeExportNotifications(userId: string): void {
   const toast = useToast()
-  const page = usePage()
 
   useEchoNotification<VolumeExportFinished>(`users.${userId}`, (notification) => {
     if (notification.type !== 'volume-export.finished') {
@@ -42,10 +40,6 @@ export function useVolumeExportNotifications(userId: string): void {
         color: 'error',
         icon: 'i-lucide-circle-x',
       })
-    }
-
-    if ('exports' in page.props) {
-      router.reload({ only: ['exports'] })
     }
   })
 }
