@@ -1,4 +1,4 @@
-import { useHostPolling } from '@/composables/applications'
+import { useHostPolling, useSlowHostPolling } from '@/composables/applications'
 import { router } from '@inertiajs/vue3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick, reactive, ref, toValue, type MaybeRefOrGetter } from 'vue'
@@ -91,5 +91,51 @@ describe('useHostPolling', () => {
 
     expect(poll?.resume).toHaveBeenCalledOnce()
     expect(toValue(poll?.interval)).toBe(5_000)
+  })
+
+  it('reloads the props the page names at the time, once each', () => {
+    const showsLogs = ref(false)
+    const isBusy = ref(false)
+
+    useHostPolling(() => (showsLogs.value ? ['container', 'logs'] : ['container']), isBusy, ['logs'])
+
+    poll?.reload()
+    expect(router.reload).toHaveBeenLastCalledWith(expect.objectContaining({ only: ['container'] }))
+
+    showsLogs.value = true
+    isBusy.value = true
+    poll?.reload()
+    expect(router.reload).toHaveBeenLastCalledWith(expect.objectContaining({ only: ['container', 'logs'] }))
+  })
+})
+
+describe('useSlowHostPolling', () => {
+  beforeEach(() => {
+    page.props.refresher = 10
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    poll = undefined
+  })
+
+  it('reloads once a minute, or as often as a longer setting says', () => {
+    useSlowHostPolling(['events'])
+
+    expect(toValue(poll?.interval)).toBe(60_000)
+
+    page.props.refresher = 300
+    expect(toValue(poll?.interval)).toBe(300_000)
+  })
+
+  it('stops reloading when the setting is off', async () => {
+    useSlowHostPolling(['events'])
+
+    expect(poll?.resume).toHaveBeenCalledOnce()
+
+    page.props.refresher = 0
+    await nextTick()
+
+    expect(poll?.pause).toHaveBeenCalledOnce()
   })
 })

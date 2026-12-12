@@ -145,9 +145,14 @@ const subtitle = computed(() =>
     .join(' · '),
 )
 
-useHostPolling(['application', 'suspend'], () => !!summary.value && isTransitioning(summary.value.status), ['logs'])
-
 const suspension = computed(() => props.suspend?.data ?? null)
+
+// Suspend only changes outside Pods while it's on, when its timer pauses and resumes containers.
+useHostPolling(
+  () => (suspension.value?.enabled ? ['application', 'suspend'] : ['application']),
+  () => !!summary.value && isTransitioning(summary.value.status),
+  ['logs'],
+)
 
 /**
  * Turning it on needs the file the proxy writes visits to, which Pods can only name once it knows the host user's home.

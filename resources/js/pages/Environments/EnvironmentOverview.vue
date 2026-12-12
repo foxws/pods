@@ -13,7 +13,7 @@ import UnitStatusBadge from '@/components/Applications/UnitStatusBadge.vue'
 import HostError from '@/components/Environments/HostError.vue'
 import AppNavbar from '@/components/Ui/AppNavbar.vue'
 import PageHeading from '@/components/Ui/PageHeading.vue'
-import { useApplicationOperations, useHostPolling } from '@/composables/applications'
+import { useApplicationOperations, useHostPolling, useSlowHostPolling } from '@/composables/applications'
 import { useLpodActions } from '@/composables/lpod'
 import { usePins } from '@/composables/pins'
 import type {
@@ -68,7 +68,8 @@ const list = computed(() => props.applications?.data ?? [])
 
 const isBusy = computed(() => list.value.some((application) => isTransitioning(application.status)))
 
-useHostPolling(['host', 'applications', 'events'], isBusy)
+useHostPolling(['host', 'applications'], isBusy, ['events'])
+useSlowHostPolling(['events'])
 
 const { run } = useApplicationOperations(() => props.environment)
 const { unpin } = usePins(() => props.environment)

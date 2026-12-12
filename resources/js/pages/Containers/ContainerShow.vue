@@ -45,9 +45,14 @@ const summary = computed(() => detail.value?.container ?? null)
 const state = computed(() => (summary.value ? containerState(summary.value) : null))
 const isRunning = computed(() => summary.value?.state === 'running')
 
-useHostPolling(['container', 'logs'], () => !!state.value?.busy)
-
 const tab = ref('overview')
+
+// The logs are only worth reading again while they're shown, or while the container changes state.
+useHostPolling(
+  () => (tab.value === 'logs' ? ['container', 'logs'] : ['container']),
+  () => !!state.value?.busy,
+  ['logs'],
+)
 
 const tabs = computed<TabsItem[]>(() => [
   { label: 'Overview', value: 'overview', icon: 'i-lucide-layout-dashboard' },
