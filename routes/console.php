@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use Domain\Applications\Commands\SyncCommand;
+use Domain\Applications\Models\ApplicationInstall;
 use Domain\Environments\Commands\VerifyCommand;
 use Domain\Volumes\Commands\PruneExportsCommand;
 use Illuminate\Auth\Console\ClearResetsCommand;
 use Illuminate\Cache\Console\PruneStaleTagsCommand;
+use Illuminate\Database\Console\PruneCommand;
 use Illuminate\Support\Facades\Schedule;
 use Laravel\Sanctum\Console\Commands\PruneExpired;
 use Laravel\Telescope\Console\PruneCommand as PruneTelescopeCommand;
@@ -36,5 +38,9 @@ Schedule::command(SyncCommand::class)
     ->dailyAt('01:00');
 
 Schedule::command(PruneExportsCommand::class)
+    ->withoutOverlapping(10)
+    ->dailyAt('01:00');
+
+Schedule::command(PruneCommand::class, ['--model' => [ApplicationInstall::class]])
     ->withoutOverlapping(10)
     ->dailyAt('01:00');

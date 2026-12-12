@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import CardHeader from '@/components/Ui/CardHeader.vue'
+import ApplicationInstallModal from '@/components/Applications/ApplicationInstallModal.vue'
 import { index as containersIndex } from '@/actions/Modules/Web/Containers/Controllers/ContainerController'
 import QuadletCheckStatus from '@/components/Quadlets/QuadletCheckStatus.vue'
 import AppNavbar from '@/components/Ui/AppNavbar.vue'
 import CodeBlock from '@/components/Ui/CodeBlock.vue'
 import PageHeading from '@/components/Ui/PageHeading.vue'
+import { useApplicationInstall } from '@/composables/applicationInstalls'
 import { useQuadletCheck, useQuadletInstall } from '@/composables/quadlets'
 import type {
   ApplicationData,
@@ -216,12 +218,18 @@ const files = computed<QuadletFile[]>(() =>
 
 const { result, checking } = useQuadletCheck(() => props.environment, files)
 const { form, install } = useQuadletInstall(() => props.environment)
+const {
+  install: queuedInstall,
+  follow: followInstall,
+  dismiss: dismissInstall,
+} = useApplicationInstall(() => props.environment)
 
 const submit = (start: boolean): void => {
   form.application = applicationName.value
   form.files = files.value
   form.start = start
-  install()
+  form.background = true
+  install(undefined, followInstall)
 }
 
 const breadcrumb = computed<BreadcrumbItem[]>(() => [
@@ -720,6 +728,12 @@ const fileErrors = computed(() =>
           </div>
         </div>
       </div>
+
+      <ApplicationInstallModal
+        :environment="environment"
+        :install="queuedInstall"
+        @dismiss="dismissInstall"
+      />
     </template>
   </UDashboardPanel>
 </template>

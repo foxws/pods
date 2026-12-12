@@ -5,13 +5,18 @@ declare(strict_types=1);
 namespace Modules\Web\Quadlets\Controllers;
 
 use Domain\Applications\Actions\ApplyManifestTimers;
+use Domain\Applications\Actions\QueueApplicationInstall;
 use Domain\Applications\Actions\SetApplicationRoutes;
+use Domain\Applications\DataObjects\ApplicationInstallData;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\Actions\InstallQuadlets;
+use Domain\Users\Models\User;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
 use Integrations\Lpod\Exceptions\LpodException;
 use Integrations\Lpod\LpodClient;
 use Modules\Web\Applications\Controllers\ApplicationController;
@@ -37,8 +42,14 @@ class QuadletController implements HasMiddleware
         ApplyManifestTimers $applyManifestTimers,
         SetApplicationRoutes $setApplicationRoutes,
         LpodClient $lpod,
+        QueueApplicationInstall $queueApplicationInstall,
+        #[CurrentUser] User $user,
     ): RedirectResponse {
         Gate::authorize('operate', $environment);
+
+        if ($request->boolean('background')) {
+            return $this->queue($request, $environment, $user, $installQuadlets, $queueApplicationInstall);
+        }
 
         $application = $request->string('application')->toString();
         $start = $request->boolean('start', true);
@@ -101,5 +112,44 @@ class QuadletController implements HasMiddleware
         }
 
         return to_action([ApplicationController::class, 'show'], [$environment, $application]);
+    }
+
+    /**
+     * Creates the secrets, which takes a moment and whose values never go in the queue, then
+     * queues the rest of the install. The page shows its steps from the flashed install.
+     */
+    protected function queue(
+        InstallQuadletsRequest $request,
+        Environment $environment,
+        User $user,
+        InstallQuadlets $installQuadlets,
+        QueueApplicationInstall $queueApplicationInstall,
+    ): RedirectResponse {
+        $application = $request->string('application')->toString();
+
+        try {
+            $installQuadlets->createSecrets($environment, $request->secrets());
+        } catch (LpodException $exception) {
+            toast(title: __(':application not installed', ['application' => $application]), description: $exception->getMessage(), type: 'error');
+
+            return back();
+        }
+
+        $install = $queueApplicationInstall(
+            environment: $environment,
+            user: $user,
+            application: $application,
+            files: $request->files(),
+            manifest: $request->manifest(),
+            start: $request->boolean('start', true),
+            replace: $request->boolean('replace'),
+            source: $request->source(),
+            dropIns: $request->dropIns(),
+            routes: $request->routes(),
+        );
+
+        Inertia::flash('install', ApplicationInstallData::fromModel($install)->toArray());
+
+        return back();
     }
 }

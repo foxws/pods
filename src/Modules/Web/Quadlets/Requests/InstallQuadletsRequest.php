@@ -58,6 +58,7 @@ class InstallQuadletsRequest extends QuadletFilesRequest
             'replace' => ['boolean'],
             'edit' => ['boolean'],
             'restart' => ['boolean', 'exclude_unless:edit,true'],
+            'background' => ['boolean', 'prohibited_if_accepted:edit'],
             'source' => ['nullable', 'array', 'prohibited_if_accepted:edit'],
             'source.repository' => FetchQuadletsRequest::repositoryRules('required_with:source'),
             'source.reference' => ['required_with:source', 'string', 'max:255'],
@@ -148,7 +149,26 @@ class InstallQuadletsRequest extends QuadletFilesRequest
                 }
             },
             new HostIsFree($environment, $this->string('application')->toString()),
+            function (Validator $validator) use ($environment): void {
+                if ($validator->errors()->isNotEmpty() || ! $this->boolean('background')) {
+                    return;
+                }
+
+                $application = $this->string('application')->toString();
+
+                if ($environment->applicationInstalls()->of($application)->unfinished()->exists()) {
+                    $validator->errors()->add('application', __(':application is being installed already.', ['application' => $application]));
+                }
+            },
         ];
+    }
+
+    /**
+     * The pods.yml sent with the files, once validation read it.
+     */
+    public function manifest(): ?ManifestData
+    {
+        return $this->manifest;
     }
 
     /**

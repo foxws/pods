@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Domain\Environments\Models;
 
 use Database\Factories\EnvironmentFactory;
+use Domain\Applications\Models\ApplicationInstall;
 use Domain\Applications\Models\ApplicationRoute;
 use Domain\Applications\Models\Installation;
 use Domain\Environments\Collections\EnvironmentCollection;
@@ -100,6 +101,14 @@ class Environment extends Model
     public function applicationRoutes(): HasMany
     {
         return $this->hasMany(ApplicationRoute::class)->chaperone();
+    }
+
+    /**
+     * @return HasMany<ApplicationInstall, $this>
+     */
+    public function applicationInstalls(): HasMany
+    {
+        return $this->hasMany(ApplicationInstall::class)->chaperone();
     }
 
     /**

@@ -24,6 +24,16 @@ export type ApplicationDetailData = {
   secrets: string[]
   items: ContainerData[]
 }
+export type ApplicationInstallData = {
+  id: string
+  application: string
+  status: ApplicationInstallStatus
+  steps: InstallStepData[]
+  error: string | null
+  created_at: string
+  finished_at: string | null
+}
+export type ApplicationInstallStatus = 'pending' | 'running' | 'completed' | 'failed'
 export type ApplicationOperation = 'up' | 'down' | 'force-stop' | 'restart' | 'redeploy'
 export type ApplicationRoutesData = {
   proxy_installed: boolean
@@ -236,6 +246,14 @@ export type ImageData = {
   auto_update: string | null
   update: string | null
 }
+export type InstallStep = 'files' | 'drop-ins' | 'start' | 'timers' | 'routes'
+export type InstallStepData = {
+  step: InstallStep
+  label: string
+  status: InstallStepStatus
+  message: string | null
+}
+export type InstallStepStatus = 'pending' | 'running' | 'done' | 'warning' | 'failed'
 export type InstallationData = {
   repository: string | null
   reference: string | null

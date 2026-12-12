@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import CardHeader from '@/components/Ui/CardHeader.vue'
+import ApplicationInstallModal from '@/components/Applications/ApplicationInstallModal.vue'
 import { index as applicationsIndex } from '@/actions/Modules/Web/Applications/Controllers/ApplicationController'
 import QuadletFetchController from '@/actions/Modules/Web/Quadlets/Controllers/QuadletFetchController'
 import HostError from '@/components/Environments/HostError.vue'
@@ -7,6 +8,7 @@ import QuadletCheckStatus from '@/components/Quadlets/QuadletCheckStatus.vue'
 import QuadletHostAccess from '@/components/Quadlets/QuadletHostAccess.vue'
 import AppNavbar from '@/components/Ui/AppNavbar.vue'
 import PageHeading from '@/components/Ui/PageHeading.vue'
+import { useApplicationInstall } from '@/composables/applicationInstalls'
 import { useNavigation } from '@/composables/navigation'
 import {
   useQuadletCheck,
@@ -377,9 +379,15 @@ const unfilled = computed(() => missing.value.filter((secret) => !values[secret.
 
 const { result, checking } = useQuadletCheck(() => props.environment, files)
 const { form, install } = useQuadletInstall(() => props.environment)
+const {
+  install: queuedInstall,
+  follow: followInstall,
+  dismiss: dismissInstall,
+} = useApplicationInstall(() => props.environment)
 
 const submit = (): void => {
   form.application = application.name
+  form.background = true
   form.files = files.value
   form.start = application.start
   form.replace = application.replace
@@ -410,7 +418,7 @@ const submit = (): void => {
     for (const key of Object.keys(values)) {
       values[key] = ''
     }
-  })
+  }, followInstall)
 }
 
 const counts = computed(() => {
@@ -1217,6 +1225,12 @@ const serverErrors = computed(() =>
           </UCard>
         </div>
       </div>
+
+      <ApplicationInstallModal
+        :environment="environment"
+        :install="queuedInstall"
+        @dismiss="dismissInstall"
+      />
     </template>
   </UDashboardPanel>
 </template>

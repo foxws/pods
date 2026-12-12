@@ -1,4 +1,12 @@
-import type { Locale, QuadletType, SelinuxLabel, UpstreamReach, VolumeMode, VolumeOwnership } from '@/types/generated'
+import type {
+  ApplicationInstallData,
+  Locale,
+  QuadletType,
+  SelinuxLabel,
+  UpstreamReach,
+  VolumeMode,
+  VolumeOwnership,
+} from '@/types/generated'
 import type { SelectItem } from '@nuxt/ui'
 
 export type FlashType = 'success' | 'error' | 'warning' | 'info' | 'primary'
@@ -7,6 +15,8 @@ export type FlashData = {
   readonly title?: string
   readonly description?: string
   readonly type?: FlashType
+  /** An install Pods queued, flashed once so the page can show its steps. */
+  readonly install?: ApplicationInstallData
   /** What a setup step printed, flashed once after it ran. */
   readonly setup?: SetupOutput
 }
@@ -86,6 +96,8 @@ export type { StateData, UserData as User } from '@/types/generated'
 export type {
   ApplicationData,
   ApplicationDetailData,
+  ApplicationInstallData,
+  ApplicationInstallStatus,
   ApplicationOperation,
   ApplicationRoutesData,
   CatalogApplicationData,
@@ -103,6 +115,9 @@ export type {
   HostStatsData,
   HostVolumeData,
   ImageData,
+  InstallStep,
+  InstallStepData,
+  InstallStepStatus,
   InstallationData,
   JournalEntryData,
   LpodVersionData,

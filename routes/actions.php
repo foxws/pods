@@ -7,6 +7,7 @@ use Modules\Web\Applications\Controllers\ApplicationController;
 use Modules\Web\Applications\Controllers\ApplicationDropInController;
 use Modules\Web\Applications\Controllers\ApplicationFolderController;
 use Modules\Web\Applications\Controllers\ApplicationInstallationController;
+use Modules\Web\Applications\Controllers\ApplicationInstallController;
 use Modules\Web\Applications\Controllers\ApplicationOperationController;
 use Modules\Web\Applications\Controllers\ApplicationRoutesController;
 use Modules\Web\Applications\Controllers\ApplicationSetupController;
@@ -69,6 +70,9 @@ Route::prefix('/environments/{environment}')->name('environments.')->group(funct
 
     // Applications
     Route::resource('applications', ApplicationController::class)->only(['destroy']);
+    Route::scopeBindings()->group(function () {
+        Route::apiResource('application-installs', ApplicationInstallController::class)->only(['show'])->parameters(['application-installs' => 'applicationInstall']);
+    });
     Route::singleton('applications.installation', ApplicationInstallationController::class)->only(['update']);
     Route::singleton('applications.suspend', ApplicationSuspendController::class)->destroyable()->only(['update', 'destroy']);
     Route::singleton('applications.source', ApplicationSourceController::class)->only(['update']);

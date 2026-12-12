@@ -1,6 +1,12 @@
 import QuadletCheckController from '@/actions/Modules/Web/Quadlets/Controllers/QuadletCheckController'
 import { store } from '@/actions/Modules/Web/Quadlets/Controllers/QuadletController'
-import type { EnvironmentData, HostProperty, QuadletCheckData, QuadletTypeOption } from '@/types'
+import type {
+  ApplicationInstallData,
+  EnvironmentData,
+  HostProperty,
+  QuadletCheckData,
+  QuadletTypeOption,
+} from '@/types'
 import type { QuadletFile } from '@/utils/quadlet'
 import { useLiveVisit } from '@/composables/hostActions'
 import { useForm, useHttp, usePage } from '@inertiajs/vue3'
@@ -37,7 +43,8 @@ export type InstallSourceInput = {
 }
 
 /**
- * Installs Quadlet files on the host as one application, creating the secrets they need first.
+ * Installs Quadlet files on the host as one application, creating the secrets they need first. With `background`,
+ * Pods creates the secrets and queues the rest, and hands the install to `onQueued` to follow.
  */
 export function useQuadletInstall(environment: MaybeRefOrGetter<EnvironmentData>) {
   const form = useForm<{
@@ -50,6 +57,7 @@ export function useQuadletInstall(environment: MaybeRefOrGetter<EnvironmentData>
     source: InstallSourceInput | null
     edit: boolean
     restart: boolean
+    background: boolean
     routes: RouteInput[]
     volumes: VolumeInput[]
   }>({
@@ -62,15 +70,21 @@ export function useQuadletInstall(environment: MaybeRefOrGetter<EnvironmentData>
     source: null,
     edit: false,
     restart: false,
+    background: false,
     routes: [],
     volumes: [],
   })
 
   const liveVisit = useLiveVisit()
 
-  const install = (onSuccess?: () => void): void => {
+  const install = (onSuccess?: () => void, onQueued?: (install: ApplicationInstallData) => void): void => {
     form.post(store.url(toValue(environment).id), {
       ...liveVisit(),
+      onFlash: ({ install }) => {
+        if (install) {
+          onQueued?.(install)
+        }
+      },
       onSuccess: () => onSuccess?.(),
       onFinish: () => {
         form.secrets = form.secrets.map((secret) => ({ ...secret, value: '' }))
