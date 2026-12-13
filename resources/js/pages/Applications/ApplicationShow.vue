@@ -536,7 +536,7 @@ const onRemovalDismissed = (): void => {
             :sleep="sleep"
             :sleeping="isSleeping"
           />
-          <UCard v-else>
+          <UCard>
             <template #header>
               <CardHeader
                 title="Suspend"

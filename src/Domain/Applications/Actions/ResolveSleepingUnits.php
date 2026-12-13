@@ -30,15 +30,9 @@ class ResolveSleepingUnits
      */
     public function __invoke(Environment $environment, string $application, array $files): array
     {
-        $files = array_map(
-            fn (QuadletFileData|array $file): array => $file instanceof QuadletFileData ? ['name' => $file->name, 'content' => $file->content] : $file,
-            $files,
-        );
+        $files = self::normalize($files);
 
-        $quadlets = array_values(array_filter(
-            array_column($files, 'name'),
-            fn (string $name): bool => ! str_contains($name, '/') && str_ends_with($name, '.container') && self::enabled($files, $name),
-        ));
+        $quadlets = array_map(fn (string $name): string => "{$name}.container", self::quadlets($files));
 
         if ($quadlets === []) {
             return [];
@@ -62,6 +56,26 @@ class ResolveSleepingUnits
     }
 
     /**
+     * The application's container Quadlets that opted in to Sablier, by name without .container, as
+     * suspend names its containers too.
+     *
+     * @param  list<QuadletFileData|array{name: string, content: string}>  $files
+     * @return list<string>
+     */
+    public static function quadlets(array $files): array
+    {
+        $files = self::normalize($files);
+
+        return array_values(array_map(
+            fn (string $name): string => substr($name, 0, -strlen('.container')),
+            array_filter(
+                array_column($files, 'name'),
+                fn (string $name): bool => ! str_contains($name, '/') && str_ends_with($name, '.container') && self::enabled($files, $name),
+            ),
+        ));
+    }
+
+    /**
      * Whether a drop-in's content opts its Quadlet in to Sablier, as systemd reads a boolean.
      */
     public static function optsIn(string $content): bool
@@ -75,6 +89,18 @@ class ResolveSleepingUnits
     protected static function enabled(array $files, string $quadlet): bool
     {
         return self::isTrue(UnitFile::effectiveValue($files, $quadlet, 'X-Sablier', 'Enable'));
+    }
+
+    /**
+     * @param  list<QuadletFileData|array{name: string, content: string}>  $files
+     * @return list<array{name: string, content: string}>
+     */
+    protected static function normalize(array $files): array
+    {
+        return array_map(
+            fn (QuadletFileData|array $file): array => $file instanceof QuadletFileData ? ['name' => $file->name, 'content' => $file->content] : $file,
+            $files,
+        );
     }
 
     protected static function isTrue(?string $value): bool

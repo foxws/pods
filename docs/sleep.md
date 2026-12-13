@@ -13,7 +13,7 @@ tags:
 
 [Suspend](suspend.md) pauses an application's background work and keeps its website running. For an application you rarely use, you can go further and stop all of it, website included, while nobody visits. [Sablier](https://sablierapp.dev) starts it again on the first visit. That visitor waits on a page for a few seconds while it starts, and everyone after that gets it right away, until it has been quiet for half an hour.
 
-An application either sleeps or suspends, never both: they would fight over its containers. Sleeping needs the [proxy](proxy.md), since a visit only wakes the application through one of its routes. It works on rootless hosts. Rootful hosts come later.
+Sleep and suspend work together, on different containers: an application's website can sleep with Sablier while suspend stops its queue worker, and a visit wakes both. A container is never in both, since they would fight over it. Sleeping needs the [proxy](proxy.md), since a visit only wakes the application through one of its routes. It works on rootless hosts. Rootful hosts come later.
 
 ## Setting it up
 
@@ -54,9 +54,9 @@ Routes that stay the same aren't written again, and the proxy isn't reloaded for
 
 ## What you see
 
-While the application is stopped and a Sablier runs, its page shows it as **Sleeping**, and a **Sleep** card with its units takes the place of the Suspend card. The Applications list and the overview show it as Sleeping too, from the routes Pods last gave the proxy, and count it with the stopped ones. **Stop** is greyed out for it, since it's stopped already. A visit wakes it, and **Start** starts it as for any application.
+While the application is stopped and a Sablier runs, its page shows it as **Sleeping**, and a **Sleep** card lists its units, next to the Suspend card. The Applications list and the overview show it as Sleeping too, from the routes Pods last gave the proxy, and count it with the stopped ones. **Stop** is greyed out for it, since it's stopped already. A visit wakes it, and **Start** starts it as for any application.
 
-Pods refuses to turn on suspend for an application that sleeps, and refuses the Sleep with Sablier drop-in while suspend is on. To go back, remove the drop-in on the Quadlet files tab, then turn on suspend if you like.
+Pods refuses suspend settings that pick a container that sleeps, and refuses the Sleep with Sablier drop-in for a container that suspend stops, naming the container. To stop sleeping, remove the drop-in on the Quadlet files tab.
 
 ## When it doesn't wake
 
@@ -64,6 +64,15 @@ Pods refuses to turn on suspend for an application that sleeps, and refuses the 
 - **The Sleep card says Sablier isn't running.** Start Sablier from Pods. The routes follow once it runs.
 - **The routes go straight to the containers.** The proxy may run an image without the plugin: a custom image in its settings, or an old local copy of Pods' image. Check with `podman exec systemd-pods-proxy caddy list-modules | grep sablier` on the host.
 - **Saving the drop-in shows a warning about the proxy.** Caddy refused the new routes, so the proxy keeps the ones it had. The warning has Caddy's message.
+
+## Pods itself
+
+Pods can sleep too, but it isn't recommended. A sleeping Pods makes you wait on the first visit after half an hour, and it can't wake while the proxy or Sablier is broken, which is when you'd want it most. Only its routes through the proxy wake it, never `127.0.0.1:9393` or an SSH tunnel, and `pods-update` needs it running. Lighter ways to save its memory come first:
+
+1. **Suspend its queue worker.** Pods' own `pods.yml` suggests suspend for `pods-queue`, with `podman:idle` as the idle command, so it never stops while a volume export waits or runs. Suspend stops the container, so this frees its memory, and Pods' page stays instant. See [Pausing background work](suspend.md).
+2. **Stop Pods** while you don't need it, with `lpod pods down`, and start it with `lpod pods up` (see [Keep it running, stop it, or remove it](installation.md#keep-it-running-stop-it-or-remove-it)).
+
+If you want it anyway, add the Sleep with Sablier drop-in to `pods.container` and `pods-reverb.container`, and reach Pods through a route of the proxy. Leave `pods-schedule` awake, since it runs Pods' nightly checks, and suspend `pods-queue` as above rather than letting it sleep.
 
 ## Limits
 

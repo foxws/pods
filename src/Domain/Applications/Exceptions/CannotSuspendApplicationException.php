@@ -11,9 +11,12 @@ use RuntimeException;
  */
 class CannotSuspendApplicationException extends RuntimeException
 {
-    public static function sleepsWithSablier(): self
+    /**
+     * @param  list<string>  $containers
+     */
+    public static function sleepsWithSablier(array $containers): self
     {
-        return new self('It sleeps with Sablier, which stops all of it while nobody visits. Remove its [X-Sablier] drop-in first to suspend its background work instead.');
+        return new self(__(':containers sleep with Sablier already, which stops them while nobody visits. Pick other containers, or remove their [X-Sablier] drop-in first.', ['containers' => implode(', ', $containers)]));
     }
 
     public static function homeUnknown(): self
