@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Domain\Applications\Commands;
 
 use Domain\Applications\Actions\ConfigureProxy;
+use Domain\Applications\Actions\DeliverRoutes;
 use Domain\Applications\Actions\MoveOnDemandApplications;
 use Domain\Applications\Actions\SyncInstallation;
 use Domain\Applications\DataObjects\ApplicationData;
@@ -30,16 +31,16 @@ class SyncCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Check the applications Pods installed for files changed or removed outside Pods, forget pins and routes of removed applications, move on-demand applications from Pods 1.x to suspend, and give a proxy from Pods 1.x its drop-in';
+    protected $description = 'Check the applications Pods installed for files changed or removed outside Pods, forget pins and routes of removed applications, move on-demand applications from Pods 1.x to suspend, give a proxy from Pods 1.x its drop-in, and give the proxy the routes again where they changed, such as after Sablier started or stopped';
 
-    public function handle(LpodClient $lpod, SyncInstallation $syncInstallation, MoveOnDemandApplications $moveOnDemandApplications, ConfigureProxy $configureProxy): int
+    public function handle(LpodClient $lpod, SyncInstallation $syncInstallation, MoveOnDemandApplications $moveOnDemandApplications, ConfigureProxy $configureProxy, DeliverRoutes $deliverRoutes): int
     {
-        $failed = $this->environments()->reject(fn (Environment $environment): bool => $this->sync($lpod, $syncInstallation, $moveOnDemandApplications, $configureProxy, $environment));
+        $failed = $this->environments()->reject(fn (Environment $environment): bool => $this->sync($lpod, $syncInstallation, $moveOnDemandApplications, $configureProxy, $deliverRoutes, $environment));
 
         return $failed->isEmpty() ? self::SUCCESS : self::FAILURE;
     }
 
-    protected function sync(LpodClient $lpod, SyncInstallation $syncInstallation, MoveOnDemandApplications $moveOnDemandApplications, ConfigureProxy $configureProxy, Environment $environment): bool
+    protected function sync(LpodClient $lpod, SyncInstallation $syncInstallation, MoveOnDemandApplications $moveOnDemandApplications, ConfigureProxy $configureProxy, DeliverRoutes $deliverRoutes, Environment $environment): bool
     {
         try {
             if ($configureProxy->ensureDropIn($environment)) {
@@ -63,6 +64,10 @@ class SyncCommand extends Command
             if ($unrouted > 0) {
                 info("{$environment->name}: {$unrouted} routes of removed applications forgotten.");
             }
+
+            // Sites that are already right are left alone, so this only changes routes whose Sablier started
+            // or stopped outside Pods, or that were changed by hand.
+            $deliverRoutes->all($environment);
 
             $checked = 0;
 

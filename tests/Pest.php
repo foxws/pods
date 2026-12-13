@@ -273,3 +273,13 @@ function proxyFilesFromPods1(): string
         'pods-proxy.container' => "[Container]\nImage=docker.io/library/caddy:2\n",
     ]);
 }
+
+/**
+ * What "lpod proxy routes --json" says about the proxy, with no routes of lpod's own.
+ *
+ * @param  array<string, mixed>  $proxy
+ */
+function proxyWithoutLpodRoutes(array $proxy = []): string
+{
+    return json_encode(['contract' => 1, 'proxy' => ['installed' => true, 'running' => true, 'layout' => 'sites', 'domain' => null, ...$proxy], 'routes' => []]);
+}

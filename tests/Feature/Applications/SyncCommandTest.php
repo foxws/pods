@@ -333,3 +333,13 @@ it('keeps a custom proxy image on sync', function () {
         ->not->toContain(['pods-proxy', 'files', 'write', RenderProxyDropIn::Name, '--stdin', '--json'])
         ->not->toContain(['pods-proxy', 'restart', '--json']);
 });
+
+it('gives the proxy the routes again, such as after Sablier started or stopped outside Pods', function () {
+    $this->environment->update(['routes_imported_at' => now()]);
+    ApplicationRoute::factory()->for($this->environment)->create(['application' => 'immich']);
+    $lpod = fakeLpod()->respond('proxy routes --json', proxyWithoutLpodRoutes());
+
+    $this->artisan('pods:sync')->assertSuccessful();
+
+    expect(siteWrittenFor($lpod, 'immich')['file'])->toBe('immich.Caddyfile');
+});

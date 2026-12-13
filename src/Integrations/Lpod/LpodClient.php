@@ -159,6 +159,15 @@ class LpodClient
     }
 
     /**
+     * Forgets what Pods read about the application's units and containers, so the next read sees what
+     * systemd did since, such as a job waiting for a start or stop it queued.
+     */
+    public function unitsChanged(Environment $environment, string $application): void
+    {
+        $this->forget($environment, 'apps', "apps.{$application}", 'containers', 'pods');
+    }
+
+    /**
      * Forgets what Pods read about the proxy, after Pods changed its settings on the host, so open
      * pages read it again.
      */
