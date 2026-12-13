@@ -8,9 +8,7 @@ use Domain\Applications\DataObjects\ProxyRoutesData;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Applications\DataObjects\RouteData;
 use Domain\Applications\DataObjects\SablierData;
-use Domain\Containers\DataObjects\HostContainerData;
 use Domain\Environments\Models\Environment;
-use Domain\Quadlets\Support\UnitFile;
 use Integrations\Lpod\Exceptions\LpodException;
 use Integrations\Lpod\LpodClient;
 
@@ -43,6 +41,7 @@ class DeliverRoutes
         protected RenderProxySite $renderProxySite,
         protected ReloadProxy $reloadProxy,
         protected FindSablier $findSablier,
+        protected ResolveSleepingUnits $resolveSleepingUnits,
     ) {}
 
     /**
@@ -67,7 +66,7 @@ class DeliverRoutes
 
         foreach ($routes as $application => $applicationRoutes) {
             $files[$application] = $applicationRoutes === [] ? [] : $this->filesOf($environment, (string) $application);
-            $units[$application] = $this->sleepingUnits($environment, (string) $application, $files[$application]);
+            $units[$application] = ($this->resolveSleepingUnits)($environment, (string) $application, $files[$application]);
         }
 
         $sablier = array_filter($units) !== [] ? ($this->findSablier)($environment, $proxy, $withoutSablierOf) : null;
@@ -234,45 +233,6 @@ class DeliverRoutes
             fn (QuadletFileData $file): array => ['name' => $file->name, 'content' => $file->content],
             $this->lpod->files($environment, $application),
         );
-    }
-
-    /**
-     * The units of the application's containers that opted in to Sablier, with [X-Sablier] Enable=true
-     * in their Quadlet or any of its drop-ins, whoever wrote them. Each is the unit its running container
-     * reports, or else the one Quadlet generates: ServiceName=, or the Quadlet's name.
-     *
-     * @param  list<array{name: string, content: string}>  $files
-     * @return list<string>
-     *
-     * @throws LpodException
-     */
-    protected function sleepingUnits(Environment $environment, string $application, array $files): array
-    {
-        $quadlets = array_values(array_filter(
-            array_column($files, 'name'),
-            fn (string $name): bool => ! str_contains($name, '/') && str_ends_with($name, '.container')
-                && in_array(strtolower((string) UnitFile::effectiveValue($files, $name, 'X-Sablier', 'Enable')), ['true', 'yes', 'on', '1'], true),
-        ));
-
-        if ($quadlets === []) {
-            return [];
-        }
-
-        $containers = array_filter(
-            $this->lpod->containers($environment),
-            fn (HostContainerData $container): bool => $container->application === $application && $container->unit !== null,
-        );
-
-        $units = array_map(function (string $quadlet) use ($files, $containers): string {
-            $running = array_find($containers, fn (HostContainerData $container): bool => $container->quadlet === $quadlet);
-            $service = UnitFile::effectiveValue($files, $quadlet, 'Container', 'ServiceName') ?: substr($quadlet, 0, -strlen('.container'));
-
-            return $running->unit ?? (str_ends_with($service, '.service') ? $service : "{$service}.service");
-        }, $quadlets);
-
-        sort($units);
-
-        return array_values(array_unique($units));
     }
 
     /**

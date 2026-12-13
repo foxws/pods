@@ -42,14 +42,7 @@ class FindSablier
      */
     public function __invoke(Environment $environment, ProxyRoutesData $proxy, ?string $without = null): ?SablierData
     {
-        $container = array_find(
-            $this->lpod->containers($environment),
-            fn (HostContainerData $container): bool => $container->state === 'running'
-                && $container->application !== null
-                && $container->application !== $without
-                && $container->quadlet !== null
-                && preg_match(self::ImagePattern, (string) $container->image) === 1,
-        );
+        $container = $this->container($environment, $without);
 
         if ($container === null || ! $this->proxyHasPlugin($environment, $proxy)) {
             return null;
@@ -67,6 +60,23 @@ class FindSablier
         }
 
         return new SablierData(url: "http://{$container->name}:".SablierData::Port, network: $network);
+    }
+
+    /**
+     * Sablier's running container from a Quadlet, but for one of the application about to be removed.
+     *
+     * @throws LpodException
+     */
+    public function container(Environment $environment, ?string $without = null): ?HostContainerData
+    {
+        return array_find(
+            $this->lpod->containers($environment),
+            fn (HostContainerData $container): bool => $container->state === 'running'
+                && $container->application !== null
+                && $container->application !== $without
+                && $container->quadlet !== null
+                && preg_match(self::ImagePattern, (string) $container->image) === 1,
+        );
     }
 
     /**

@@ -6,7 +6,9 @@ namespace Modules\Web\Applications\Controllers;
 
 use Domain\Applications\Actions\DeliverRoutes;
 use Domain\Applications\Actions\RemoveDropIn;
+use Domain\Applications\Actions\ResolveSleepingUnits;
 use Domain\Applications\Actions\WriteDropIn;
+use Domain\Applications\Exceptions\CannotSleepApplicationException;
 use Domain\Environments\Models\Environment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -31,16 +33,28 @@ class ApplicationDropInController implements HasMiddleware
     }
 
     /**
-     * Adds or replaces a drop-in, and restarts the application when asked, so it applies.
+     * Adds or replaces a drop-in, and restarts the application when asked, so it applies. One that opts
+     * the application in to Sablier is refused while suspend is on.
      */
     public function update(WriteDropInRequest $request, Environment $environment, string $application, WriteDropIn $writeDropIn, DeliverRoutes $deliverRoutes, LpodClient $lpod): RedirectResponse
     {
         Gate::authorize('operate', $environment);
 
         $name = $request->string('name')->toString();
+        $content = $request->string('content')->toString();
+
+        try {
+            if (ResolveSleepingUnits::optsIn($content) && $lpod->suspend($environment, $application)->enabled) {
+                throw CannotSleepApplicationException::suspended();
+            }
+        } catch (CannotSleepApplicationException|LpodException $exception) {
+            toast(title: __(':name not saved', ['name' => $name]), description: $exception->getMessage(), type: 'error');
+
+            return back();
+        }
 
         $written = $this->toHost(
-            fn () => $writeDropIn($environment, $application, $name, $request->string('content')->toString()),
+            fn () => $writeDropIn($environment, $application, $name, $content),
             success: __(':name saved', ['name' => $name]),
             description: __(':application picks it up when it restarts.', ['application' => $application]),
             failure: __(':name not saved', ['name' => $name]),

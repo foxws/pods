@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Modules\Web\Applications\Props;
 
+use Domain\Applications\Actions\FindSablier;
 use Domain\Applications\Actions\ImportRoutes;
 use Domain\Applications\Actions\ListApplicationUpdates;
 use Domain\Applications\Actions\ListReachableUpstreams;
+use Domain\Applications\Actions\ResolveSleepingUnits;
 use Domain\Applications\Actions\ResolveVisitsFile;
 use Domain\Applications\Actions\SuggestRoutes;
 use Domain\Applications\Actions\SuggestSuspendSettings;
 use Domain\Applications\Actions\SyncInstallation;
+use Domain\Applications\DataObjects\ApplicationSleepData;
 use Domain\Applications\DataObjects\InstallationData;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Applications\DataObjects\ReachableUpstreamData;
@@ -58,6 +61,8 @@ class ApplicationShowProps implements ProvidesInertiaProperties
         protected SuggestRoutes $suggestRoutes,
         protected ListReachableUpstreams $listReachableUpstreams,
         protected ImportRoutes $importRoutes,
+        protected ResolveSleepingUnits $resolveSleepingUnits,
+        protected FindSablier $findSablier,
     ) {}
 
     public function for(Environment $environment, string $application): self
@@ -87,6 +92,7 @@ class ApplicationShowProps implements ProvidesInertiaProperties
                 ($this->resolveVisitsFile)($this->environment, $this->application),
             ), 'details'),
             'files' => $this->deferFromHost(fn (): array => $this->files(), 'details', live: $this->changesTo($this->environment, $this->key())),
+            'sleep' => $this->deferFromHost(fn (): ApplicationSleepData => $this->sleep(), 'details', live: $this->changesTo($this->environment, $this->key(), 'containers')),
             'installation' => $this->deferFromHost(fn (): ?InstallationData => $this->installationData(), 'details', live: $this->changesTo($this->environment, $this->key())),
             'routes' => $this->deferFromHost(fn () => ($this->suggestRoutes)(
                 $this->application,
@@ -123,6 +129,19 @@ class ApplicationShowProps implements ProvidesInertiaProperties
         $pin = $user->pins()->ofType(PinType::Application)->on($this->environment)->firstWhere('name', $this->application);
 
         return $pin !== null ? PinData::fromModel($pin) : null;
+    }
+
+    /**
+     * Whether the application sleeps with Sablier, from the files it read for the details.
+     */
+    protected function sleep(): ApplicationSleepData
+    {
+        $units = ($this->resolveSleepingUnits)($this->environment, $this->application, $this->files());
+
+        return new ApplicationSleepData(
+            units: $units,
+            sablier: $units !== [] && $this->findSablier->container($this->environment) !== null,
+        );
     }
 
     /**

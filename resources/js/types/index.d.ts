@@ -99,6 +99,7 @@ export type {
   ActivityData,
   ApplicationData,
   ApplicationDetailData,
+  ApplicationSleepData,
   ApplicationTaskData,
   ApplicationTaskKind,
   ApplicationTaskStatus,
