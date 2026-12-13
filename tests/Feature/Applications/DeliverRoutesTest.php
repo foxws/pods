@@ -20,16 +20,6 @@ beforeEach(function () {
 });
 
 /**
- * What "lpod proxy routes --json" says about the proxy, with no routes of lpod's own.
- *
- * @param  array<string, mixed>  $proxy
- */
-function proxyWithoutLpodRoutes(array $proxy = []): string
-{
-    return json_encode(['contract' => 1, 'proxy' => ['installed' => true, 'running' => true, 'layout' => 'sites', 'domain' => null, ...$proxy], 'routes' => []]);
-}
-
-/**
  * The Quadlet files of an application with a network, as "lpod APP files --json" prints them.
  */
 function filesWithNetwork(string $application): string

@@ -43,7 +43,7 @@ const data = computed(() => props.sleep?.data ?? null)
         variant="subtle"
         icon="i-lucide-triangle-alert"
         title="Sablier isn't running on this host"
-        description="Its routes go straight to its containers until Sablier runs. Start it, then save its drop-in again, so the proxy sends them through Sablier."
+        description="Its routes go straight to its containers until Sablier runs. Start it from Pods, and the proxy sends them through Sablier once it runs."
       />
       <p
         v-else
