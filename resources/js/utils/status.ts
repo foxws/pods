@@ -13,6 +13,7 @@ const statuses: Record<UnitStatus, StatusMeta> = {
   reloading: { color: 'info', icon: 'i-lucide-loader-circle' },
   failed: { color: 'error', icon: 'i-lucide-circle-x' },
   inactive: { color: 'neutral', icon: 'i-lucide-circle-stop' },
+  sleeping: { color: 'info', icon: 'i-lucide-moon' },
   unknown: { color: 'warning', icon: 'i-lucide-circle-help' },
 }
 
@@ -22,4 +23,11 @@ export function statusMeta(status: UnitStatus): StatusMeta {
 
 export function isTransitioning(status: UnitStatus): boolean {
   return status === 'activating' || status === 'deactivating' || status === 'reloading'
+}
+
+/**
+ * Whether an application isn't running on purpose: stopped, or asleep until Sablier starts it on a visit.
+ */
+export function isStopped(status: UnitStatus): boolean {
+  return status === 'inactive' || status === 'sleeping'
 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Domain\Applications\Models\ApplicationRoute;
 use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
@@ -156,3 +157,57 @@ it('forbids users who are not the owner to change drop-ins', function () {
 
     $lpod->assertNothingRan();
 });
+
+it('gives the proxy the application\'s routes again after a drop-in changes, which can opt it in to Sablier', function (string $method, string $action, array $data) {
+    ApplicationRoute::factory()->for($this->environment)->create(['application' => 'immich']);
+    $lpod = fakeLpod()->respond('immich suspend status --json', suspendOff());
+
+    $this->actingAs($this->owner)
+        ->{$method}(action([ApplicationDropInController::class, $action], [$this->environment, 'immich']), [
+            'name' => 'immich-server.container.d/sleep.local.conf',
+            ...$data,
+        ])
+        ->assertInertiaFlash('type', 'success');
+
+    expect(siteWrittenFor($lpod, 'immich')['file'])->toBe('immich.Caddyfile');
+})->with([
+    'save' => ['put', 'update', ['content' => "[X-Sablier]\nEnable=true\n"]],
+    'remove' => ['delete', 'destroy', []],
+]);
+
+it('leaves the proxy alone after a drop-in changes for an application without routes', function () {
+    $lpod = fakeLpod()->respond('immich suspend status --json', suspendOff());
+
+    $this->actingAs($this->owner)
+        ->put(action([ApplicationDropInController::class, 'update'], [$this->environment, 'immich']), [
+            'name' => 'immich-server.container.d/sleep.local.conf',
+            'content' => "[X-Sablier]\nEnable=true\n",
+        ])
+        ->assertInertiaFlash('type', 'success');
+
+    expect(collect($lpod->recorded())->pluck('arguments'))->not->toContain(['proxy', 'routes', '--json']);
+});
+
+it('keeps a saved drop-in, and says so, when the proxy refuses the routes again', function () {
+    ApplicationRoute::factory()->for($this->environment)->create(['application' => 'immich']);
+    fakeLpod()->respond('immich suspend status --json', suspendOff())->respond('container systemd-pods-proxy exec --json -- caddy validate *', json_encode([
+        'contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => 'Error: unrecognized directive: sablier',
+    ]));
+
+    $this->actingAs($this->owner)
+        ->put(action([ApplicationDropInController::class, 'update'], [$this->environment, 'immich']), [
+            'name' => 'immich-server.container.d/sleep.local.conf',
+            'content' => "[X-Sablier]\nEnable=true\n",
+        ])
+        ->assertInertiaFlash('type', 'warning')
+        ->assertInertiaFlash('title', 'immich-server.container.d/sleep.local.conf changed, but the proxy kept immich\'s old routes')
+        ->assertInertiaFlash('description', 'The proxy refused the new routes, so it keeps the ones it had: Error: unrecognized directive: sablier.');
+});
+
+/**
+ * What "lpod APP suspend status --json" says while suspend is off.
+ */
+function suspendOff(): string
+{
+    return json_encode(['contract' => 1, 'suspend' => ['enabled' => false]]);
+}

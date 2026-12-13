@@ -33,7 +33,7 @@ import { formatBytes, formatRelative, formatUptime, percentOf } from '@/utils/fo
 import { describeEvent, eventTime } from '@/utils/events'
 import { totalSize, unusedImages } from '@/utils/images'
 import { pluralize } from '@/utils/application'
-import { isTransitioning } from '@/utils/status'
+import { isStopped, isTransitioning } from '@/utils/status'
 import { Head, Link } from '@inertiajs/vue3'
 import type { ButtonProps } from '@nuxt/ui'
 import { computed } from 'vue'
@@ -104,7 +104,7 @@ const hostLine = computed(() =>
 
 const containerLine = computed(() => {
   const failed = list.value.filter((application) => application.status === 'failed').length
-  const stopped = list.value.filter((application) => application.status === 'inactive').length
+  const stopped = list.value.filter((application) => isStopped(application.status)).length
 
   return [failed ? `${failed} failed` : null, stopped ? `${stopped} stopped` : null].filter(Boolean).join(' · ')
 })

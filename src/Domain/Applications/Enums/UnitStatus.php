@@ -19,6 +19,10 @@ enum UnitStatus: string implements Enumerable
     case Reloading = 'reloading';
     case Failed = 'failed';
     case Stopped = 'inactive';
+    /**
+     * Pods' own, never lpod's: stopped, while Sablier starts it on the next visit.
+     */
+    case Sleeping = 'sleeping';
     case Unknown = 'unknown';
 
     public static function fromLpod(?string $value): self
@@ -35,6 +39,7 @@ enum UnitStatus: string implements Enumerable
             self::Reloading => __('Reloading'),
             self::Failed => __('Failed'),
             self::Stopped => __('Stopped'),
+            self::Sleeping => __('Sleeping'),
             self::Unknown => __('Unknown'),
         };
     }

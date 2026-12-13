@@ -97,6 +97,10 @@ class InstallApplication implements ShouldBeEncrypted, ShouldQueue
             }
         }
 
+        if ($this->start) {
+            DeliverSablierRoutes::dispatch($environment, $application, started: true);
+        }
+
         $task->complete();
 
         $this->notify();

@@ -45,6 +45,10 @@ export type ApplicationRoutesData = {
   routes: RouteSuggestionData[]
   reachable: ReachableUpstreamData[]
 }
+export type ApplicationSleepData = {
+  units: string[]
+  sablier: boolean
+}
 export type ApplicationTaskData = {
   id: string
   application: string
@@ -538,6 +542,10 @@ export type RouteSuggestionData = {
   target: string | null
   from_manifest: boolean
 }
+export type SablierData = {
+  url: string
+  network: string
+}
 export type SearchResultData = {
   group: string
   label: string
@@ -610,7 +618,15 @@ export type TimerData = {
   last_run: string | null
   last_result: string | null
 }
-export type UnitStatus = 'running' | 'activating' | 'deactivating' | 'reloading' | 'failed' | 'inactive' | 'unknown'
+export type UnitStatus =
+  | 'running'
+  | 'activating'
+  | 'deactivating'
+  | 'reloading'
+  | 'failed'
+  | 'inactive'
+  | 'sleeping'
+  | 'unknown'
 export type UpstreamReach = 'network' | 'host' | 'machine' | 'loopback' | 'unknown'
 export type UserData = {
   id: string

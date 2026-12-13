@@ -12,6 +12,8 @@ tags:
 
 An application's website has to answer when someone visits it, but its background work doesn't have to run while nobody does. Turn on **Suspend** on its page, pick the containers that are background work, such as a queue worker or Horizon, and they stop once the application has been quiet for a while. The website, its database and cache keep running, so a visitor never waits for anything to start, and a visit starts what was paused again within seconds.
 
+To stop all of a rarely used application instead, website and all, let it [sleep with Sablier](sleep.md): the first visit then waits on a page while it starts. The two work together on different containers, such as the website sleeping while suspend stops the queue worker, but never on the same one.
+
 This is lpod's suspend, run by systemd's own units, so nothing of Pods' needs to run for it, and it keeps working when Pods itself is off:
 
 | Unit                                           | What it does                                                                                              |

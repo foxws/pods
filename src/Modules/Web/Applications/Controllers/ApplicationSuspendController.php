@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Web\Applications\Controllers;
 
 use Domain\Applications\Actions\ConfigureProxy;
+use Domain\Applications\Actions\ResolveSleepingUnits;
 use Domain\Applications\Actions\ResolveVisitsFile;
 use Domain\Applications\Exceptions\CannotSuspendApplicationException;
 use Domain\Environments\Models\Environment;
@@ -12,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Gate;
+use Integrations\Lpod\Exceptions\LpodException;
 use Integrations\Lpod\LpodClient;
 use Modules\Web\Applications\Requests\UpdateApplicationSuspendRequest;
 use Modules\Web\Environments\Concerns\WritesToHost;
@@ -32,7 +34,13 @@ class ApplicationSuspendController implements HasMiddleware
     {
         try {
             $settings = $request->settings($resolveVisitsFile->orFail($environment, $application));
-        } catch (CannotSuspendApplicationException $exception) {
+
+            $sleeping = array_values(array_intersect($settings->containers, ResolveSleepingUnits::quadlets($lpod->files($environment, $application))));
+
+            if ($sleeping !== []) {
+                throw CannotSuspendApplicationException::sleepsWithSablier($sleeping);
+            }
+        } catch (CannotSuspendApplicationException|LpodException $exception) {
             toast(title: __('Background work not paused'), description: $exception->getMessage(), type: 'error');
 
             return back();
