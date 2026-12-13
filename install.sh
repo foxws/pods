@@ -2,19 +2,19 @@
 # Installs or updates Pods on this host, as rootless Podman Quadlets for the
 # current user:
 #
-#   curl -fsSL https://raw.githubusercontent.com/foxws/pods/v2.7.1/install.sh | bash
+#   curl -fsSL https://github.com/foxws/pods/releases/latest/download/install.sh | bash
 #
 # With a Caddy proxy in front, routing a hostname to Pods:
 #
-#   curl -fsSL https://raw.githubusercontent.com/foxws/pods/v2.7.1/install.sh | bash -s -- --proxy --host pods.example.com
+#   curl -fsSL https://github.com/foxws/pods/releases/latest/download/install.sh | bash -s -- --proxy --host pods.example.com
 #
 # Or only prepare this host for a Pods that runs elsewhere, or as another
 # user (lpod and Pods' SSH key, no Pods):
 #
-#   curl -fsSL https://raw.githubusercontent.com/foxws/pods/v2.7.1/install.sh | bash -s -- --no-pods --authorized-key 'ssh-ed25519 AAAA... pods'
+#   curl -fsSL https://github.com/foxws/pods/releases/latest/download/install.sh | bash -s -- --no-pods --authorized-key 'ssh-ed25519 AAAA... pods'
 #
 # To update, run pods-update, which this installs in ~/.local/bin: it runs
-# the newest release's install.sh, which keeps this install's setup.
+# the newest stable release's install.sh, which keeps this install's setup.
 # "--help" lists every option.
 set -euo pipefail
 
@@ -77,8 +77,8 @@ and --email, for unattended installs.
 Running this again keeps the install's setup: its port, and the proxy with
 its settings and Pods' route as set in Pods. Options given again change the
 port; the proxy's settings are changed in Pods.
-To update, run pods-update (in ~/.local/bin), which runs the newest release's
-install.sh with the options you give it.
+To update, run pods-update (in ~/.local/bin), which runs the newest stable
+release's install.sh with the options you give it.
 
 Pods listens on 127.0.0.1:9393 (or --port) only. Reach it on this machine,
 through an SSH tunnel (ssh -L 9393:127.0.0.1:9393 HOST), or through the
@@ -522,7 +522,7 @@ turn_off_on_demand() {
     fi
 }
 
-# pods-update runs the newest release's install.sh (or PODS_REF's), so an
+# pods-update runs the newest stable release's install.sh (or PODS_REF's), so an
 # update needs no options or version: install.sh keeps the setup it finds.
 # It's written next to the old one and renamed over it: pods-update runs this
 # script, and bash reads it as it goes, so rewriting the file in place would
@@ -532,19 +532,19 @@ install_update_command() {
 
     cat > "${BIN_DIR}/pods-update.new" <<'UPDATE'
 #!/usr/bin/env bash
-# Written by Pods' install.sh. Updates Pods to its newest release (or to
-# PODS_REF), keeping this install's setup. Options go to install.sh, such as
+# Written by Pods' install.sh. Updates Pods to its newest stable release (or
+# to PODS_REF), keeping this install's setup. Options go to install.sh, such as
 # pods-update --port 9494; "pods-update --help" lists them.
 set -euo pipefail
 
 ref="${PODS_REF:-}"
 
 if [ -z "$ref" ]; then
-    ref="$(curl -fsSL 'https://api.github.com/repos/foxws/pods/releases?per_page=1' | sed -n 's/^ *"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)"
+    ref="$(curl -fsSL 'https://api.github.com/repos/foxws/pods/releases/latest' | sed -n 's/^ *"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)"
 fi
 
 if [ -z "$ref" ]; then
-    echo "error: Pods' newest release wasn't found. Name one, e.g. PODS_REF=v2.0.0 pods-update" >&2
+    echo "error: Pods' newest stable release wasn't found. Name one, e.g. PODS_REF=v2.0.0 pods-update" >&2
     exit 1
 fi
 

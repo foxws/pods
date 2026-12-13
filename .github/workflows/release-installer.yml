@@ -1,0 +1,37 @@
+name: Release installer
+
+# Attaches install.sh to each published release, so the documented
+# https://github.com/foxws/pods/releases/latest/download/install.sh always
+# serves the newest stable release's installer, which installs that release.
+
+on:
+    release:
+        types: [published]
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: The release to attach install.sh to, such as v2.8.0
+                required: true
+
+permissions:
+    contents: write
+
+jobs:
+    attach:
+        runs-on: ubuntu-latest
+        env:
+            TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  ref: refs/tags/${{ env.TAG }}
+
+            - name: Check that install.sh installs this release
+              run: |
+                  grep -qxF "PODS_REF=\"\${PODS_REF:-${TAG}}\"" install.sh \
+                    || { echo "::error::install.sh's PODS_REF isn't ${TAG}. Bump it in the release PR."; exit 1; }
+
+            - name: Attach install.sh
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: gh release upload "$TAG" install.sh --clobber --repo "${{ github.repository }}"
