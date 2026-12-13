@@ -30,13 +30,15 @@ class ApplicationSuspendController implements HasMiddleware
         ];
     }
 
-    public function update(UpdateApplicationSuspendRequest $request, Environment $environment, string $application, LpodClient $lpod, ResolveVisitsFile $resolveVisitsFile, ConfigureProxy $configureProxy, ResolveSleepingUnits $resolveSleepingUnits): RedirectResponse
+    public function update(UpdateApplicationSuspendRequest $request, Environment $environment, string $application, LpodClient $lpod, ResolveVisitsFile $resolveVisitsFile, ConfigureProxy $configureProxy): RedirectResponse
     {
         try {
             $settings = $request->settings($resolveVisitsFile->orFail($environment, $application));
 
-            if ($resolveSleepingUnits($environment, $application, $lpod->files($environment, $application)) !== []) {
-                throw CannotSuspendApplicationException::sleepsWithSablier();
+            $sleeping = array_values(array_intersect($settings->containers, ResolveSleepingUnits::quadlets($lpod->files($environment, $application))));
+
+            if ($sleeping !== []) {
+                throw CannotSuspendApplicationException::sleepsWithSablier($sleeping);
             }
         } catch (CannotSuspendApplicationException|LpodException $exception) {
             toast(title: __('Background work not paused'), description: $exception->getMessage(), type: 'error');

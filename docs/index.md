@@ -44,6 +44,7 @@ See [Comparison](comparison.md) for how Pods compares with Cockpit, lerd, Podman
 | [Application Manifest](manifest.md)   | `pods.yml`: secrets, setup steps, routes, suspend and timers |
 | [Proxy](proxy.md)                     | Hostnames and certificates for applications, with Caddy      |
 | [Pausing Background Work](suspend.md) | Pausing a quiet application's queue worker or Horizon        |
+| [Sleeping Applications](sleep.md)     | Stopping a rarely used application until its next visit      |
 | [Backups](backups.md)                 | Volume sizes, exporting volumes and restoring them by hand   |
 | [Health Checks](health-checks.md)     | Checking that Pods itself is up                              |
 | [Development](development.md)         | Working on Pods: setup, commands and tests                   |

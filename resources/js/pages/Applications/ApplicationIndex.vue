@@ -26,13 +26,14 @@ import type {
   HostStatsData,
   ImageData,
   PinData,
+  UnitStatus,
 } from '@/types'
 import { describeApplication, describeUnits, quadletName } from '@/utils/application'
 import { missingSecretIn } from '@/utils/attention'
 import { formatBytes, formatPercent, formatPort, formatRelative, percentOf } from '@/utils/format'
 import { applicationsWithUpdates } from '@/utils/images'
 import type { SortableColumn } from '@/utils/sorting'
-import { isTransitioning } from '@/utils/status'
+import { isStopped, isTransitioning } from '@/utils/status'
 import { Head, Link } from '@inertiajs/vue3'
 import type { DropdownMenuItem, TableColumn, TabsItem } from '@nuxt/ui'
 import { computed, ref } from 'vue'
@@ -56,8 +57,14 @@ const filter = ref<Filter>('all')
 
 const list = computed(() => props.applications?.data ?? [])
 
+/**
+ * Whether a status falls under a filter: Stopped takes in sleeping applications too.
+ */
+const matches = (status: UnitStatus, filter: Filter): boolean =>
+  filter === 'inactive' ? isStopped(status) : status === filter
+
 const countOf = (status: Filter): number =>
-  status === 'all' ? list.value.length : list.value.filter((application) => application.status === status).length
+  status === 'all' ? list.value.length : list.value.filter((application) => matches(application.status, status)).length
 
 const tabs = computed<TabsItem[]>(() => [
   { label: 'All', value: 'all', badge: countOf('all') },
@@ -77,7 +84,9 @@ const sortable: SortableColumn<ApplicationData>[] = [
 const { sort, sorted, directionOf, toggle } = useTableSort(list, sortable)
 
 const visible = computed(() =>
-  filter.value === 'all' ? sorted.value : sorted.value.filter((application) => application.status === filter.value),
+  filter.value === 'all'
+    ? sorted.value
+    : sorted.value.filter((application) => matches(application.status, filter.value)),
 )
 
 const failures = computed(() => list.value.filter((application) => application.status === 'failed'))
@@ -155,14 +164,14 @@ const actions = (application: ApplicationData): DropdownMenuItem[][] => [
       label: 'Stop',
       icon: 'i-lucide-square',
       color: 'error',
-      disabled: application.status === 'inactive',
+      disabled: isStopped(application.status),
       onSelect: () => run(application.name, 'down'),
     },
     {
       label: 'Force stop',
       icon: 'i-lucide-octagon-x',
       color: 'error',
-      disabled: application.status === 'inactive' || application.status === 'unknown',
+      disabled: isStopped(application.status) || application.status === 'unknown',
       onSelect: () => {
         forceStopping.value = application.name
       },

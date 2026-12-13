@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Web\Applications\Controllers;
 
 use Domain\Applications\Actions\ListApplicationUpdates;
+use Domain\Applications\Actions\MarkSleepingApplications;
 use Domain\Applications\Actions\QueueApplicationRemoval;
 use Domain\Applications\DataObjects\ApplicationTaskData;
 use Domain\Catalog\Actions\ListCatalog;
@@ -39,7 +40,7 @@ class ApplicationController implements HasMiddleware
         ];
     }
 
-    public function index(Request $request, Environment $environment, LpodClient $lpod, ListApplicationUpdates $listApplicationUpdates): Response
+    public function index(Request $request, Environment $environment, LpodClient $lpod, ListApplicationUpdates $listApplicationUpdates, MarkSleepingApplications $markSleepingApplications): Response
     {
         Gate::authorize('view', $environment);
 
@@ -49,7 +50,7 @@ class ApplicationController implements HasMiddleware
         return Inertia::render('Applications/ApplicationIndex', [
             'environment' => EnvironmentData::fromModel($environment),
             'pinned' => PinData::collect($user->pins()->ofType(PinType::Application)->on($environment)->orderBy('name')->get()),
-            'applications' => $this->deferFromHost(fn (): array => $lpod->applications($environment), live: $this->changesTo($environment, 'apps')),
+            'applications' => $this->deferFromHost(fn (): array => $markSleepingApplications($environment, $lpod->applications($environment)), live: $this->changesTo($environment, 'apps')),
             'host' => $this->deferFromHost(fn () => $lpod->host($environment), live: $this->changesTo($environment, 'host')),
             'images' => $this->deferFromHost(fn (): array => $lpod->images($environment), 'images'),
             'updates' => $this->deferFromHost(fn (): array => $listApplicationUpdates->forEnvironment($environment), 'updates'),

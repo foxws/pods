@@ -49,8 +49,8 @@ const data = computed(() => props.sleep?.data ?? null)
         v-else
         class="text-muted"
       >
-        Suspend is off while it sleeps with Sablier. Remove its [X-Sablier] drop-in on the Quadlet files tab to stop
-        sleeping.
+        Suspend can still stop its other containers, such as a queue worker, while nobody visits. Remove the [X-Sablier]
+        drop-in on the Quadlet files tab to stop sleeping.
       </p>
     </div>
     <USkeleton
