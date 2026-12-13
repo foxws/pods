@@ -13,6 +13,7 @@ const statuses: Record<UnitStatus, StatusMeta> = {
   reloading: { color: 'info', icon: 'i-lucide-loader-circle' },
   failed: { color: 'error', icon: 'i-lucide-circle-x' },
   inactive: { color: 'neutral', icon: 'i-lucide-circle-stop' },
+  sleeping: { color: 'info', icon: 'i-lucide-moon' },
   unknown: { color: 'warning', icon: 'i-lucide-circle-help' },
 }
 

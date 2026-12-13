@@ -8,6 +8,7 @@ import ApplicationRoutesCard from '@/components/Applications/ApplicationRoutesCa
 import ApplicationSetupCard from '@/components/Applications/ApplicationSetupCard.vue'
 import ApplicationSourceCard from '@/components/Applications/ApplicationSourceCard.vue'
 import ApplicationFoldersCard from '@/components/Applications/ApplicationFoldersCard.vue'
+import ApplicationSleepCard from '@/components/Applications/ApplicationSleepCard.vue'
 import ApplicationTimersCard from '@/components/Applications/ApplicationTimersCard.vue'
 import ApplicationForceStopModal from '@/components/Applications/ApplicationForceStopModal.vue'
 import ApplicationRemoveModal from '@/components/Applications/ApplicationRemoveModal.vue'
@@ -26,6 +27,7 @@ import { useApplicationTask } from '@/composables/applicationTasks'
 import { usePins } from '@/composables/pins'
 import type {
   ApplicationDetailData,
+  ApplicationSleepData,
   ApplicationRoutesData,
   ContainerData,
   EnvironmentData,
@@ -57,6 +59,7 @@ const props = defineProps<{
   upstreamReaches: UpstreamReachOption[]
   application?: HostProperty<ApplicationDetailData>
   suspend?: HostProperty<SuspendData>
+  sleep?: HostProperty<ApplicationSleepData>
   suspendSuggestion?: HostProperty<SuspendSuggestionData>
   files?: HostProperty<QuadletFileData[]>
   installation?: HostProperty<InstallationData | null>
@@ -146,6 +149,14 @@ const subtitle = computed(() =>
 )
 
 const suspension = computed(() => props.suspend?.data ?? null)
+
+/**
+ * The units that sleep with Sablier. While a Sablier runs, the stopped application is asleep, not stopped.
+ */
+const sleepUnits = computed(() => props.sleep?.data?.units ?? [])
+const isSleeping = computed(
+  () => sleepUnits.value.length > 0 && !!props.sleep?.data?.sablier && summary.value?.status === 'inactive',
+)
 
 // Suspend only changes outside Pods while it's on, when its timer pauses and resumes containers.
 useHostPolling(
@@ -258,7 +269,7 @@ const onRemovalDismissed = (): void => {
             >
             <UnitStatusBadge
               v-if="summary"
-              :status="summary.status"
+              :status="isSleeping ? 'sleeping' : summary.status"
             />
           </div>
 
@@ -520,7 +531,12 @@ const onRemovalDismissed = (): void => {
             />
           </UCard>
 
-          <UCard>
+          <ApplicationSleepCard
+            v-if="sleepUnits.length"
+            :sleep="sleep"
+            :sleeping="isSleeping"
+          />
+          <UCard v-else>
             <template #header>
               <CardHeader
                 title="Suspend"
