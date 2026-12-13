@@ -1,0 +1,72 @@
+---
+title: Sleeping Applications
+section: Configuration
+order: 8
+tags:
+    - sleep
+    - sablier
+    - idle
+    - proxy
+---
+
+# Sleeping applications
+
+[Suspend](suspend.md) pauses an application's background work and keeps its website running. For an application you rarely use, you can go further and stop all of it, website included, while nobody visits. [Sablier](https://sablierapp.dev) starts it again on the first visit. That visitor waits on a page for a few seconds while it starts, and everyone after that gets it right away, until it has been quiet for half an hour.
+
+An application either sleeps or suspends, never both: they would fight over its containers. Sleeping needs the [proxy](proxy.md), since a visit only wakes the application through one of its routes. It works on rootless hosts. Rootful hosts come later.
+
+## Setting it up
+
+1. **Install Sablier** from the catalog (`sablier`) and start it. It runs Sablier's systemd provider on your user's systemd instance, on a network of its own that the proxy joins, and publishes no port. Its notes in the catalog say what it can reach: it starts and stops your user's units, as lpod does. A Sablier you installed yourself counts too, as long as it runs from a Quadlet with a network: Pods finds it by its `sablierapp/sablier` image.
+2. **Give the application a route** on its Routes card, if it doesn't have one yet.
+3. **Opt it in.** On the application's **Quadlet files** tab, choose **Add drop-in**, then **Start from → Sleep with Sablier**, for each container that should sleep. It writes `sleep.local.conf`:
+
+    ```ini
+    [X-Sablier]
+    Enable=true
+
+    [Service]
+    SuccessExitStatus=143
+    ```
+
+    `Enable=true` lets Sablier start and stop the unit: it never touches a unit without it. `SuccessExitStatus=` counts the exit codes as a clean stop, so a unit Sablier stopped ends **inactive**, not **failed**, and can wake again. Podman reports a stop by SIGTERM as 143. Some images exit with their own code when SIGTERM stops them, so add that one, such as `SuccessExitStatus=2 143` for `traefik/whoami` (the catalog's `whoami` has it already). The codes add to the Quadlet's own.
+
+Saving the drop-in gives the proxy the application's routes again, now through Sablier. You can also write `[X-Sablier]` by hand, in the Quadlet itself or any drop-in, and Pods counts it the same way.
+
+## What Pods does
+
+When a container of an application has `[X-Sablier]` `Enable=true`, Sablier runs, and the proxy has Sablier's Caddy plugin, Pods sends every route of that application through Sablier:
+
+- The proxy joins Sablier's network, through the application's routes drop-in (`pods-proxy.container.d/pods-routes-APP.conf`).
+- Each route asks Sablier to start the application's opted-in units first, and to keep them running for 30 minutes after the last request. Pods names each unit by what its running container reports, or else by `ServiceName=` or the Quadlet's name, so a sleeping application, which has no container, is named the same way.
+- The main site, and the routes via it, show Sablier's waiting page while the units start. Other routes, such as an API or WebSockets, hold the request for up to a minute instead, since a page would break them.
+
+Pods' own proxy image has the plugin. Pods asks a running proxy (`caddy list-modules`), and trusts a stopped one when it runs Pods' image. Without Sablier or the plugin, the routes go straight to the containers, as for any other application.
+
+Pods works this out whenever it gives the proxy the routes:
+
+- when the routes are saved;
+- when a drop-in of the application is saved or removed;
+- once Sablier has started or stopped from Pods, or was installed and started;
+- every night, with `pods:sync`, which also catches Sablier started or stopped outside Pods.
+
+Routes that stay the same aren't written again, and the proxy isn't reloaded for them. Before Pods removes Sablier, it takes Sablier out of the routes that go through it, since the proxy can't start with a drop-in that names a network that's gone.
+
+## What you see
+
+While the application is stopped and a Sablier runs, its page shows it as **Sleeping**, and a **Sleep** card with its units takes the place of the Suspend card. The Applications list and the overview show it as Sleeping too, from the routes Pods last gave the proxy, and count it with the stopped ones. **Stop** is greyed out for it, since it's stopped already. A visit wakes it, and **Start** starts it as for any application.
+
+Pods refuses to turn on suspend for an application that sleeps, and refuses the Sleep with Sablier drop-in while suspend is on. To go back, remove the drop-in on the Quadlet files tab, then turn on suspend if you like.
+
+## When it doesn't wake
+
+- **The page shows Failed, not Sleeping.** The unit exited with a code `SuccessExitStatus=` doesn't list. `journalctl --user -u APP.service` shows it, such as `status=2/INVALIDARGUMENT`. Add that code to the drop-in, then restart the application once.
+- **The Sleep card says Sablier isn't running.** Start Sablier from Pods. The routes follow once it runs.
+- **The routes go straight to the containers.** The proxy may run an image without the plugin: a custom image in its settings, or an old local copy of Pods' image. Check with `podman exec systemd-pods-proxy caddy list-modules | grep sablier` on the host.
+- **Saving the drop-in shows a warning about the proxy.** Caddy refused the new routes, so the proxy keeps the ones it had. The warning has Caddy's message.
+
+## Limits
+
+- Only `.container` Quadlets for now, not `.pod` or `.kube` units.
+- The session is 30 minutes, the same for every application.
+- Rootless hosts only, for now: Sablier uses your user's systemd instance and session bus.

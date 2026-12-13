@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Web\Environments\Controllers;
 
+use Domain\Applications\Actions\MarkSleepingApplications;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\DataObjects\LpodVersionData;
 use Domain\Environments\Models\Environment;
@@ -31,7 +32,7 @@ class EnvironmentOverviewController implements HasMiddleware
         ];
     }
 
-    public function __invoke(Request $request, Environment $environment, LpodClient $lpod): Response
+    public function __invoke(Request $request, Environment $environment, LpodClient $lpod, MarkSleepingApplications $markSleepingApplications): Response
     {
         Gate::authorize('view', $environment);
 
@@ -43,7 +44,7 @@ class EnvironmentOverviewController implements HasMiddleware
             'lpod' => LpodVersionData::fromEnvironment($environment),
             'pinned' => PinData::collect($user->pins()->ofType(PinType::Application)->on($environment)->orderBy('name')->get()),
             'host' => $this->deferFromHost(fn () => $lpod->host($environment), live: $this->changesTo($environment, 'host')),
-            'applications' => $this->deferFromHost(fn (): array => $lpod->applications($environment), live: $this->changesTo($environment, 'apps')),
+            'applications' => $this->deferFromHost(fn (): array => $markSleepingApplications($environment, $lpod->applications($environment)), live: $this->changesTo($environment, 'apps')),
             'secrets' => $this->deferFromHost(fn (): array => $lpod->secrets($environment), 'secrets', live: $this->changesTo($environment, 'secrets')),
             'events' => $this->deferFromHost(fn (): array => $lpod->events($environment), 'events', live: $this->changesTo($environment, 'host', 'networks', 'secrets')),
             'images' => $this->deferFromHost(fn (): array => $lpod->images($environment), 'secrets', live: $this->changesTo($environment, 'images')),

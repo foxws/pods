@@ -139,7 +139,7 @@ Like `z`, this lets every container use the folder.
 
 **Start at boot** and **Manual start** turn starting at boot on or off for a container, pod or kube unit, both as `start.local.conf`, so one replaces the other. Manual start writes an empty `WantedBy=` under `[Install]`, which drops the Quadlet's own `WantedBy=default.target`. A drop-in that sorts after it and sets `WantedBy=` again still wins. Neither starts nor stops the unit now: they apply at the next boot.
 
-**Sleep with Sablier**, for a container, writes `sleep.local.conf` with `[X-Sablier]` `Enable=true`, which lets [Sablier](https://sablierapp.dev) from the catalog start and stop the unit, and `SuccessExitStatus=143` under `[Service]`, so a unit Sablier stopped ends inactive rather than failed and can wake again. The codes add to the Quadlet's own. Add the code your image exits with when SIGTERM stops it some other way, such as `2` for `traefik/whoami`. Saving or removing the drop-in gives the proxy the application's routes again, which then go through Sablier (see [the proxy](proxy.md)). That also counts `[X-Sablier]` written by hand, in the Quadlet or any drop-in.
+**Sleep with Sablier**, for a container, writes `sleep.local.conf` with `[X-Sablier]` `Enable=true`, which lets [Sablier](https://sablierapp.dev) from the catalog start and stop the unit, and `SuccessExitStatus=143` under `[Service]`, so a unit Sablier stopped ends inactive rather than failed and can wake again. The codes add to the Quadlet's own. Add the code your image exits with when SIGTERM stops it some other way, such as `2` for `traefik/whoami`. See [Sleeping applications](sleep.md) for how to set it up and what Pods does with it.
 
 ### Your drop-ins and the repository's
 

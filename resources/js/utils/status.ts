@@ -24,3 +24,10 @@ export function statusMeta(status: UnitStatus): StatusMeta {
 export function isTransitioning(status: UnitStatus): boolean {
   return status === 'activating' || status === 'deactivating' || status === 'reloading'
 }
+
+/**
+ * Whether an application isn't running on purpose: stopped, or asleep until Sablier starts it on a visit.
+ */
+export function isStopped(status: UnitStatus): boolean {
+  return status === 'inactive' || status === 'sleeping'
+}

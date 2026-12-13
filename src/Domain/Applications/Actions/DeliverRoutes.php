@@ -104,6 +104,8 @@ class DeliverRoutes
             ($this->reloadProxy)($environment);
         }
 
+        $this->rememberSleeping($environment, $routes, $units, $sablier);
+
         return true;
     }
 
@@ -118,6 +120,30 @@ class DeliverRoutes
         $routes = $environment->applicationRoutes()->ordered()->get()->toRouteDataByApplication();
 
         return $routes === [] ? false : $this($environment, $routes, $layout, $reload, $withoutSablierOf);
+    }
+
+    /**
+     * Keeps which of the host's applications have their routes through Sablier now, so lists can show
+     * them as sleeping without reading every application's files.
+     *
+     * @param  array<string, list<RouteData>>  $routes
+     * @param  array<string, list<string>>  $units
+     */
+    protected function rememberSleeping(Environment $environment, array $routes, array $units, ?SablierData $sablier): void
+    {
+        $delivered = array_map(strval(...), array_keys($routes));
+        $sleeping = $sablier === null ? [] : array_map(strval(...), array_keys(array_filter(
+            $units,
+            fn (array $applicationUnits, string|int $application): bool => $applicationUnits !== [] && $routes[$application] !== [],
+            ARRAY_FILTER_USE_BOTH,
+        )));
+
+        $remembered = array_values(array_unique([...array_diff($environment->sleeping_applications ?? [], $delivered), ...$sleeping]));
+        sort($remembered);
+
+        if ($remembered !== ($environment->sleeping_applications ?? [])) {
+            $environment->update(['sleeping_applications' => $remembered]);
+        }
     }
 
     /**

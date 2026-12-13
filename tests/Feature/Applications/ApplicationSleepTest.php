@@ -8,6 +8,7 @@ use Integrations\Ssh\Testing\FakeHostRunner;
 use Modules\Web\Applications\Controllers\ApplicationController;
 use Modules\Web\Applications\Controllers\ApplicationDropInController;
 use Modules\Web\Applications\Controllers\ApplicationSuspendController;
+use Modules\Web\Environments\Controllers\EnvironmentOverviewController;
 
 beforeEach(function () {
     $this->owner = User::factory()->create()->assignRole('super-admin');
@@ -88,3 +89,19 @@ it('refuses a drop-in that opts in to Sablier while suspend is on, and takes oth
     'Sablier off' => ["[X-Sablier]\nEnable=false\n", 'success'],
     'other' => ["[Container]\nMemory=1g\n", 'success'],
 ]);
+
+it('shows a stopped application whose routes go through Sablier as sleeping in the lists', function (string $page) {
+    $this->environment->update(['sleeping_applications' => ['vaultwarden', 'immich']]);
+    $payload = json_decode(lpodFixture('apps'), true);
+    $payload['applications'] = array_map(fn (array $application): array => [...$application, 'status' => $application['name'] === 'immich' ? 'running' : 'inactive'], $payload['applications']);
+    fakeLpod()->respond('apps --json', json_encode($payload));
+
+    $this->actingAs($this->owner)
+        ->get($page === 'list' ? action([ApplicationController::class, 'index'], $this->environment) : action(EnvironmentOverviewController::class, $this->environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(fn ($reload) => $reload
+            ->where('applications.data', fn ($applications): bool => collect($applications)->every(fn (array $application): bool => $application['status'] === match ($application['name']) {
+                'vaultwarden' => 'sleeping',
+                'immich' => 'running',
+                default => 'inactive',
+            }))));
+})->with(['list', 'overview']);

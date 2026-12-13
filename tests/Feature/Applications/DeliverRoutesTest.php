@@ -8,6 +8,7 @@ use Domain\Applications\Models\ApplicationRoute;
 use Domain\Applications\Models\ApplicationTask;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Integrations\Ssh\HostResult;
 use Integrations\Ssh\Testing\FakeHostRunner;
 use Modules\Web\Applications\Controllers\ApplicationController;
@@ -547,4 +548,20 @@ it('leaves the other routes alone when removing an application they don\'t join'
     runDispatched(RemoveApplication::class);
 
     expect(siteWrittenFor($lpod, 'hello'))->toBeNull();
+});
+
+it('remembers which applications sleep with Sablier, and forgets one that no longer does', function () use ($helloRoutes) {
+    $this->environment->update(['sleeping_applications' => ['immich', 'old']]);
+    $lpod = sleepingHello(fakeLpod());
+
+    saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
+
+    expect($this->environment->refresh()->sleeping_applications)->toBe(['hello', 'immich', 'old']);
+
+    Cache::flush();
+    $lpod->respond('containers --json', json_encode(['contract' => 1, 'containers' => []]));
+
+    saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
+
+    expect($this->environment->refresh()->sleeping_applications)->toBe(['immich', 'old']);
 });

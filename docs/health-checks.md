@@ -1,7 +1,7 @@
 ---
 title: Health Checks
 section: Configuration
-order: 9
+order: 10
 tags:
     - health
     - monitoring
