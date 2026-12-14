@@ -42,7 +42,10 @@ const onSubmit = (close: () => void): void => {
     :processing="processing"
     @submit="onSubmit"
   >
-    <template #body>
+    <template
+      v-if="$slots.default || confirmText"
+      #body
+    >
       <div class="flex flex-col gap-4">
         <slot />
 
