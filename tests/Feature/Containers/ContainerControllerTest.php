@@ -91,6 +91,28 @@ it('shows a container with its mounts, secrets and logs', function () {
     $lpod->assertRan(['immich', 'files', '--json']);
 });
 
+it('shows the drop-ins of the container\'s Quadlet in the order Quadlet merges them', function () {
+    $lpod = fakeLpod()->respond('immich files --json', lpodFiles([
+        'immich-server.container' => "[Container]\nImage=ghcr.io/immich-app/immich-server:release\n",
+        'immich-server.container.d/memory.local.conf' => "[Container]\nMemory=4G\n",
+        'immich-server.container.d/lpod-timer.conf' => "[Service]\nTimeoutStartSec=600\n",
+        'immich-database.container.d/memory.local.conf' => "[Container]\nMemory=1G\n",
+        'immich.pod' => "[Pod]\n",
+    ]));
+
+    $this->actingAs($this->owner)
+        ->get(action([ContainerController::class, 'show'], [$this->environment, 'immich-server']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(['default', 'details'], fn ($reload) => $reload
+            ->where('quadlet.data.name', 'immich-server.container')
+            ->has('dropIns.data', 2)
+            ->where('dropIns.data.0.name', 'immich-server.container.d/lpod-timer.conf')
+            ->where('dropIns.data.1.name', 'immich-server.container.d/memory.local.conf')
+            ->where('dropIns.data.1.content', "[Container]\nMemory=4G\n")));
+
+    expect(collect($lpod->recorded())->pluck('arguments')->filter(fn (array $arguments): bool => $arguments === ['immich', 'files', '--json']))
+        ->toHaveCount(1);
+});
+
 it('shows no quadlet for a container started outside Quadlet', function () {
     $payload = json_decode(lpodFixture('container-inspect'), true);
     $payload['container'] = [...$payload['container'], 'name' => 'reverent_hopper', 'application' => null, 'quadlet' => null];
@@ -101,7 +123,8 @@ it('shows no quadlet for a container started outside Quadlet', function () {
         ->get(action([ContainerController::class, 'show'], [$this->environment, 'reverent_hopper']))
         ->assertInertia(fn ($page) => $page->loadDeferredProps(['default', 'details'], fn ($reload) => $reload
             ->where('quadlet.data', null)
-            ->where('quadlet.error', null)));
+            ->where('quadlet.error', null)
+            ->where('dropIns.data', [])));
 
     expect(collect($lpod->recorded())->pluck('arguments')->filter(fn (array $arguments): bool => in_array('files', $arguments, true)))
         ->toBeEmpty();

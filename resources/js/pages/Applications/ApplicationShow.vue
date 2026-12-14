@@ -48,7 +48,7 @@ import { containerState, shortImage } from '@/utils/containers'
 import { formatBytes, formatPercent, formatPort, formatRelative } from '@/utils/format'
 import { isTransitioning } from '@/utils/status'
 import { useLiveVisit } from '@/composables/hostActions'
-import { Head, Link, router } from '@inertiajs/vue3'
+import { Head, Link, router, usePage } from '@inertiajs/vue3'
 import type { BreadcrumbItem, TableColumn, TabsItem } from '@nuxt/ui'
 import { computed, ref } from 'vue'
 
@@ -75,8 +75,6 @@ const detail = computed(() => props.application?.data ?? null)
 const summary = computed(() => detail.value?.application ?? null)
 const manifest = computed(() => props.installation?.data?.manifest ?? null)
 
-const tab = ref('overview')
-
 const tabs: TabsItem[] = [
   { label: 'Overview', value: 'overview', icon: 'i-lucide-layout-dashboard' },
   { label: 'Containers', value: 'containers', icon: 'i-lucide-box' },
@@ -84,6 +82,13 @@ const tabs: TabsItem[] = [
   { label: 'Logs', value: 'logs', icon: 'i-lucide-scroll-text' },
   { label: 'Secrets', value: 'secrets', icon: 'i-lucide-key-round' },
 ]
+
+/**
+ * The tab a link asked for (?tab=files from a container's Quadlet), or the overview.
+ */
+const requestedTab = new URL(usePage().url, 'http://localhost').searchParams.get('tab')
+
+const tab = ref(requestedTab !== null && tabs.some((item) => item.value === requestedTab) ? requestedTab : 'overview')
 
 const containerColumns: TableColumn<ContainerData>[] = [
   { accessorKey: 'name', header: 'Container' },
