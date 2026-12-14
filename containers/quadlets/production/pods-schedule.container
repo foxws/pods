@@ -1,9 +1,10 @@
 [Unit]
 Description=Pods scheduler
 # Runs Pods' daily housekeeping (pruning tags, password resets and
-# expired tokens).
+# expired tokens), and pods:verify and pods:sync. It isn't PartOf= Pods, so
+# it keeps running while Pods is stopped or sleeps with Sablier, and
+# install.sh restarts it after an update.
 After=pods.container
-PartOf=pods.container
 StartLimitIntervalSec=300
 StartLimitBurst=5
 

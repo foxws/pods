@@ -436,6 +436,17 @@ install_pods() {
     "$LPOD" pods restart --json > /dev/null || fail "Pods didn't start. See: journalctl --user -u pods -n 50"
 
     restart_queue_worker
+    restart_scheduler
+}
+
+# pods-schedule isn't part of pods.container either, so it keeps running
+# while Pods sleeps, and restarting Pods leaves it on the image it started
+# with. lpod's container restart keeps that container, so systemd restarts
+# the unit, which recreates it from the unit just installed. try-restart
+# leaves a stopped scheduler alone: starting Pods starts it (Wants=).
+restart_scheduler() {
+    systemctl --user try-restart pods-schedule.service 2> /dev/null \
+        || warn "pods-schedule still runs the version it started with. Restart it with: systemctl --user restart pods-schedule.service"
 }
 
 # pods-queue isn't part of pods.container, so restarting Pods leaves it on

@@ -72,7 +72,7 @@ Pods can sleep too, but it isn't recommended. A sleeping Pods makes you wait on 
 1. **Suspend its queue worker.** Pods' own `pods.yml` suggests suspend for `pods-queue`, with `podman:idle` as the idle command, so it never stops while a volume export waits or runs. Suspend stops the container, so this frees its memory, and Pods' page stays instant. See [Pausing background work](suspend.md).
 2. **Stop Pods** while you don't need it, with `lpod pods down`, and start it with `lpod pods up` (see [Keep it running, stop it, or remove it](installation.md#keep-it-running-stop-it-or-remove-it)).
 
-If you want it anyway, add the Sleep with Sablier drop-in to `pods.container` and `pods-reverb.container`, and reach Pods through a route of the proxy. Leave `pods-schedule` awake, since it runs Pods' nightly checks, and suspend `pods-queue` as above rather than letting it sleep.
+If you want it anyway, add the Sleep with Sablier drop-in to `pods.container` and `pods-reverb.container`, and reach Pods through a route of the proxy. Leave `pods-schedule` awake, since it runs Pods' nightly checks: it isn't part of `pods.container`, so it keeps running while Pods sleeps. Then suspend `pods-queue` as above rather than letting it sleep.
 
 ## Limits
 
