@@ -37,10 +37,8 @@ const onSubmit = (close: () => void): void => {
   <FormModal
     v-model:open="open"
     :title="title"
-    :description="description"
     :submit-label="confirmLabel"
     :processing="processing"
-    :ui="{ description: 'sr-only' }"
     @submit="onSubmit"
   >
     <template

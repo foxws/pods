@@ -35,7 +35,7 @@ const overlay = computed(() => (isSheet.value ? UDrawer : UModal))
 
 const overlayUi = computed(() =>
   isSheet.value
-    ? { ...props.ui, footer: 'grid grid-cols-2 gap-2 pb-[env(safe-area-inset-bottom)]' }
+    ? { footer: 'grid grid-cols-2 gap-2 pb-[env(safe-area-inset-bottom)]' }
     : { footer: 'justify-end', ...props.ui },
 )
 
