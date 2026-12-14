@@ -351,7 +351,7 @@ export const dropInPresets: DropInPreset[] = [
     value: 'sleep',
     label: 'Sleep with Sablier',
     description: 'Stop the unit while idle, and start it on a visit',
-    types: ['container'],
+    types: ['container', 'pod'],
     content: sleep,
   },
 ]

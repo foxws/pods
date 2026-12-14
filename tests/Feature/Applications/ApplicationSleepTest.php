@@ -50,6 +50,25 @@ it('says which units sleep with Sablier, and whether a Sablier runs to wake them
     'no Sablier' => [false],
 ]);
 
+it('says a pod that opted in sleeps as its pod unit', function () {
+    fakeLpod()
+        ->respond('whoami-pod files --json', lpodFiles([
+            'whoami-pod.pod' => "[Pod]\nPodName=whoami-pod\nNetwork=whoami-pod.network\n",
+            'whoami-pod.pod.d/sleep.local.conf' => "[X-Sablier]\nEnable=true\n\n[Service]\nSuccessExitStatus=143\n",
+            'whoami-pod-web.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\nPod=whoami-pod.pod\n\n[Service]\nSuccessExitStatus=2 143\n",
+        ]))
+        ->respond('containers --json', json_encode(['contract' => 1, 'containers' => [[
+            'id' => substr(md5('systemd-whoami-pod-web'), 0, 12), 'name' => 'systemd-whoami-pod-web', 'image' => 'docker.io/traefik/whoami:latest', 'state' => 'running', 'health' => null, 'exit_code' => null,
+            'application' => 'whoami-pod', 'quadlet' => 'whoami-pod-web.container', 'unit' => 'whoami-pod-web.service', 'pod' => 'whoami-pod',
+            'ports' => [], 'cpu' => null, 'memory' => null, 'memory_limit' => null, 'started_at' => null,
+        ]]]));
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'whoami-pod']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
+            ->where('sleep.data', ['units' => ['whoami-pod-pod.service'], 'sablier' => false])));
+});
+
 it('says an application that didn\'t opt in doesn\'t sleep', function () {
     fakeLpod();
 
@@ -104,6 +123,43 @@ it('refuses a drop-in that opts a container in to Sablier while suspend stops it
     'the main container' => ['hello', "[X-Sablier]\nEnable=true\n", 'success'],
     'Sablier off' => ['hello-horizon', "[X-Sablier]\nEnable=false\n", 'success'],
     'other' => ['hello-horizon', "[Container]\nMemory=1g\n", 'success'],
+]);
+
+it('refuses suspend for a container in a pod that sleeps with Sablier', function () {
+    $lpod = fakeLpod()->respond('whoami files --json', lpodFiles([
+        'whoami.pod' => "[Pod]\n",
+        'whoami.pod.d/sleep.local.conf' => "[X-Sablier]\nEnable=true\n",
+        'whoami.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\nPod=whoami.pod\n",
+        'whoami-queue.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\n",
+    ]));
+
+    $this->actingAs($this->owner)
+        ->put(action([ApplicationSuspendController::class, 'update'], [$this->environment, 'whoami']), ['containers' => ['whoami', 'whoami-queue'], 'after' => '15min'])
+        ->assertInertiaFlash('type', 'error');
+
+    expect(collect($lpod->recorded())->pluck('arguments')->contains(['whoami', 'suspend', 'enable', '--stdin', '--json']))->toBeFalse();
+});
+
+it('refuses a drop-in that opts a pod in to Sablier while suspend stops one of its containers', function (string $pod, string $type) {
+    $lpod = fakeLpod()->respond('hello files --json', lpodFiles([
+        'hello.pod' => "[Pod]\n",
+        'hello-workers.pod' => "[Pod]\n",
+        'hello.container' => "[Container]\nImage=docker.io/library/php:8.5\nPod=hello.pod\n",
+        'hello-horizon.container' => "[Container]\nImage=docker.io/library/php:8.5\nPod=hello-workers.pod\n",
+    ]));
+    $name = "{$pod}.pod.d/sleep.local.conf";
+
+    $this->actingAs($this->owner)
+        ->put(action([ApplicationDropInController::class, 'update'], [$this->environment, 'hello']), [
+            'name' => $name,
+            'content' => "[X-Sablier]\nEnable=true\n",
+        ])
+        ->assertInertiaFlash('type', $type);
+
+    expect(collect($lpod->recorded())->pluck('arguments')->contains(['hello', 'files', 'write', $name, '--stdin', '--json']))->toBe($type === 'success');
+})->with([
+    'a pod with a container suspend stops' => ['hello-workers', 'error'],
+    'a pod without one' => ['hello', 'success'],
 ]);
 
 it('shows a stopped application whose routes go through Sablier as sleeping in the lists', function (string $page) {
