@@ -365,13 +365,17 @@ class LpodClient
     }
 
     /**
+     * The containers Podman has. With units, also a row for each container Quadlet whose unit has
+     * no container, such as a stopped one, which has no ID (lpod 4.10.0; an older lpod lists none).
+     *
      * @return list<HostContainerData>
      */
-    public function containers(Environment $environment): array
+    public function containers(Environment $environment, bool $units = false): array
     {
-        $payload = $this->cached($environment, 'containers', ['containers', '--json']);
+        $payload = $this->cachedWithUnits($environment, 'containers', ['containers', '--json']);
+        $containers = array_map(HostContainerData::fromLpod(...), array_values($payload['containers'] ?? []));
 
-        return array_map(HostContainerData::fromLpod(...), array_values($payload['containers'] ?? []));
+        return $units ? $containers : array_values(array_filter($containers, fn (HostContainerData $container): bool => $container->id !== null));
     }
 
     public function container(Environment $environment, string $container): ContainerDetailData
@@ -395,13 +399,17 @@ class LpodClient
      * Runs the operation through the container's systemd unit, or podman itself when no Quadlet manages it.
      */
     /**
+     * The pods Podman has. With units, also a row for each pod Quadlet whose unit has no pod, such
+     * as a stopped one, which has no ID (lpod 4.10.0; an older lpod lists none).
+     *
      * @return list<PodData>
      */
-    public function pods(Environment $environment): array
+    public function pods(Environment $environment, bool $units = false): array
     {
-        $payload = $this->cached($environment, 'pods', ['pods', '--json']);
+        $payload = $this->cachedWithUnits($environment, 'pods', ['pods', '--json']);
+        $pods = array_map(PodData::fromLpod(...), array_values($payload['pods'] ?? []));
 
-        return array_map(PodData::fromLpod(...), array_values($payload['pods'] ?? []));
+        return $units ? $pods : array_values(array_filter($pods, fn (PodData $pod): bool => $pod->id !== null));
     }
 
     public function containerStats(Environment $environment, string $container): ContainerStatsData
@@ -857,6 +865,26 @@ class LpodClient
         $ttl = (int) config('services.pods.cache_ttl');
 
         return Cache::flexible($this->cacheKey($environment, $key), [$ttl, $ttl * 6], fn (): array => $this->json($environment, $arguments));
+    }
+
+    /**
+     * A list read with lpod's --units, cached under one key whoever asks, or without it when the
+     * host's lpod doesn't know the flag yet, before 4.10.0.
+     *
+     * @param  list<string>  $arguments
+     * @return array<string, mixed>
+     */
+    protected function cachedWithUnits(Environment $environment, string $key, array $arguments): array
+    {
+        $ttl = (int) config('services.pods.cache_ttl');
+
+        return Cache::flexible($this->cacheKey($environment, $key), [$ttl, $ttl * 6], function () use ($environment, $arguments): array {
+            try {
+                return $this->json($environment, [...$arguments, '--units']);
+            } catch (UnsupportedCommandException) {
+                return $this->json($environment, $arguments);
+            }
+        });
     }
 
     /**

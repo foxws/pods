@@ -419,7 +419,7 @@ function sleepingHello(FakeHostRunner $lpod, ?array $containers = null, string $
             'sablier.container' => "[Container]\nImage=docker.io/sablierapp/sablier:1.22.1\nNetwork=sablier.network\nNetworkAlias=sablier\n",
             'sablier.network' => "[Network]\nNetworkName=systemd-sablier\n",
         ]))
-        ->respond('containers --json', json_encode(['contract' => 1, 'containers' => $containers ?? [
+        ->respond('containers --json*', json_encode(['contract' => 1, 'containers' => $containers ?? [
             runningContainer('systemd-sablier', 'docker.io/sablierapp/sablier:1.22.1', 'sablier', 'sablier.container'),
         ]]))
         ->respond('container systemd-pods-proxy exec --json -- caddy list-modules', json_encode(['contract' => 1, 'exit_code' => 0, 'stdout' => $modules, 'stderr' => '']));
@@ -559,7 +559,7 @@ it('remembers which applications sleep with Sablier, and forgets one that no lon
     expect($this->environment->refresh()->sleeping_applications)->toBe(['hello', 'immich', 'old']);
 
     Cache::flush();
-    $lpod->respond('containers --json', json_encode(['contract' => 1, 'containers' => []]));
+    $lpod->respond('containers --json*', json_encode(['contract' => 1, 'containers' => []]));
 
     saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
 

@@ -181,7 +181,7 @@ export type GitTagData = {
   commit: string
 }
 export type HostContainerData = {
-  id: string
+  id: string | null
   name: string
   image: string | null
   state: string
@@ -440,7 +440,7 @@ export type PinData = {
 }
 export type PinType = 'application'
 export type PodData = {
-  id: string
+  id: string | null
   name: string
   status: string
   application: string | null

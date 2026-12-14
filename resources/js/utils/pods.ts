@@ -2,7 +2,7 @@ import type { PodData } from '@/types'
 import type { BadgeProps } from '@nuxt/ui'
 
 export function isStoppedPod(pod: PodData): boolean {
-  return ['exited', 'stopped', 'created', 'dead'].includes(pod.status)
+  return ['exited', 'stopped', 'created', 'dead', 'inactive', 'failed'].includes(pod.status)
 }
 
 const statuses: Record<string, { label: string; color: BadgeProps['color'] }> = {
@@ -13,6 +13,11 @@ const statuses: Record<string, { label: string; color: BadgeProps['color'] }> = 
   exited: { label: 'Exited', color: 'neutral' },
   stopped: { label: 'Stopped', color: 'neutral' },
   created: { label: 'Created', color: 'neutral' },
+  // The unit of a pod Quadlet that has no pod, as lpod's --units reports it.
+  activating: { label: 'Starting', color: 'info' },
+  deactivating: { label: 'Stopping', color: 'info' },
+  inactive: { label: 'Stopped', color: 'neutral' },
+  failed: { label: 'Failed', color: 'error' },
 }
 
 export function podStatus(pod: PodData): { label: string; color: BadgeProps['color'] } {

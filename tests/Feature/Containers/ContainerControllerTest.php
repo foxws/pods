@@ -34,8 +34,34 @@ it('lists every container, including ones no quadlet manages', function () {
                 ->where('host.data.containers_running', 12)));
 });
 
+it('lists the containers of stopped units, without an ID', function () {
+    $lpod = fakeLpod()->respond('containers --json --units', lpodFixture('containers-units'));
+
+    $this->actingAs($this->owner)
+        ->get(action([ContainerController::class, 'index'], $this->environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(fn ($reload) => $reload
+            ->has('containers.data', 2)
+            ->where('containers.data.0.id', null)
+            ->where('containers.data.0.name', 'immich-server')
+            ->where('containers.data.0.state', 'inactive')
+            ->where('containers.data.1.state', 'running')));
+
+    $lpod->assertRan(['containers', '--json', '--units']);
+});
+
+it('lists only the containers Podman has on an lpod without --units', function () {
+    $lpod = fakeLpod()->respond('containers --json --units', new HostResult(1, '', 'Error: unknown flag: --units'));
+
+    $this->actingAs($this->owner)
+        ->get(action([ContainerController::class, 'index'], $this->environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(fn ($reload) => $reload
+            ->has('containers.data', 6)));
+
+    $lpod->assertRan(['containers', '--json']);
+});
+
 it('asks to update lpod when it does not know the command yet', function () {
-    fakeLpod()->respond('containers --json', new HostResult(125, '', "Error: unknown flag: --json\nSee 'podman --help'"));
+    fakeLpod()->respond('containers --json*', new HostResult(125, '', "Error: unknown flag: --json\nSee 'podman --help'"));
 
     $this->actingAs($this->owner)
         ->get(action([ContainerController::class, 'index'], $this->environment))

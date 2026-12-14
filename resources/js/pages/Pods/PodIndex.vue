@@ -117,7 +117,7 @@ const searchText = (pod: PodData): string =>
         :loading="!pods"
         :filters="filters"
         :search-text="searchText"
-        :row-key="(pod) => pod.id"
+        :row-key="(pod) => pod.id ?? pod.name"
         search-placeholder="Filter pods"
         empty="No pods match this filter."
         label="Pods"
@@ -183,7 +183,7 @@ const searchText = (pod: PodData): string =>
         <template #footer>
           <UAlert
             v-for="pod in unmanaged"
-            :key="pod.id"
+            :key="pod.name"
             color="warning"
             variant="subtle"
             icon="i-lucide-triangle-alert"

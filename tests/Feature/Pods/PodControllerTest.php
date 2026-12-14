@@ -29,11 +29,24 @@ it('lists the pods with their applications, containers and ports', function () {
                 ->where('pods.data.1.running', 2)
                 ->where('pods.data.2.quadlet', null)));
 
-    $lpod->assertRan(['pods', '--json']);
+    $lpod->assertRan(['pods', '--json', '--units']);
+});
+
+it('lists the pods of stopped units, without an ID', function () {
+    fakeLpod()->respond('pods --json --units', lpodFixture('pods-units'));
+
+    $this->actingAs($this->owner)
+        ->get(action([PodController::class, 'index'], $this->environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(fn ($reload) => $reload
+            ->has('pods.data', 2)
+            ->where('pods.data.0.id', null)
+            ->where('pods.data.0.status', 'inactive')
+            ->where('pods.data.0.unit', 'immich-pod.service')
+            ->where('pods.data.1.status', 'degraded')));
 });
 
 it('asks to update lpod when it has no pods command yet', function () {
-    fakeLpod()->respond('pods --json', new HostResult(125, '', 'Error: unknown flag: --json'));
+    fakeLpod()->respond('pods --json*', new HostResult(125, '', 'Error: unknown flag: --json'));
 
     $this->actingAs($this->owner)
         ->get(action([PodController::class, 'index'], $this->environment))

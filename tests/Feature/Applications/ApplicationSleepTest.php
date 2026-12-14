@@ -33,7 +33,7 @@ function whoamiSleeps(FakeHostRunner $lpod, bool $sablier = true): FakeHostRunne
             'whoami.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\nNetwork=whoami.network\n",
             'whoami.container.d/sleep.local.conf' => "[X-Sablier]\nEnable=true\n\n[Service]\nSuccessExitStatus=2 143\n",
         ]))
-        ->respond('containers --json', json_encode(['contract' => 1, 'containers' => $sablier
+        ->respond('containers --json*', json_encode(['contract' => 1, 'containers' => $sablier
             ? [$container('systemd-sablier', 'docker.io/sablierapp/sablier:1.22.1', 'sablier', 'sablier.container')]
             : []]));
 }
@@ -57,7 +57,7 @@ it('says a pod that opted in sleeps as its pod unit', function () {
             'whoami-pod.pod.d/sleep.local.conf' => "[X-Sablier]\nEnable=true\n\n[Service]\nSuccessExitStatus=143\n",
             'whoami-pod-web.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\nPod=whoami-pod.pod\n\n[Service]\nSuccessExitStatus=2 143\n",
         ]))
-        ->respond('containers --json', json_encode(['contract' => 1, 'containers' => [[
+        ->respond('containers --json*', json_encode(['contract' => 1, 'containers' => [[
             'id' => substr(md5('systemd-whoami-pod-web'), 0, 12), 'name' => 'systemd-whoami-pod-web', 'image' => 'docker.io/traefik/whoami:latest', 'state' => 'running', 'health' => null, 'exit_code' => null,
             'application' => 'whoami-pod', 'quadlet' => 'whoami-pod-web.container', 'unit' => 'whoami-pod-web.service', 'pod' => 'whoami-pod',
             'ports' => [], 'cpu' => null, 'memory' => null, 'memory_limit' => null, 'started_at' => null,

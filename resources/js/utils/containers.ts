@@ -15,6 +15,15 @@ export function containerState(container: Pick<HostContainerData, 'state' | 'exi
     case 'stopping':
     case 'restarting':
       return { label: container.state[0]?.toUpperCase() + container.state.slice(1), color: 'info', busy: true }
+    // The unit of a container Quadlet that has no container, as lpod's --units reports it.
+    case 'activating':
+      return { label: 'Starting', color: 'info', busy: true }
+    case 'deactivating':
+      return { label: 'Stopping', color: 'info', busy: true }
+    case 'inactive':
+      return { label: 'Stopped', color: 'neutral' }
+    case 'failed':
+      return { label: 'Failed', color: 'error' }
     case 'paused':
       return { label: 'Paused', color: 'warning' }
     case 'exited':
