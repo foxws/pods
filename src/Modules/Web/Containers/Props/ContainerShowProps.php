@@ -7,14 +7,15 @@ namespace Modules\Web\Containers\Props;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
+use Illuminate\Support\Collection;
 use Inertia\ProvidesInertiaProperties;
 use Inertia\RenderContext;
 use Integrations\Lpod\LpodClient;
 use Modules\Web\Environments\Concerns\ReadsFromHost;
 
 /**
- * The props of a container's page: its inspection first, then its logs and Quadlet, and its
- * stats only when the page polls for them.
+ * The props of a container's page: its inspection first, then its logs, Quadlet and drop-ins,
+ * and its stats only when the page polls for them.
  */
 class ContainerShowProps implements ProvidesInertiaProperties
 {
@@ -23,6 +24,13 @@ class ContainerShowProps implements ProvidesInertiaProperties
     protected Environment $environment;
 
     protected string $container;
+
+    /**
+     * The files of the container's application, read once for both its Quadlet and its drop-ins.
+     *
+     * @var Collection<int, QuadletFileData>|null
+     */
+    protected ?Collection $applicationFiles = null;
 
     public function __construct(
         protected LpodClient $lpod,
@@ -48,6 +56,7 @@ class ContainerShowProps implements ProvidesInertiaProperties
             'logs' => $this->deferFromHost(fn (): array => $this->lpod->containerLogs($this->environment, $this->container), 'details'),
             'stats' => $this->optionalFromHost(fn () => $this->lpod->containerStats($this->environment, $this->container)),
             'quadlet' => $this->deferFromHost(fn (): ?QuadletFileData => $this->quadlet(), 'details', live: $this->changesTo($this->environment, 'containers')),
+            'dropIns' => $this->deferFromHost(fn (): array => $this->dropIns(), 'details', live: $this->changesTo($this->environment, 'containers')),
         ];
     }
 
@@ -56,13 +65,48 @@ class ContainerShowProps implements ProvidesInertiaProperties
      */
     protected function quadlet(): ?QuadletFileData
     {
-        $summary = $this->lpod->container($this->environment, $this->container)->container;
+        $quadlet = $this->lpod->container($this->environment, $this->container)->container->quadlet;
 
-        if ($summary->quadlet === null || $summary->application === null) {
+        if ($quadlet === null) {
             return null;
         }
 
-        return collect($this->lpod->files($this->environment, $summary->application))
-            ->firstWhere('name', $summary->quadlet);
+        return $this->applicationFiles()->firstWhere('name', $quadlet);
+    }
+
+    /**
+     * The drop-ins of the container's Quadlet (immich-server.container.d/memory.local.conf), in the
+     * order Quadlet merges them, so the last one wins.
+     *
+     * @return list<QuadletFileData>
+     */
+    protected function dropIns(): array
+    {
+        $quadlet = $this->lpod->container($this->environment, $this->container)->container->quadlet;
+
+        if ($quadlet === null) {
+            return [];
+        }
+
+        return array_values($this->applicationFiles()
+            ->filter(fn (QuadletFileData $file): bool => str_starts_with($file->name, "{$quadlet}.d/") && str_ends_with($file->name, '.conf'))
+            ->sortBy(fn (QuadletFileData $file): string => basename($file->name), SORT_STRING)
+            ->all());
+    }
+
+    /**
+     * @return Collection<int, QuadletFileData>
+     */
+    protected function applicationFiles(): Collection
+    {
+        if ($this->applicationFiles !== null) {
+            return $this->applicationFiles;
+        }
+
+        $application = $this->lpod->container($this->environment, $this->container)->container->application;
+
+        return $this->applicationFiles = $application === null
+            ? collect()
+            : collect($this->lpod->files($this->environment, $application));
     }
 }

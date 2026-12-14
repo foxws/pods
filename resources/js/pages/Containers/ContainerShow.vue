@@ -26,6 +26,7 @@ import type {
   QuadletFileData,
 } from '@/types'
 import { containerState, ratePerSecond, type ContainerCounter } from '@/utils/containers'
+import { isLocalDropIn, isLpodDropIn, isRoutesDropIn } from '@/utils/quadlet'
 import { formatBytes, formatPercent, formatPort, formatRate, formatRelative, formatUptime } from '@/utils/format'
 import { Head, Link } from '@inertiajs/vue3'
 import type { BreadcrumbItem, TableColumn, TabsItem } from '@nuxt/ui'
@@ -37,6 +38,7 @@ const props = defineProps<{
   container?: HostProperty<ContainerDetailData>
   logs?: HostProperty<JournalEntryData[]>
   quadlet?: HostProperty<QuadletFileData | null>
+  dropIns?: HostProperty<QuadletFileData[]>
   stats?: HostProperty<ContainerStatsData>
 }>()
 
@@ -621,6 +623,54 @@ const memoryHint = computed(() =>
           v-else-if="!quadlet"
           class="h-64"
         />
+
+        <HostError
+          v-if="dropIns?.error"
+          :error="dropIns.error"
+        />
+
+        <template v-if="dropIns?.data?.length">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-muted">
+              Drop-ins change this Quadlet's keys. They apply in this order, so the last one wins.
+            </p>
+            <UButton
+              v-if="summary?.application"
+              :label="`Edit in ${summary.application}`"
+              icon="i-lucide-arrow-right"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :to="applicationShow.url([environment.id, summary.application], { query: { tab: 'files' } })"
+            />
+          </div>
+
+          <CodeBlock
+            v-for="dropIn in dropIns.data"
+            :key="dropIn.path"
+            :title="dropIn.name"
+            :subtitle="dropIn.path"
+            :content="dropIn.content"
+            numbered
+          >
+            <template #actions>
+              <UBadge
+                v-if="isLpodDropIn(dropIn.name)"
+                :label="isRoutesDropIn(dropIn.name) ? 'Pods' : 'lpod'"
+                color="neutral"
+                variant="subtle"
+                size="sm"
+              />
+              <UBadge
+                v-else-if="isLocalDropIn(dropIn.name)"
+                label="Local"
+                color="primary"
+                variant="subtle"
+                size="sm"
+              />
+            </template>
+          </CodeBlock>
+        </template>
 
         <QuadletEditModal
           v-if="summary?.application"

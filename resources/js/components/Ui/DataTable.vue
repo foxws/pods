@@ -4,7 +4,7 @@ import TableSortControls from '@/components/Ui/TableSortControls.vue'
 import { useTableSort } from '@/composables/tables'
 import type { SortableColumn, TableSort } from '@/utils/sorting'
 import type { TableColumn, TabsItem } from '@nuxt/ui'
-import { usePage } from '@inertiajs/vue3'
+import { useQueryParameter } from '@/composables/query'
 import { computed, ref } from 'vue'
 
 export type DataTableFilter<T> = {
@@ -50,10 +50,9 @@ defineSlots<
 >()
 
 const filter = ref(props.filters[0]?.value ?? 'all')
-const page = usePage()
 
 /** The search palette links here with ?search= for resources without a page of their own. */
-const search = ref(props.searchText ? (new URL(page.url, 'http://pods.local').searchParams.get('search') ?? '') : '')
+const search = ref(props.searchText ? (useQueryParameter('search') ?? '') : '')
 
 const rows = computed(() => props.data ?? [])
 
