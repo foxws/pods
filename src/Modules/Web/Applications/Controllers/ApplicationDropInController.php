@@ -35,7 +35,7 @@ class ApplicationDropInController implements HasMiddleware
 
     /**
      * Adds or replaces a drop-in, and restarts the application when asked, so it applies. One that opts
-     * a container in to Sablier is refused while suspend stops that container.
+     * a container or a pod in to Sablier is refused while suspend stops that container or one in the pod.
      */
     public function update(WriteDropInRequest $request, Environment $environment, string $application, WriteDropIn $writeDropIn, DeliverRoutes $deliverRoutes, LpodClient $lpod): RedirectResponse
     {
@@ -45,10 +45,16 @@ class ApplicationDropInController implements HasMiddleware
         $content = $request->string('content')->toString();
 
         try {
-            $container = preg_replace('/\.container$/', '', UnitFile::quadletOf($name));
+            if (ResolveSleepingUnits::optsIn($content)) {
+                $quadlet = UnitFile::quadletOf($name);
+                $containers = str_ends_with($quadlet, '.pod')
+                    ? ResolveSleepingUnits::podContainers($lpod->files($environment, $application), [substr($quadlet, 0, -strlen('.pod'))])
+                    : [preg_replace('/\.container$/', '', $quadlet)];
+                $suspended = array_values(array_intersect($containers, $lpod->suspend($environment, $application)->settings->containers ?? []));
 
-            if (ResolveSleepingUnits::optsIn($content) && in_array($container, $lpod->suspend($environment, $application)->settings->containers ?? [], true)) {
-                throw CannotSleepApplicationException::suspended((string) $container);
+                if ($suspended !== []) {
+                    throw CannotSleepApplicationException::suspended(implode(', ', $suspended));
+                }
             }
         } catch (CannotSleepApplicationException|LpodException $exception) {
             toast(title: __(':name not saved', ['name' => $name]), description: $exception->getMessage(), type: 'error');

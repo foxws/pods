@@ -227,6 +227,7 @@ test('offers only the presets that fit a Quadlet, and starts a drop-in with the 
     'lifecycle',
     'start-at-boot',
     'manual-start',
+    'sleep',
   ])
   expect(dropInPresetsFor('hello.volume', quadletTypes)).toEqual([])
 
