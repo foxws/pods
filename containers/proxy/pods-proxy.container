@@ -27,9 +27,7 @@ Volume=pods-proxy-data.volume:/data:rw,Z
 Volume=pods-proxy-config.volume:/config:rw,Z
 # The proxy listens on 80 and 443 inside the container, but publishes no
 # host ports itself: a drop-in picks them, because they differ per host.
-# "lpod proxy settings set" (the Proxy section of a host's settings in Pods)
-# writes pods-proxy.container.d/lpod-proxy.conf with them, and with the image
-# and the DNS token. By hand, add one such as pods-proxy.container.d/ports.conf:
+# By hand, add one such as pods-proxy.container.d/ports.conf:
 #   [Container]
 #   PublishPort=80:80
 #   PublishPort=443:443
