@@ -37,13 +37,22 @@ const onSubmit = (close: () => void): void => {
   <FormModal
     v-model:open="open"
     :title="title"
-    :description="description"
     :submit-label="confirmLabel"
     :processing="processing"
     @submit="onSubmit"
   >
-    <template #body>
+    <template
+      v-if="description || $slots.default || confirmText"
+      #body
+    >
       <div class="flex flex-col gap-4">
+        <p
+          v-if="description"
+          class="text-sm text-muted"
+        >
+          {{ description }}
+        </p>
+
         <slot />
 
         <UFormField

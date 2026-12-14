@@ -64,7 +64,10 @@ const onEnter = (event: KeyboardEvent): void => {
       <slot />
     </template>
 
-    <template #body>
+    <template
+      v-if="tabs?.length || $slots.body"
+      #body
+    >
       <div
         @submit.prevent="emit('submit', close)"
         @keydown.enter="onEnter($event)"
