@@ -37,7 +37,7 @@ Saving the drop-in gives the proxy the application's routes again, now through S
 
 When a container or a pod of an application has `[X-Sablier]` `Enable=true`, Sablier runs, and the proxy has Sablier's Caddy plugin, Pods sends every route of that application through Sablier:
 
-- The proxy joins Sablier's network, through the application's routes drop-in (`pods-proxy.container.d/pods-routes-APP.conf`).
+- The proxy joins Sablier's network through one drop-in, `pods-proxy.container.d/pods-sablier.conf`, which every application that sleeps shares, since Podman won't start a container that names a network twice. Pods removes it once no application sleeps.
 - Each route asks Sablier to start the application's opted-in units first, and to keep them running for 30 minutes after the last request. Pods names each unit by what its running container reports, or else by `ServiceName=` or the Quadlet's name, so a sleeping application, which has no container, is named the same way. A pod is its pod unit: `ServiceName=` in its `[Pod]`, or else the Quadlet's name with `-pod`, such as `whoami-pod.service` for `whoami.pod`. Suspend can't pick a container in a pod that sleeps, since Sablier stops it with the pod.
 - The main site, and the routes via it, show Sablier's waiting page while the units start. Other routes, such as an API or WebSockets, hold the request for up to a minute instead, since a page would break them.
 

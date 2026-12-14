@@ -10,7 +10,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * A drop-in of one of an application's Quadlets, named as lpod's APP files names it. lpod's own
- * drop-ins (lpod-*.conf) and Pods' for the proxy's routes (pods-routes-*.conf) belong to what writes
+ * drop-ins (lpod-*.conf) and Pods' for the proxy's routes (pods-routes-*.conf, pods-sablier.conf) belong to what writes
  * them, so they can't be named here.
  */
 class DropInRequest extends FormRequest
@@ -20,7 +20,7 @@ class DropInRequest extends FormRequest
      */
     public static function namePattern(): string
     {
-        return '/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}\.('.QuadletType::pattern().')\.d\/(?!lpod-|pods-routes-)[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\.conf$/';
+        return '/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}\.('.QuadletType::pattern().')\.d\/(?!lpod-|pods-routes-|pods-sablier\.conf$)[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\.conf$/';
     }
 
     public function authorize(): bool
@@ -45,7 +45,7 @@ class DropInRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name.regex' => __('Use letters, digits, dots, dashes and underscores, without lpod- or pods-routes- at the start.'),
+            'name.regex' => __('Use letters, digits, dots, dashes and underscores, without lpod- or pods-routes- at the start, and not pods-sablier.conf.'),
         ];
     }
 }

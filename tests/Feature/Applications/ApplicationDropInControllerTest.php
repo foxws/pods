@@ -101,6 +101,7 @@ it('refuses names that are not a drop-in of a Quadlet, or are lpod\'s own', func
 })->with([
     'lpod\'s own' => 'immich.pod.d/lpod-ondemand.conf',
     'Pods\' own for the proxy\'s routes' => 'immich.pod.d/pods-routes-hello.conf',
+    'Pods\' own for Sablier\'s network' => 'pods-proxy.container.d/pods-sablier.conf',
     'a Quadlet' => 'immich-server.container',
     'not a .conf' => 'immich-server.container.d/memory.local',
     'another folder' => 'immich-server.container.d/../memory.conf',
