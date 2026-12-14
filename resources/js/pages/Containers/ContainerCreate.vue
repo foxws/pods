@@ -31,7 +31,8 @@ import {
   volumeOptions,
   type QuadletFile,
 } from '@/utils/quadlet'
-import { Head, usePage } from '@inertiajs/vue3'
+import { useQueryParameter } from '@/composables/query'
+import { Head } from '@inertiajs/vue3'
 import type { BreadcrumbItem, SelectItem, TabsItem } from '@nuxt/ui'
 import { computed, reactive, ref, watch } from 'vue'
 
@@ -45,8 +46,7 @@ const props = defineProps<{
   volumeOwnerships: VolumeOwnershipOption[]
 }>()
 
-const page = usePage()
-const prefillImage = new URL(page.url, 'http://pods.local').searchParams.get('image') ?? ''
+const prefillImage = useQueryParameter('image') ?? ''
 
 type Port = { host: string; container: string; protocol: 'tcp' | 'udp' }
 type Mount = {
