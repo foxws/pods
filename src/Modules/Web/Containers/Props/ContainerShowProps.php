@@ -88,11 +88,10 @@ class ContainerShowProps implements ProvidesInertiaProperties
             return [];
         }
 
-        return $this->applicationFiles()
+        return array_values($this->applicationFiles()
             ->filter(fn (QuadletFileData $file): bool => str_starts_with($file->name, "{$quadlet}.d/") && str_ends_with($file->name, '.conf'))
             ->sortBy(fn (QuadletFileData $file): string => basename($file->name), SORT_STRING)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
