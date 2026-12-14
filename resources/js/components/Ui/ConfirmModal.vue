@@ -40,13 +40,21 @@ const onSubmit = (close: () => void): void => {
     :description="description"
     :submit-label="confirmLabel"
     :processing="processing"
+    :ui="{ description: 'sr-only' }"
     @submit="onSubmit"
   >
     <template
-      v-if="$slots.default || confirmText"
+      v-if="description || $slots.default || confirmText"
       #body
     >
       <div class="flex flex-col gap-4">
+        <p
+          v-if="description"
+          class="text-sm text-muted"
+        >
+          {{ description }}
+        </p>
+
         <slot />
 
         <UFormField
