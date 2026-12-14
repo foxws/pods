@@ -18,7 +18,7 @@ class PodData extends Data
      * @param  list<string>  $networks
      */
     public function __construct(
-        public string $id,
+        public ?string $id,
         public string $name,
         public string $status,
         public ?string $application,
@@ -37,7 +37,7 @@ class PodData extends Data
     public static function fromLpod(array $payload): self
     {
         return new self(
-            id: (string) $payload['id'],
+            id: isset($payload['id']) ? (string) $payload['id'] : null,
             name: (string) $payload['name'],
             status: (string) ($payload['status'] ?? 'unknown'),
             application: $payload['application'] ?? null,

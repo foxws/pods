@@ -1,5 +1,5 @@
 import type { ContainerStatsData } from '@/types'
-import { isNearMemoryLimit, ratePerSecond } from '@/utils/containers'
+import { containerState, isNearMemoryLimit, ratePerSecond } from '@/utils/containers'
 import { expect, test } from 'vite-plus/test'
 
 const sample = (net_in: number | null, sampled_at: string | null): ContainerStatsData => ({
@@ -35,4 +35,15 @@ test('warns at 90% of a memory limit, and never without one', () => {
   expect(isNearMemoryLimit({ memory: 800, memory_limit: 1000 })).toBe(false)
   expect(isNearMemoryLimit({ memory: 4_000, memory_limit: null })).toBe(false)
   expect(isNearMemoryLimit({ memory: null, memory_limit: 1000 })).toBe(false)
+})
+
+test('labels the unit of a container Quadlet without a container, and polls while it starts or stops', () => {
+  expect(
+    ['inactive', 'failed', 'activating', 'deactivating'].map((state) => containerState({ state, exit_code: null })),
+  ).toEqual([
+    { label: 'Stopped', color: 'neutral' },
+    { label: 'Failed', color: 'error' },
+    { label: 'Starting', color: 'info', busy: true },
+    { label: 'Stopping', color: 'info', busy: true },
+  ])
 })

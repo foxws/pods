@@ -105,7 +105,7 @@ it('offers a pod by name on its network, and a port published on every address t
 
 it('tells where an application without a network can be reached', function (array $container, array $reachable) {
     fakeLpod()
-        ->respond('containers --json', json_encode(['contract' => 1, 'containers' => [$container]]))
+        ->respond('containers --json*', json_encode(['contract' => 1, 'containers' => [$container]]))
         ->respond('networks --json', json_encode(['contract' => 1, 'networks' => [hostNetwork('iot', ['hello'], driver: 'macvlan', dns: false)]]));
 
     expect(reachableOn($this, 'hello'))->toBe($reachable);
@@ -129,7 +129,7 @@ it('tells where an application without a network can be reached', function (arra
 
 it('offers a container on a network by name, on the port inside it, without its loopback publish', function () {
     fakeLpod()
-        ->respond('containers --json', json_encode(['contract' => 1, 'containers' => [
+        ->respond('containers --json*', json_encode(['contract' => 1, 'containers' => [
             hostContainer('systemd-hello', 'hello', ['127.0.0.1:8222->80/tcp']),
             hostContainer('systemd-hello-worker', 'hello'),
             hostContainer('systemd-other', 'other', ['0.0.0.0:9000->9000/tcp']),
@@ -159,7 +159,7 @@ it('gives the routes modal the kinds of upstream, with an example of the ones a 
 });
 
 it('still shows the routes when the host cannot list its containers', function () {
-    fakeLpod()->respond('containers --json', new HostResult(1, '', 'podman ps failed'));
+    fakeLpod()->respond('containers --json*', new HostResult(1, '', 'podman ps failed'));
 
     $this->actingAs($this->owner)
         ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))

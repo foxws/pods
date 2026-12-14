@@ -18,7 +18,7 @@ class HostContainerData extends Data
      * @param  int|null  $memory_limit  the lower of its own Memory= and its unit's MemoryMax=, in bytes, or null without a limit
      */
     public function __construct(
-        public string $id,
+        public ?string $id,
         public string $name,
         public ?string $image,
         public string $state,
@@ -41,7 +41,7 @@ class HostContainerData extends Data
     public static function fromLpod(array $payload): self
     {
         return new self(
-            id: (string) $payload['id'],
+            id: isset($payload['id']) ? (string) $payload['id'] : null,
             name: (string) $payload['name'],
             image: $payload['image'] ?? null,
             state: (string) ($payload['state'] ?? 'unknown'),

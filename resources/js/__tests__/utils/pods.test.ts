@@ -34,3 +34,15 @@ test('labels a status podman reports, and an unknown one', () => {
     'Unknown',
   ])
 })
+
+test('labels the unit of a pod Quadlet without a pod, and counts it as stopped when inactive or failed', () => {
+  expect(['inactive', 'failed', 'activating'].map((status) => podStatus(pod({ id: null, status })).label)).toEqual([
+    'Stopped',
+    'Failed',
+    'Starting',
+  ])
+  expect(['inactive', 'failed', 'activating'].filter((status) => isStoppedPod(pod({ id: null, status })))).toEqual([
+    'inactive',
+    'failed',
+  ])
+})

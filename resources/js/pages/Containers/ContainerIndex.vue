@@ -49,7 +49,11 @@ useHostPolling(['containers'], isBusy)
 const filters: DataTableFilter<HostContainerData>[] = [
   { label: 'All', value: 'all' },
   { label: 'Running', value: 'running', match: (container) => container.state === 'running' },
-  { label: 'Stopped', value: 'stopped', match: (container) => ['stopped', 'created'].includes(container.state) },
+  {
+    label: 'Stopped',
+    value: 'stopped',
+    match: (container) => ['stopped', 'created', 'inactive', 'failed'].includes(container.state),
+  },
   { label: 'Exited', value: 'exited', match: (container) => container.state === 'exited' },
   { label: 'Unmanaged', value: 'unmanaged', match: (container) => !container.quadlet },
 ]
@@ -91,13 +95,32 @@ const { send, processing } = useHostAction()
 const operate = (container: HostContainerData, operation: ContainerOperation): void =>
   send('post', ContainerOperationController.url([props.environment.id, container.name, operation]))
 
+/**
+ * The container's page, or, for the unit of a container Quadlet that has no container (lpod's
+ * --units), its application's, where it starts.
+ */
+const containerUrl = (container: HostContainerData): string | undefined => {
+  if (container.id !== null) {
+    return show.url([props.environment.id, container.name])
+  }
+
+  return container.application ? applicationShow.url([props.environment.id, container.application]) : undefined
+}
+
 const actions = (container: HostContainerData): DropdownMenuItem[][] => [
-  [{ label: 'Open', icon: 'i-lucide-square-arrow-out-up-right', to: show.url([props.environment.id, container.name]) }],
+  [
+    {
+      label: container.id === null ? 'Open application' : 'Open',
+      icon: 'i-lucide-square-arrow-out-up-right',
+      to: containerUrl(container),
+      disabled: !containerUrl(container),
+    },
+  ],
   [
     {
       label: 'Start',
       icon: 'i-lucide-play',
-      disabled: container.state === 'running',
+      disabled: container.state === 'running' || container.id === null,
       onSelect: () => operate(container, 'start'),
     },
     {
@@ -193,14 +216,15 @@ const searchText = (container: HostContainerData): string =>
         :loading="!containers"
         :filters="filters"
         :search-text="searchText"
-        :row-key="(container) => container.id"
+        :row-key="(container) => container.id ?? container.name"
         search-placeholder="Filter containers"
         empty="No containers match this filter."
         label="Containers"
       >
         <template #item="{ row }">
-          <Link
-            :href="show.url([environment.id, row.name])"
+          <component
+            :is="containerUrl(row) ? Link : 'div'"
+            :href="containerUrl(row)"
             class="flex min-h-16 items-center gap-3 px-3 py-2.5"
           >
             <span class="flex min-w-0 flex-1 flex-col">
@@ -208,12 +232,13 @@ const searchText = (container: HostContainerData): string =>
               <span class="truncate font-mono text-xs text-muted">{{ shortImage(row.image) }}</span>
             </span>
             <StateBadge v-bind="containerState(row)" />
-          </Link>
+          </component>
         </template>
 
         <template #name-cell="{ row }">
-          <Link
-            :href="show.url([environment.id, row.original.name])"
+          <component
+            :is="containerUrl(row.original) ? Link : 'span'"
+            :href="containerUrl(row.original)"
             class="flex flex-col"
           >
             <span class="font-medium text-highlighted">{{ row.original.name }}</span>
@@ -222,7 +247,7 @@ const searchText = (container: HostContainerData): string =>
               :class="row.original.quadlet ? 'text-muted' : 'text-warning'"
               >{{ row.original.quadlet ?? 'not managed by Quadlet' }}</span
             >
-          </Link>
+          </component>
         </template>
 
         <template #state-cell="{ row }">
@@ -283,7 +308,7 @@ const searchText = (container: HostContainerData): string =>
         <template #footer>
           <UAlert
             v-for="container in unmanaged"
-            :key="container.id"
+            :key="container.name"
             color="warning"
             variant="subtle"
             icon="i-lucide-triangle-alert"
@@ -312,7 +337,7 @@ const searchText = (container: HostContainerData): string =>
         <ul class="flex flex-col divide-y divide-default rounded-lg border border-default text-sm">
           <li
             v-for="container in stopped"
-            :key="container.id"
+            :key="container.name"
             class="flex items-center justify-between gap-3 px-3 py-2"
           >
             <span class="flex min-w-0 flex-col">
