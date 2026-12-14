@@ -17,7 +17,9 @@ use Integrations\Lpod\LpodClient;
  *
  * 1. the routes lpod kept itself for the application, from Pods 1.x, are removed once (APP routes remove);
  * 2. a drop-in of the proxy joins the application's networks, so it reaches the containers by name
- *    (APP files write pods-proxy.container.d/pods-routes-APP.conf), or goes when there are no routes;
+ *    (APP files write pods-proxy.container.d/pods-routes-APP.conf), or goes when there are no routes.
+ *    Sablier's network has a drop-in of its own (pods-sablier.conf) while any application sleeps, since
+ *    Podman refuses to start a container that names a network twice;
  * 3. a running proxy whose networks changed restarts, once for all of them;
  * 4. the site file goes into its sites folder (APP mount write, on the host, through the proxy's
  *    read-only /etc/caddy), in the layout of its Caddyfile, and the other layout's file goes;
@@ -35,6 +37,12 @@ use Integrations\Lpod\LpodClient;
 class DeliverRoutes
 {
     public const string SitesFolder = '/etc/caddy/sites';
+
+    /**
+     * The proxy's drop-in for Sablier's network, shared by every application that sleeps. pods-routes-sablier.conf
+     * would be the routes drop-in of an application named sablier, as the catalog's is.
+     */
+    public const string SablierDropIn = InstallProxy::Application.'.container.d/pods-sablier.conf';
 
     public function __construct(
         protected LpodClient $lpod,
@@ -70,17 +78,21 @@ class DeliverRoutes
         }
 
         $sablier = array_filter($units) !== [] ? ($this->findSablier)($environment, $proxy, $withoutSablierOf) : null;
+        $sleeping = $this->sleepingAfter($environment, $routes, $units, $sablier);
         $restart = false;
 
         foreach ($routes as $application => $applicationRoutes) {
             $networks = $applicationRoutes === [] ? [] : $this->networks($files[$application]);
 
-            if ($sablier !== null && $units[$application] !== []) {
-                $networks[] = $sablier->network;
-            }
-
             $restart = $this->removeLpodRoutes($environment, (string) $application, $proxy) || $restart;
-            $restart = $this->writeNetworks($environment, (string) $application, array_values(array_unique($networks))) || $restart;
+            $restart = $this->writeNetworks($environment, self::networksDropIn((string) $application), "{$application}'s containers", $networks) || $restart;
+        }
+
+        // Without a Sablier to look at, the drop-in stays as it is while applications it didn't deliver still sleep.
+        if ($sleeping === []) {
+            $restart = $this->writeNetworks($environment, self::SablierDropIn, 'Sablier', []) || $restart;
+        } elseif ($sablier !== null) {
+            $restart = $this->writeNetworks($environment, self::SablierDropIn, 'Sablier', [$sablier->network]) || $restart;
         }
 
         if ($proxy->running && $restart) {
@@ -104,7 +116,9 @@ class DeliverRoutes
             ($this->reloadProxy)($environment);
         }
 
-        $this->rememberSleeping($environment, $routes, $units, $sablier);
+        if ($sleeping !== ($environment->sleeping_applications ?? [])) {
+            $environment->update(['sleeping_applications' => $sleeping]);
+        }
 
         return true;
     }
@@ -123,13 +137,15 @@ class DeliverRoutes
     }
 
     /**
-     * Keeps which of the host's applications have their routes through Sablier now, so lists can show
-     * them as sleeping without reading every application's files.
+     * Which of the host's applications have their routes through Sablier once these are delivered: the ones
+     * delivered now that opted in while a Sablier runs, and the ones remembered that weren't delivered. Pods
+     * keeps them, so lists can show them as sleeping without reading every application's files.
      *
      * @param  array<string, list<RouteData>>  $routes
      * @param  array<string, list<string>>  $units
+     * @return list<string>
      */
-    protected function rememberSleeping(Environment $environment, array $routes, array $units, ?SablierData $sablier): void
+    protected function sleepingAfter(Environment $environment, array $routes, array $units, ?SablierData $sablier): array
     {
         $delivered = array_map(strval(...), array_keys($routes));
         $sleeping = $sablier === null ? [] : array_map(strval(...), array_keys(array_filter(
@@ -141,9 +157,7 @@ class DeliverRoutes
         $remembered = array_values(array_unique([...array_diff($environment->sleeping_applications ?? [], $delivered), ...$sleeping]));
         sort($remembered);
 
-        if ($remembered !== ($environment->sleeping_applications ?? [])) {
-            $environment->update(['sleeping_applications' => $remembered]);
-        }
+        return $remembered;
     }
 
     /**
@@ -167,7 +181,7 @@ class DeliverRoutes
         return array_any(
             $this->lpod->files($environment, InstallProxy::Application),
             fn (QuadletFileData $file): bool => $file->name !== self::networksDropIn($application)
-                && preg_match('#^'.preg_quote(InstallProxy::Application, '#').'\.container\.d/pods-routes-.+\.conf$#', $file->name) === 1
+                && preg_match('#^'.preg_quote(InstallProxy::Application, '#').'\.container\.d/pods-(routes-.+|sablier)\.conf$#', $file->name) === 1
                 && array_any($networks, fn (string $network): bool => preg_match('/^Network='.preg_quote($network, '/').'$/m', $file->content) === 1),
         );
     }
@@ -197,20 +211,20 @@ class DeliverRoutes
     }
 
     /**
-     * @param  list<string>  $networks  the ones the proxy joins for the application, none when it has no routes
+     * @param  string  $name  the drop-in, next to the proxy's Quadlet
+     * @param  string  $reaches  what the networks let the proxy reach, for the drop-in's comment
+     * @param  list<string>  $networks  the ones the proxy joins through it, none to remove it
      * @return bool whether the drop-in changed, which takes a restart of the proxy
      */
-    protected function writeNetworks(Environment $environment, string $application, array $networks): bool
+    protected function writeNetworks(Environment $environment, string $name, string $reaches, array $networks): bool
     {
-        $name = self::networksDropIn($application);
-
         $current = array_find(
             $this->lpod->files($environment, InstallProxy::Application),
             fn (QuadletFileData $file): bool => $file->name === $name,
         )?->content;
 
         $wanted = $networks === [] ? null : implode("\n", [
-            "# Written by Pods: lets the proxy reach {$application}'s containers by name.",
+            "# Written by Pods: lets the proxy reach {$reaches} by name.",
             '[Container]',
             ...array_map(fn (string $network): string => "Network={$network}", $networks),
         ])."\n";

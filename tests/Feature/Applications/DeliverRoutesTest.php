@@ -425,7 +425,7 @@ function sleepingHello(FakeHostRunner $lpod, ?array $containers = null, string $
         ->respond('container systemd-pods-proxy exec --json -- caddy list-modules', json_encode(['contract' => 1, 'exit_code' => 0, 'stdout' => $modules, 'stderr' => '']));
 }
 
-it('sends the routes of an application that opted in to Sablier through it, and joins Sablier\'s network', function () use ($helloRoutes) {
+it('sends the routes of an application that opted in to Sablier through it, and joins Sablier\'s network once', function () use ($helloRoutes) {
     $lpod = sleepingHello(fakeLpod());
 
     saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
@@ -460,7 +460,40 @@ it('sends the routes of an application that opted in to Sablier through it, and 
         		reverse_proxy systemd-hello-mailpit:8025 {
         CADDY);
     $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[3] ?? null) === 'pods-proxy.container.d/pods-routes-hello.conf'
-        && str_ends_with((string) $input, "[Container]\nNetwork=hello.network\nNetwork=sablier.network\n"));
+        && str_ends_with((string) $input, "[Container]\nNetwork=hello.network\n"));
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[3] ?? null) === 'pods-proxy.container.d/pods-sablier.conf'
+        && str_ends_with((string) $input, "[Container]\nNetwork=sablier.network\n"));
+});
+
+it('names Sablier\'s network once for every application that sleeps, so the proxy still starts', function () use ($helloRoutes) {
+    $this->environment->update(['sleeping_applications' => ['pods']]);
+    $lpod = sleepingHello(fakeLpod())->respond('pods-proxy files --json', json_encode(['contract' => 1, 'files' => [
+        ['name' => 'pods-proxy.container', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container', 'content' => "[Container]\n"],
+        ['name' => 'pods-proxy.container.d/pods-routes-hello.conf', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container.d/pods-routes-hello.conf', 'content' => helloDropIn()."Network=sablier.network\n"],
+        ['name' => 'pods-proxy.container.d/pods-sablier.conf', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container.d/pods-sablier.conf', 'content' => "# Written by Pods: lets the proxy reach Sablier by name.\n[Container]\nNetwork=sablier.network\n"],
+    ]]));
+
+    saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
+
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[3] ?? null) === 'pods-proxy.container.d/pods-routes-hello.conf' && $input === helloDropIn());
+    expect(ranAt($lpod, fn (array $arguments): bool => ($arguments[3] ?? null) === 'pods-proxy.container.d/pods-sablier.conf'))->toBeFalse()
+        ->and($this->environment->refresh()->sleeping_applications)->toBe(['hello', 'pods']);
+});
+
+it('removes Sablier\'s network once no application sleeps', function () use ($helloRoutes) {
+    $this->environment->update(['sleeping_applications' => ['hello']]);
+    $lpod = fakeLpod()
+        ->respond('proxy routes --json', proxyWithoutLpodRoutes())
+        ->respond('hello files --json', filesWithNetwork('hello'))
+        ->respond('pods-proxy files --json', json_encode(['contract' => 1, 'files' => [
+            ['name' => 'pods-proxy.container', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container', 'content' => "[Container]\n"],
+            ['name' => 'pods-proxy.container.d/pods-sablier.conf', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container.d/pods-sablier.conf', 'content' => "[Container]\nNetwork=sablier.network\n"],
+        ]]));
+
+    saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
+
+    $lpod->assertRan(['pods-proxy', 'files', 'remove', 'pods-proxy.container.d/pods-sablier.conf', '--json']);
+    expect($this->environment->refresh()->sleeping_applications)->toBe([]);
 });
 
 it('puts Sablier inside the handlers of a proxy in the wildcard layout', function () use ($helloRoutes) {
@@ -521,7 +554,11 @@ it('neither writes, checks nor reloads sites that stay the same', function () us
 
 it('takes Sablier out of the other applications\' routes before removing it, since its network goes with it', function () {
     ApplicationRoute::factory()->for($this->environment)->create(['application' => 'hello', 'host' => 'hello.home.arpa', 'upstream' => 'systemd-hello:8000']);
-    $lpod = sleepingHello(fakeLpod())->respond('pods-proxy files --json', proxyFilesWithDropIn(helloDropIn().'Network=sablier.network'."\n"));
+    $lpod = sleepingHello(fakeLpod())->respond('pods-proxy files --json', json_encode(['contract' => 1, 'files' => [
+        ['name' => 'pods-proxy.container', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container', 'content' => "[Container]\n"],
+        ['name' => 'pods-proxy.container.d/pods-routes-hello.conf', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container.d/pods-routes-hello.conf', 'content' => helloDropIn()],
+        ['name' => 'pods-proxy.container.d/pods-sablier.conf', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container.d/pods-sablier.conf', 'content' => "[Container]\nNetwork=sablier.network\n"],
+    ]]));
 
     $this->actingAs($this->owner)
         ->delete(action([ApplicationController::class, 'destroy'], [$this->environment, 'sablier']), ['confirmation' => 'sablier'])
@@ -529,9 +566,8 @@ it('takes Sablier out of the other applications\' routes before removing it, sin
 
     runDispatched(RemoveApplication::class);
 
-    $dropIn = ranAt($lpod, fn (array $arguments, ?string $input = null): bool => ($arguments[3] ?? null) === 'pods-proxy.container.d/pods-routes-hello.conf');
+    $dropIn = ranAt($lpod, fn (array $arguments): bool => $arguments === ['pods-proxy', 'files', 'remove', 'pods-proxy.container.d/pods-sablier.conf', '--json']);
 
-    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[3] ?? null) === 'pods-proxy.container.d/pods-routes-hello.conf' && $input === helloDropIn());
     expect(siteWrittenFor($lpod, 'hello')['content'])->not->toContain('sablier')
         ->and($dropIn)->toBeLessThan(ranAt($lpod, fn (array $arguments): bool => $arguments[0] === 'sablier' && $arguments[1] === 'remove'))
         ->and(ApplicationTask::sole()->status)->toBe(ApplicationTaskStatus::Completed);

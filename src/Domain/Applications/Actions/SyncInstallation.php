@@ -13,9 +13,9 @@ class SyncInstallation
 {
     /**
      * Drop-ins lpod writes itself, such as lpod-ondemand.conf, and the ones Pods writes for the proxy's
-     * routes, such as pods-routes-hello.conf, aren't changes outside Pods.
+     * routes, such as pods-routes-hello.conf and pods-sablier.conf, aren't changes outside Pods.
      */
-    public const string ManagedDropInPattern = '#\.d/(lpod|pods-routes)-[^/]+\.conf$#';
+    public const string ManagedDropInPattern = '#\.d/((lpod|pods-routes)-[^/]+|pods-sablier)\.conf$#';
 
     /**
      * Drop-ins that belong to the host, such as memory.local.conf, aren't either: they're the owner's

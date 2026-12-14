@@ -27,7 +27,7 @@ class QuadletFilesRequest extends FormRequest
         $extensions = implode('|', [QuadletType::pattern(), ...QuadletSourceData::SupportingExtensions]);
         $types = QuadletType::pattern();
 
-        return "/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}\\.(({$extensions})|({$types})\\.d\\/(?!lpod-|pods-routes-)(?![A-Za-z0-9_.-]*\\.local\\.conf$)[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\\.conf)$/";
+        return "/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}\\.(({$extensions})|({$types})\\.d\\/(?!lpod-|pods-routes-|pods-sablier\\.conf$)(?![A-Za-z0-9_.-]*\\.local\\.conf$)[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\\.conf)$/";
     }
 
     public function authorize(): bool

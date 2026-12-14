@@ -71,6 +71,7 @@ it('does not count the drop-ins Pods writes for the proxy\'s routes as changes',
     fakeLpod()->respond('immich files --json', lpodFiles([
         ...lpodFixtureFiles(),
         'immich.pod.d/pods-routes-hello.conf' => "[Pod]\nNetwork=hello.network\n",
+        'immich.pod.d/pods-sablier.conf' => "[Pod]\nNetwork=sablier.network\n",
     ]));
 
     $this->artisan('pods:sync')->assertSuccessful();

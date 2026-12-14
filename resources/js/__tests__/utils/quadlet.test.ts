@@ -250,6 +250,8 @@ test("counts the drop-ins Pods writes for the proxy's routes as managed, and tel
   expect(isLpodDropIn('pods-proxy.container.d/pods-routes-hello.conf')).toBe(true)
   expect(isRoutesDropIn('pods-proxy.container.d/pods-routes-hello.conf')).toBe(true)
   expect(isRoutesDropIn('hello.container.d/lpod-ondemand.conf')).toBe(false)
+  expect(isLpodDropIn('pods-proxy.container.d/pods-sablier.conf')).toBe(true)
+  expect(isRoutesDropIn('pods-proxy.container.d/pods-sablier.conf')).toBe(true)
 })
 
 test('turns start at boot on or off in one drop-in, the off one with an empty WantedBy=', () => {
