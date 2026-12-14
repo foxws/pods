@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { create as createApplication } from '@/actions/Modules/Web/Applications/Controllers/ApplicationController'
 import HostError from '@/components/Environments/HostError.vue'
 import CardHeader from '@/components/Ui/CardHeader.vue'
-import type { ApplicationSleepData, HostProperty } from '@/types'
+import type { ApplicationSleepData, EnvironmentData, HostProperty } from '@/types'
 import { computed } from 'vue'
 
 const props = defineProps<{
+  environment: EnvironmentData
   sleep?: HostProperty<ApplicationSleepData>
   sleeping: boolean
 }>()
@@ -42,15 +44,24 @@ const data = computed(() => props.sleep?.data ?? null)
         color="warning"
         variant="subtle"
         icon="i-lucide-triangle-alert"
-        title="Sablier isn't running on this host"
-        description="Its routes go straight to its containers until Sablier runs. Start it from Pods, and the proxy sends them through Sablier once it runs."
+        title="Sablier isn't running"
+        description="Install the Sablier application from the catalog and start it. Until then, this application doesn't sleep."
+        :actions="[
+          {
+            label: 'Open the catalog',
+            color: 'warning',
+            variant: 'outline',
+            size: 'xs',
+            to: createApplication.url(environment.id),
+          },
+        ]"
       />
       <p
         v-else
         class="text-muted"
       >
-        Suspend can still stop its other containers, such as a queue worker, while nobody visits. Remove the [X-Sablier]
-        drop-in on the Quadlet files tab to stop sleeping.
+        Suspend can still pause its other containers, such as a queue worker. To stop sleeping, remove the [X-Sablier]
+        drop-in on the Quadlet files tab.
       </p>
     </div>
     <USkeleton

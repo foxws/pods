@@ -61,7 +61,7 @@ Pods refuses suspend settings that pick a container that sleeps, and refuses the
 ## When it doesn't wake
 
 - **The page shows Failed, not Sleeping.** The unit exited with a code `SuccessExitStatus=` doesn't list. `journalctl --user -u APP.service` shows it, such as `status=2/INVALIDARGUMENT`. Add that code to the drop-in, then restart the application once.
-- **The Sleep card says Sablier isn't running.** Start Sablier from Pods. The routes follow once it runs.
+- **The Sleep card says Sablier isn't running.** Install the Sablier application from the catalog and start it. The routes follow once it runs.
 - **The routes go straight to the containers.** The proxy may run an image without the plugin: a custom image in its settings, or an old local copy of Pods' image. Check with `podman exec systemd-pods-proxy caddy list-modules | grep sablier` on the host.
 - **Saving the drop-in shows a warning about the proxy.** Caddy refused the new routes, so the proxy keeps the ones it had. The warning has Caddy's message.
 
