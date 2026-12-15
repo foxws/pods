@@ -448,17 +448,7 @@ it('sends the routes of an application that opted in to Sablier through it, and 
         	}
         }
         CADDY)
-        ->and($site)->toContain(<<<'CADDY'
-        	route {
-        		sablier http://systemd-sablier:10000 {
-        			names hello.service
-        			session_duration 30m
-        			blocking {
-        				timeout 1m
-        			}
-        		}
-        		reverse_proxy systemd-hello-mailpit:8025 {
-        CADDY);
+        ->and($site)->toContain("\tlog_skip @pods-monitor\n\treverse_proxy systemd-hello-mailpit:8025 {\n");
     $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[3] ?? null) === 'pods-proxy.container.d/pods-routes-hello.conf'
         && str_ends_with((string) $input, "[Container]\nNetwork=hello.network\n"));
     $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[3] ?? null) === 'pods-proxy.container.d/pods-sablier.conf'
@@ -520,6 +510,40 @@ it('wakes the unit a running container reports, and the ServiceName= of a stoppe
 
     expect(siteWrittenFor($lpod, 'hello')['content'])->toContain("\t\t\tnames hello-jobs.service,hello-web.service\n");
 });
+
+it('wakes a unit only through the routes that reach it, and the ones no route reaches with the main route', function () use ($helloRoutes) {
+    $lpod = sleepingHello(fakeLpod())
+        ->respond('hello files --json', lpodFiles([
+            'hello.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\nNetwork=hello.network\n",
+            'hello-mailpit.container' => "[Container]\nImage=docker.io/axllent/mailpit:latest\nNetwork=hello.network\n\n[X-Sablier]\nEnable=true\n",
+            'hello-worker.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\nContainerName=hello-jobs\n\n[X-Sablier]\nEnable=true\n",
+            'hello.network' => "[Network]\n",
+        ]));
+
+    saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
+
+    $site = siteWrittenFor($lpod, 'hello')['content'];
+
+    expect($site)->toContain("\t\t\tnames hello-worker.service\n\t\t\tsession_duration 30m\n\t\t\tdynamic {")
+        ->and($site)->toContain("\t\t\tnames hello-mailpit.service\n\t\t\tsession_duration 30m\n\t\t\tblocking {")
+        ->and(substr_count($site, 'hello-mailpit.service'))->toBe(1);
+});
+
+it('wakes a pod through a route to the pod or one of its containers', function (string $upstream) {
+    $lpod = sleepingHello(fakeLpod())
+        ->respond('hello files --json', lpodFiles([
+            'hello.pod' => "[Pod]\nPodName=hello\nNetwork=hello.network\n\n[X-Sablier]\nEnable=true\n",
+            'hello-web.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\nPod=hello.pod\n",
+            'hello.network' => "[Network]\n",
+        ]));
+
+    saveHelloRoutes($this, [
+        ['role' => 'app', 'host' => 'hello.home.arpa', 'upstream' => 'systemd-hello-mailpit:8025'],
+        ['role' => 'web', 'host' => 'web.hello.home.arpa', 'upstream' => $upstream],
+    ])->assertInertiaFlash('type', 'success');
+
+    expect(siteWrittenFor($lpod, 'hello')['content'])->toContain("\t\t\tnames hello-pod.service\n\t\t\tsession_duration 30m\n\t\t\tblocking {");
+})->with(['the pod' => 'hello:8000', 'its container' => 'systemd-hello-web:8000']);
 
 it('routes an application that opted in as usual while the host has no Sablier, or the proxy lacks the plugin', function (?array $containers, string $modules) use ($helloRoutes) {
     $lpod = sleepingHello(fakeLpod(), $containers, $modules);

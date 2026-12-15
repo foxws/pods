@@ -35,10 +35,12 @@ Saving the drop-in gives the proxy the application's routes again, now through S
 
 ## What Pods does
 
-When a container or a pod of an application has `[X-Sablier]` `Enable=true`, Sablier runs, and the proxy has Sablier's Caddy plugin, Pods sends every route of that application through Sablier:
+When a container or a pod of an application has `[X-Sablier]` `Enable=true`, Sablier runs, and the proxy has Sablier's Caddy plugin, Pods sends the routes that reach it through Sablier:
 
 - The proxy joins Sablier's network through one drop-in, `pods-proxy.container.d/pods-sablier.conf`, which every application that sleeps shares, since Podman won't start a container that names a network twice. Pods removes it once no application sleeps.
-- Each route asks Sablier to start the application's opted-in units first, and to keep them running for 30 minutes after the last request. Pods names each unit by what its running container reports, or else by `ServiceName=` or the Quadlet's name, so a sleeping application, which has no container, is named the same way. A pod is its pod unit: `ServiceName=` in its `[Pod]`, or else the Quadlet's name with `-pod`, such as `whoami-pod.service` for `whoami.pod`. Suspend can't pick a container in a pod that sleeps, since Sablier stops it with the pod.
+- A route asks Sablier to start the opted-in units its upstream reaches first, and to keep them running for 30 minutes after the last request. A container is reached by its name (`ContainerName=`, or `systemd-NAME`), and a pod by its name or one of its containers'. So a visit to an application's mail route wakes its mail container, and not its website.
+- Opted-in units that no route reaches, such as a queue worker, wake with the main route, so they still start when someone visits the application. [Suspend](suspend.md) fits such background work better: it keeps the website running and pauses only the worker.
+- Pods names each unit by what its running container reports, or else by `ServiceName=` or the Quadlet's name, so a sleeping application, which has no container, is named the same way. A pod is its pod unit: `ServiceName=` in its `[Pod]`, or else the Quadlet's name with `-pod`, such as `whoami-pod.service` for `whoami.pod`. Suspend can't pick a container in a pod that sleeps, since Sablier stops it with the pod.
 - The main site, and the routes via it, show Sablier's waiting page while the units start. Other routes, such as an API or WebSockets, hold the request for up to a minute instead, since a page would break them.
 
 Pods' own proxy image has the plugin. Pods asks a running proxy (`caddy list-modules`), and trusts a stopped one when it runs Pods' image. Without Sablier or the plugin, the routes go straight to the containers, as for any other application.

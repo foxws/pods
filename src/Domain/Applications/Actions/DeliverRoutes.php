@@ -8,6 +8,7 @@ use Domain\Applications\DataObjects\ProxyRoutesData;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Applications\DataObjects\RouteData;
 use Domain\Applications\DataObjects\SablierData;
+use Domain\Applications\DataObjects\SleepingUnitData;
 use Domain\Environments\Models\Environment;
 use Integrations\Lpod\Exceptions\LpodException;
 use Integrations\Lpod\LpodClient;
@@ -70,15 +71,15 @@ class DeliverRoutes
         }
 
         $files = [];
-        $units = [];
+        $sleepers = [];
 
         foreach ($routes as $application => $applicationRoutes) {
             $files[$application] = $applicationRoutes === [] ? [] : $this->filesOf($environment, (string) $application);
-            $units[$application] = ($this->resolveSleepingUnits)($environment, (string) $application, $files[$application]);
+            $sleepers[$application] = $this->resolveSleepingUnits->sleepers($environment, (string) $application, $files[$application]);
         }
 
-        $sablier = array_filter($units) !== [] ? ($this->findSablier)($environment, $proxy, $withoutSablierOf) : null;
-        $sleeping = $this->sleepingAfter($environment, $routes, $units, $sablier);
+        $sablier = array_filter($sleepers) !== [] ? ($this->findSablier)($environment, $proxy, $withoutSablierOf) : null;
+        $sleeping = $this->sleepingAfter($environment, $routes, $sleepers, $sablier);
         $restart = false;
 
         foreach ($routes as $application => $applicationRoutes) {
@@ -104,7 +105,7 @@ class DeliverRoutes
         $changed = false;
 
         foreach ($routes as $application => $applicationRoutes) {
-            $changed = $this->writeSite($environment, (string) $application, $applicationRoutes, $layout ?? $proxy->layout, $units[$application], $sablier, $previous) || $changed;
+            $changed = $this->writeSite($environment, (string) $application, $applicationRoutes, $layout ?? $proxy->layout, $sleepers[$application], $sablier, $previous) || $changed;
         }
 
         // Sites as they were need neither a check nor a reload: a restart above loaded them already.
@@ -142,15 +143,15 @@ class DeliverRoutes
      * keeps them, so lists can show them as sleeping without reading every application's files.
      *
      * @param  array<string, list<RouteData>>  $routes
-     * @param  array<string, list<string>>  $units
+     * @param  array<string, list<SleepingUnitData>>  $sleepers
      * @return list<string>
      */
-    protected function sleepingAfter(Environment $environment, array $routes, array $units, ?SablierData $sablier): array
+    protected function sleepingAfter(Environment $environment, array $routes, array $sleepers, ?SablierData $sablier): array
     {
         $delivered = array_map(strval(...), array_keys($routes));
         $sleeping = $sablier === null ? [] : array_map(strval(...), array_keys(array_filter(
-            $units,
-            fn (array $applicationUnits, string|int $application): bool => $applicationUnits !== [] && $routes[$application] !== [],
+            $sleepers,
+            fn (array $applicationSleepers, string|int $application): bool => $applicationSleepers !== [] && $routes[$application] !== [],
             ARRAY_FILTER_USE_BOTH,
         )));
 
@@ -346,13 +347,13 @@ class DeliverRoutes
      * When Pods read the files before (previous), it leaves ones that are already as they should be.
      *
      * @param  list<RouteData>  $routes
-     * @param  list<string>  $units  its units that opted in to Sablier
+     * @param  list<SleepingUnitData>  $sleepers  its units that opted in to Sablier
      * @param  array<string, string|null>|null  $previous  the site files as they were, when Pods read them
      * @return bool whether a file changed
      *
      * @throws LpodException
      */
-    protected function writeSite(Environment $environment, string $application, array $routes, string $layout, array $units, ?SablierData $sablier, ?array $previous): bool
+    protected function writeSite(Environment $environment, string $application, array $routes, string $layout, array $sleepers, ?SablierData $sablier, ?array $previous): bool
     {
         $files = $this->siteFiles($application);
 
@@ -368,7 +369,7 @@ class DeliverRoutes
 
         $file = self::SitesFolder.'/'.RenderProxySite::fileName($application, $layout);
         $others = array_values(array_diff($files, [$file]));
-        $content = ($this->renderProxySite)($application, $layout, $routes, $units, $sablier);
+        $content = ($this->renderProxySite)($application, $layout, $routes, $sleepers, $sablier);
 
         if ($previous !== null && ($previous[$file] ?? null) === $content && array_filter($others, fn (string $other): bool => ($previous[$other] ?? null) !== null) === []) {
             return false;
