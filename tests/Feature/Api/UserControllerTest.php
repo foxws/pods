@@ -30,11 +30,11 @@ it('rejects guests', function () {
 });
 
 it('lets an admin search users', function () {
-    $admin = User::factory()->create();
+    $admin = User::factory()->create(['name' => 'Admin', 'email' => 'admin@example.com']);
     $admin->assignRole('super-admin');
 
-    User::factory()->create(['name' => 'Jane Doe']);
-    User::factory()->create(['name' => 'John Smith']);
+    User::factory()->create(['name' => 'Jane Doe', 'email' => 'jane@example.com']);
+    User::factory()->create(['name' => 'John Smith', 'email' => 'john@example.com']);
 
     Sanctum::actingAs($admin);
 
