@@ -151,7 +151,7 @@ The setting doesn't cover what Pods prints itself: the setup code, the lines eac
 pods-update
 ```
 
-It fetches that release's `install.sh` and runs it, which keeps the setup it finds on the host: the port, and the proxy with its settings and Pods' route as you set them in Pods. Pods' data and its `pods-env` secret stay, and lpod is updated when it's older than the release needs. Options go to `install.sh` and change the setup, such as `pods-update --port 9494`. `PODS_REF=v1.0.0 pods-update` installs that release instead, or `PODS_REF=main` the development branch.
+It fetches that release's `install.sh` and runs it, which keeps the setup it finds on the host: the port, and the proxy with its settings and Pods' route as you set them in Pods. Pods' data and its `pods-env` secret stay, and lpod is updated when it's older than the release needs. Pods' own application page shows the release it runs on its Source card, with that release's `pods.yml`, so turning on Suspend fills in the queue worker's settings. Options go to `install.sh` and change the setup, such as `pods-update --port 9494`. `PODS_REF=v1.0.0 pods-update` installs that release instead, or `PODS_REF=main` the development branch.
 
 Running a release's `install.sh` again with `curl` does the same, and installs `pods-update` on an install from before it existed.
 

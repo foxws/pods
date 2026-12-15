@@ -496,12 +496,21 @@ installed_port() {
 }
 
 # The unit publishes the default port; another one goes in a drop-in, which
-# resets PublishPort= first.
+# resets PublishPort= first. It's a local drop-in (*.local.conf), which Pods
+# keeps on updates and doesn't count as a change to its source. Releases
+# before 2.11 named it install-port.conf, which goes.
 publish_port() {
-    local dropin=pods.container.d/install-port.conf
+    local dropin=pods.container.d/install-port.local.conf
+    local legacy=pods.container.d/install-port.conf
+    local directory
+    directory="$(dirname "$(quadlet_path pods.container)")"
+
+    if [ -f "${directory}/${legacy}" ]; then
+        "$LPOD" pods files remove "$legacy" --json > /dev/null
+    fi
 
     if [ "$LOCAL_PORT" = "$DEFAULT_PORT" ]; then
-        if [ -f "$(dirname "$(quadlet_path pods.container)")/${dropin}" ]; then
+        if [ -f "${directory}/${dropin}" ]; then
             "$LPOD" pods files remove "$dropin" --json > /dev/null
         fi
 
@@ -639,6 +648,15 @@ create_owner() {
     ARTISAN_INPUT="$PODS_OWNER_PASSWORD" artisan users:create --super-admin --no-interaction --name="$OWNER_NAME" --email="$OWNER_EMAIL" --password-stdin
 }
 
+# Pods keeps the source of its own application, as of any it installs: the
+# release in PODS_REF, so it reads its pods.yml (the suspend settings of
+# pods-queue) and offers its updates. A rerun moves it to the new release,
+# and a source linked by hand in Pods, such as a fork, stays.
+link_source() {
+    artisan pods:source --no-interaction --reference="$PODS_REF" > /dev/null \
+        || warn "Pods doesn't know which release it runs yet. Link it on the Source card of the pods application."
+}
+
 # The proxy is Pods' to set up, as in the Proxy section of a host's settings:
 # Pods installs it, gives it its settings (the first time only, so what was
 # changed in Pods since stays), and routes --host to itself while it has no
@@ -766,6 +784,7 @@ main() {
     install_pods
     connect_local_host
     create_owner
+    link_source
 
     if [ "$PROXY" = true ]; then
         install_proxy
