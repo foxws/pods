@@ -19,7 +19,7 @@ Sleep and suspend work together, on different containers: an application's websi
 
 1. **Install Sablier** from the catalog (`sablier`) and start it. It runs Sablier's systemd provider on your user's systemd instance, on a network of its own that the proxy joins, and publishes no port. Its notes in the catalog say what it can reach: it starts and stops your user's units, as lpod does. A Sablier you installed yourself counts too, as long as it runs from a Quadlet with a network: Pods finds it by its `sablierapp/sablier` image.
 2. **Give the application a route** on its Routes card, if it doesn't have one yet.
-3. **Opt it in.** On the application's **Quadlet files** tab, choose **Add drop-in**, then **Start from → Sleep with Sablier**, for each container that should sleep, or for the `.pod` of a pod, which sleeps with all its containers. It writes `sleep.local.conf`:
+3. **Opt it in.** On the page of each container that should sleep, turn on the switch of its **Sleep** card. A container in a pod sleeps with its pod, so the switch opts in the `.pod`. The card warns when no route of its own reaches the container: it would only wake with the application's main route, and [suspend](suspend.md) fits such background work better. You can also add the drop-in yourself on the application's **Quadlet files** tab, with **Add drop-in** and **Start from → Sleep with Sablier**. Either way it writes `sleep.local.conf`:
 
     ```ini
     [X-Sablier]
@@ -56,9 +56,9 @@ Routes that stay the same aren't written again, and the proxy isn't reloaded for
 
 ## What you see
 
-While the application is stopped and a Sablier runs, its page shows it as **Sleeping**, and a **Sleep** card lists its units, next to the Suspend card. The Applications list and the overview show it as Sleeping too, from the routes Pods last gave the proxy, and count it with the stopped ones. **Stop** is greyed out for it, since it's stopped already. A visit wakes it, and **Start** starts it as for any application.
+While the application is stopped and a Sablier runs, its page shows it as **Sleeping**. Its **Sleep** card, next to the Suspend card, lists each unit that sleeps: whether it's awake or asleep now, and the hostnames whose visits wake it. A container's own page shows the same for it, while it runs: a container that sleeps has no page, since Podman removes it. The Applications list and the overview show it as Sleeping too, from the routes Pods last gave the proxy, and count it with the stopped ones. **Stop** is greyed out for it, since it's stopped already. A visit wakes it, and **Start** starts it as for any application.
 
-Pods refuses suspend settings that pick a container that sleeps, and refuses the Sleep with Sablier drop-in for a container that suspend stops, naming the container. To stop sleeping, remove the drop-in on the Quadlet files tab.
+Pods refuses suspend settings that pick a container that sleeps, and refuses the Sleep with Sablier drop-in for a container that suspend stops, naming the container. To stop sleeping, use **Stop sleeping** on the application's Sleep card, or the switch on the container's page: it removes `sleep.local.conf` and restarts the application, so the unit runs again. When the Quadlet itself or another file opts in, change that file on the Quadlet files tab instead.
 
 ## When it doesn't wake
 

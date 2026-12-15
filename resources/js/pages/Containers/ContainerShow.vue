@@ -6,6 +6,7 @@ import ContainerOperationController from '@/actions/Modules/Web/Containers/Contr
 import journal from '@/actions/Modules/Web/Journal/Controllers/JournalController'
 import ApplicationDropInModal from '@/components/Applications/ApplicationDropInModal.vue'
 import JournalLog from '@/components/Applications/JournalLog.vue'
+import ContainerSleepCard from '@/components/Containers/ContainerSleepCard.vue'
 import HostError from '@/components/Environments/HostError.vue'
 import QuadletEditModal from '@/components/Quadlets/QuadletEditModal.vue'
 import CodeBlock from '@/components/Ui/CodeBlock.vue'
@@ -19,6 +20,7 @@ import { useHostReload } from '@/composables/polling'
 import type {
   ContainerDetailData,
   ContainerOperation,
+  ContainerSleepData,
   ContainerStatsData,
   EnvironmentData,
   HostProperty,
@@ -39,6 +41,7 @@ const props = defineProps<{
   logs?: HostProperty<JournalEntryData[]>
   quadlet?: HostProperty<QuadletFileData | null>
   dropIns?: HostProperty<QuadletFileData[]>
+  sleep?: HostProperty<ContainerSleepData | null>
   stats?: HostProperty<ContainerStatsData>
 }>()
 
@@ -415,6 +418,12 @@ const memoryHint = computed(() =>
                 class="h-40"
               />
             </UCard>
+
+            <ContainerSleepCard
+              v-if="!sleep || sleep.error || sleep.data"
+              :environment="environment"
+              :sleep="sleep"
+            />
 
             <UCard>
               <template #header>

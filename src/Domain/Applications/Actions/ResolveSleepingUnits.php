@@ -55,13 +55,20 @@ class ResolveSleepingUnits
 
         return [
             ...$this->containerSleepers($environment, $application, $files),
-            ...array_map(fn (string $pod): SleepingUnitData => new SleepingUnitData(
-                unit: self::service(UnitFile::effectiveValue($files, "{$pod}.pod", 'Pod', 'ServiceName') ?: "{$pod}-pod"),
-                names: self::names([
-                    UnitFile::effectiveValue($files, "{$pod}.pod", 'Pod', 'PodName') ?: "systemd-{$pod}",
-                    ...array_map(fn (string $container): string => self::containerName($files, $container), self::podContainers($files, [$pod])),
-                ]),
-            ), self::pods($files)),
+            ...array_map(function (string $pod) use ($files): SleepingUnitData {
+                $containers = self::podContainers($files, [$pod]);
+
+                return new SleepingUnitData(
+                    unit: self::service(UnitFile::effectiveValue($files, "{$pod}.pod", 'Pod', 'ServiceName') ?: "{$pod}-pod"),
+                    names: self::names([
+                        UnitFile::effectiveValue($files, "{$pod}.pod", 'Pod', 'PodName') ?: "systemd-{$pod}",
+                        ...array_map(fn (string $container): string => self::containerName($files, $container), $containers),
+                    ]),
+                    quadlet: "{$pod}.pod",
+                    containers: $containers,
+                    opted_in_by: self::optedInBy($files, "{$pod}.pod"),
+                );
+            }, self::pods($files)),
         ];
     }
 
@@ -152,8 +159,27 @@ class ResolveSleepingUnits
             return new SleepingUnitData(
                 unit: $running->unit ?? self::service(UnitFile::effectiveValue($files, $quadlet, 'Container', 'ServiceName') ?: $name),
                 names: self::names([self::containerName($files, $name), $running?->name]),
+                quadlet: $quadlet,
+                containers: [$name],
+                opted_in_by: self::optedInBy($files, $quadlet),
             );
         }, $names);
+    }
+
+    /**
+     * The files that opt a Quadlet in to Sablier: itself, or its drop-ins, in the order systemd reads them.
+     *
+     * @param  list<array{name: string, content: string}>  $files
+     * @return list<string>
+     */
+    protected static function optedInBy(array $files, string $quadlet): array
+    {
+        $sources = [['name' => $quadlet, 'content' => (string) UnitFile::content($files, $quadlet)], ...UnitFile::dropInsOf($files, $quadlet)];
+
+        return array_values(array_map(
+            fn (array $file): string => $file['name'],
+            array_filter($sources, fn (array $file): bool => self::optsIn($file['content'])),
+        ));
     }
 
     /**

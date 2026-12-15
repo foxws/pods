@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Domain\Applications\Models\ApplicationRoute;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
 use Integrations\Ssh\Testing\FakeHostRunner;
@@ -38,17 +39,34 @@ function whoamiSleeps(FakeHostRunner $lpod, bool $sablier = true): FakeHostRunne
             : []]));
 }
 
-it('says which units sleep with Sablier, and whether a Sablier runs to wake them', function (bool $sablier) {
+it('says which units sleep with Sablier, what wakes them, and whether a Sablier runs', function (bool $sablier) {
     whoamiSleeps(fakeLpod(), $sablier);
+    ApplicationRoute::factory()->for($this->environment)->create(['application' => 'whoami', 'role' => 'app', 'host' => 'whoami.home.arpa', 'upstream' => 'systemd-whoami:80', 'main' => true]);
 
     $this->actingAs($this->owner)
         ->get(action([ApplicationController::class, 'show'], [$this->environment, 'whoami']))
         ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
-            ->where('sleep.data', ['units' => ['whoami.service'], 'sablier' => $sablier])));
+            ->where('sleep.data', ['units' => [['quadlet' => 'whoami.container', 'unit' => 'whoami.service', 'awake' => false, 'woken_by' => ['whoami.home.arpa'], 'has_route' => true, 'drop_in' => 'whoami.container.d/sleep.local.conf']], 'sablier' => $sablier])));
 })->with([
     'Sablier running' => [true],
     'no Sablier' => [false],
 ]);
+
+it('wakes a unit no route of its own reaches with the main route, and leaves one its Quadlet opts in to the Quadlet files', function () {
+    whoamiSleeps(fakeLpod())->respond('whoami files --json', lpodFiles([
+        'whoami.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\n",
+        'whoami-worker.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\n\n[X-Sablier]\nEnable=true\n",
+    ]));
+    ApplicationRoute::factory()->for($this->environment)->create(['application' => 'whoami', 'role' => 'app', 'host' => 'whoami.home.arpa', 'upstream' => 'systemd-whoami:80', 'main' => true]);
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'whoami']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
+            ->where('sleep.data.units.0.quadlet', 'whoami-worker.container')
+            ->where('sleep.data.units.0.woken_by', ['whoami.home.arpa'])
+            ->where('sleep.data.units.0.has_route', false)
+            ->where('sleep.data.units.0.drop_in', null)));
+});
 
 it('says a pod that opted in sleeps as its pod unit', function () {
     fakeLpod()
@@ -66,7 +84,7 @@ it('says a pod that opted in sleeps as its pod unit', function () {
     $this->actingAs($this->owner)
         ->get(action([ApplicationController::class, 'show'], [$this->environment, 'whoami-pod']))
         ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
-            ->where('sleep.data', ['units' => ['whoami-pod-pod.service'], 'sablier' => false])));
+            ->where('sleep.data', ['units' => [['quadlet' => 'whoami-pod.pod', 'unit' => 'whoami-pod-pod.service', 'awake' => true, 'woken_by' => [], 'has_route' => false, 'drop_in' => 'whoami-pod.pod.d/sleep.local.conf']], 'sablier' => false])));
 });
 
 it('says an application that didn\'t opt in doesn\'t sleep', function () {

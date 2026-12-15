@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Modules\Web\Containers\Props;
 
+use Domain\Applications\Actions\DescribeSleep;
 use Domain\Applications\DataObjects\QuadletFileData;
+use Domain\Applications\DataObjects\SleepingUnitData;
+use Domain\Applications\DataObjects\SleepUnitData;
+use Domain\Containers\DataObjects\ContainerSleepData;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
+use Domain\Quadlets\Support\UnitFile;
 use Illuminate\Support\Collection;
 use Inertia\ProvidesInertiaProperties;
 use Inertia\RenderContext;
@@ -14,7 +19,7 @@ use Integrations\Lpod\LpodClient;
 use Modules\Web\Environments\Concerns\ReadsFromHost;
 
 /**
- * The props of a container's page: its inspection first, then its logs, Quadlet and drop-ins,
+ * The props of a container's page: its inspection first, then its logs, Quadlet, drop-ins and sleep,
  * and its stats only when the page polls for them.
  */
 class ContainerShowProps implements ProvidesInertiaProperties
@@ -34,6 +39,7 @@ class ContainerShowProps implements ProvidesInertiaProperties
 
     public function __construct(
         protected LpodClient $lpod,
+        protected DescribeSleep $describeSleep,
     ) {}
 
     public function for(Environment $environment, string $container): self
@@ -57,6 +63,7 @@ class ContainerShowProps implements ProvidesInertiaProperties
             'stats' => $this->optionalFromHost(fn () => $this->lpod->containerStats($this->environment, $this->container)),
             'quadlet' => $this->deferFromHost(fn (): ?QuadletFileData => $this->quadlet(), 'details', live: $this->changesTo($this->environment, 'containers')),
             'dropIns' => $this->deferFromHost(fn (): array => $this->dropIns(), 'details', live: $this->changesTo($this->environment, 'containers')),
+            'sleep' => $this->deferFromHost(fn (): ?ContainerSleepData => $this->sleep(), 'details', live: $this->changesTo($this->environment, 'containers', 'proxy.routes')),
         ];
     }
 
@@ -92,6 +99,37 @@ class ContainerShowProps implements ProvidesInertiaProperties
             ->filter(fn (QuadletFileData $file): bool => str_starts_with($file->name, "{$quadlet}.d/") && str_ends_with($file->name, '.conf'))
             ->sortBy(fn (QuadletFileData $file): string => basename($file->name), SORT_STRING)
             ->all());
+    }
+
+    /**
+     * Whether the container sleeps with Sablier, or null when Quadlet doesn't run it. A container in a pod sleeps
+     * with its pod, so that's the Quadlet to opt in. The proxy reaches it by its own name, or by its pod's.
+     */
+    protected function sleep(): ?ContainerSleepData
+    {
+        $container = $this->lpod->container($this->environment, $this->container)->container;
+
+        if ($container->quadlet === null || $container->application === null) {
+            return null;
+        }
+
+        $files = array_values($this->applicationFiles()->map(fn (QuadletFileData $file): array => ['name' => $file->name, 'content' => $file->content])->all());
+        $pod = UnitFile::effectiveValue($files, $container->quadlet, 'Container', 'Pod');
+        $quadlet = $pod !== null && str_ends_with($pod, '.pod') ? $pod : $container->quadlet;
+
+        $sleep = ($this->describeSleep)($this->environment, $container->application, $files);
+        $unit = array_find($sleep->units, fn (SleepUnitData $unit): bool => $unit->quadlet === $quadlet);
+
+        $routes = $this->environment->applicationRoutes()->of($container->application)->ordered()->get()->toRouteData();
+        $names = array_map(strtolower(...), array_filter([$container->name, $container->pod]));
+
+        return new ContainerSleepData(
+            application: $container->application,
+            quadlet: $quadlet,
+            unit: $unit,
+            has_route: $unit->has_route ?? (new SleepingUnitData(unit: '', names: array_values($names)))->hasRoute($routes),
+            sablier: $sleep->sablier,
+        );
     }
 
     /**
