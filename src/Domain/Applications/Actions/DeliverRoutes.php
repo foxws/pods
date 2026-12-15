@@ -140,23 +140,35 @@ class DeliverRoutes
     /**
      * Which of the host's applications have their routes through Sablier once these are delivered: the ones
      * delivered now that opted in while a Sablier runs, and the ones remembered that weren't delivered. Pods
-     * keeps them, so lists can show them as sleeping without reading every application's files.
+     * keeps them with their Quadlets that sleep, so lists can show them as sleeping without reading every
+     * application's files.
      *
      * @param  array<string, list<RouteData>>  $routes
      * @param  array<string, list<SleepingUnitData>>  $sleepers
-     * @return list<string>
+     * @return array<string, list<string>>
      */
     protected function sleepingAfter(Environment $environment, array $routes, array $sleepers, ?SablierData $sablier): array
     {
-        $delivered = array_map(strval(...), array_keys($routes));
-        $sleeping = $sablier === null ? [] : array_map(strval(...), array_keys(array_filter(
-            $sleepers,
-            fn (array $applicationSleepers, string|int $application): bool => $applicationSleepers !== [] && $routes[$application] !== [],
-            ARRAY_FILTER_USE_BOTH,
-        )));
+        $sleeping = [];
 
-        $remembered = array_values(array_unique([...array_diff($environment->sleeping_applications ?? [], $delivered), ...$sleeping]));
-        sort($remembered);
+        foreach ($sleepers as $application => $applicationSleepers) {
+            if ($sablier === null || $applicationSleepers === [] || $routes[$application] === []) {
+                continue;
+            }
+
+            $quadlets = array_merge(...array_map(
+                fn (SleepingUnitData $sleeper): array => [$sleeper->quadlet, ...array_map(fn (string $container): string => "{$container}.container", $sleeper->containers)],
+                $applicationSleepers,
+            ));
+
+            $quadlets = array_values(array_unique($quadlets));
+            sort($quadlets);
+
+            $sleeping[(string) $application] = $quadlets;
+        }
+
+        $remembered = array_replace(array_diff_key($environment->sleeping_applications ?? [], $routes), $sleeping);
+        ksort($remembered);
 
         return $remembered;
     }

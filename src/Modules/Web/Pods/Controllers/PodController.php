@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Web\Pods\Controllers;
 
+use Domain\Applications\Actions\MarkSleepingApplications;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -26,13 +27,13 @@ class PodController implements HasMiddleware
         ];
     }
 
-    public function index(Environment $environment, LpodClient $lpod): Response
+    public function index(Environment $environment, LpodClient $lpod, MarkSleepingApplications $markSleepingApplications): Response
     {
         Gate::authorize('view', $environment);
 
         return Inertia::render('Pods/PodIndex', [
             'environment' => EnvironmentData::fromModel($environment),
-            'pods' => $this->deferFromHost(fn (): array => $lpod->pods($environment, units: true), live: $this->changesTo($environment, 'pods')),
+            'pods' => $this->deferFromHost(fn (): array => $markSleepingApplications->pods($environment, $lpod->pods($environment, units: true)), live: $this->changesTo($environment, 'pods')),
         ]);
     }
 }

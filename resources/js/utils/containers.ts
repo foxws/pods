@@ -22,6 +22,9 @@ export function containerState(container: Pick<HostContainerData, 'state' | 'exi
       return { label: 'Stopping', color: 'info', busy: true }
     case 'inactive':
       return { label: 'Stopped', color: 'neutral' }
+    // Pods' own: a stopped unit Sablier starts again on a visit.
+    case 'sleeping':
+      return { label: 'Sleeping', color: 'info' }
     case 'failed':
       return { label: 'Failed', color: 'error' }
     case 'paused':

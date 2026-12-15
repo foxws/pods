@@ -50,6 +50,20 @@ it('lists the containers of stopped units, without an ID', function () {
     $lpod->assertRan(['containers', '--json', '--units']);
 });
 
+it('shows a stopped unit Pods last sent through Sablier as sleeping', function (array $sleeping, string $state) {
+    $this->environment->update(['sleeping_applications' => $sleeping]);
+    fakeLpod()->respond('containers --json --units', lpodFixture('containers-units'));
+
+    $this->actingAs($this->owner)
+        ->get(action([ContainerController::class, 'index'], $this->environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(fn ($reload) => $reload
+            ->where('containers.data.0.state', $state)
+            ->where('containers.data.1.state', 'running')));
+})->with([
+    'its Quadlet sleeps' => [['immich' => ['immich-server.container']], 'sleeping'],
+    'another Quadlet sleeps' => [['immich' => ['immich-machine-learning.container']], 'inactive'],
+]);
+
 it('lists only the containers Podman has on an lpod without --units', function () {
     $lpod = fakeLpod()->respond('containers --json --units', new HostResult(1, '', 'Error: unknown flag: --units'));
 
