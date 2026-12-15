@@ -45,6 +45,17 @@ it('lists the pods of stopped units, without an ID', function () {
             ->where('pods.data.1.status', 'degraded')));
 });
 
+it('shows a stopped pod Pods last sent through Sablier as sleeping', function () {
+    $this->environment->update(['sleeping_applications' => ['immich' => ['immich.pod']]]);
+    fakeLpod()->respond('pods --json --units', lpodFixture('pods-units'));
+
+    $this->actingAs($this->owner)
+        ->get(action([PodController::class, 'index'], $this->environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(fn ($reload) => $reload
+            ->where('pods.data.0.status', 'sleeping')
+            ->where('pods.data.1.status', 'degraded')));
+});
+
 it('asks to update lpod when it has no pods command yet', function () {
     fakeLpod()->respond('pods --json*', new HostResult(125, '', 'Error: unknown flag: --json'));
 

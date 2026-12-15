@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Web\Containers\Controllers;
 
+use Domain\Applications\Actions\MarkSleepingApplications;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\Enums\SelinuxLabel;
@@ -30,13 +31,13 @@ class ContainerController implements HasMiddleware
         ];
     }
 
-    public function index(Environment $environment, LpodClient $lpod): Response
+    public function index(Environment $environment, LpodClient $lpod, MarkSleepingApplications $markSleepingApplications): Response
     {
         Gate::authorize('view', $environment);
 
         return Inertia::render('Containers/ContainerIndex', [
             'environment' => EnvironmentData::fromModel($environment),
-            'containers' => $this->deferFromHost(fn (): array => $lpod->containers($environment, units: true), live: $this->changesTo($environment, 'containers')),
+            'containers' => $this->deferFromHost(fn (): array => $markSleepingApplications->containers($environment, $lpod->containers($environment, units: true)), live: $this->changesTo($environment, 'containers')),
             'host' => $this->deferFromHost(fn () => $lpod->host($environment), live: $this->changesTo($environment, 'host')),
         ]);
     }

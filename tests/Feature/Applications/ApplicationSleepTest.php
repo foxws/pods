@@ -181,7 +181,7 @@ it('refuses a drop-in that opts a pod in to Sablier while suspend stops one of i
 ]);
 
 it('shows a stopped application whose routes go through Sablier as sleeping in the lists', function (string $page) {
-    $this->environment->update(['sleeping_applications' => ['vaultwarden', 'immich']]);
+    $this->environment->update(['sleeping_applications' => ['vaultwarden' => ['vaultwarden.container'], 'immich' => []]]);
     $payload = json_decode(lpodFixture('apps'), true);
     $payload['applications'] = array_map(fn (array $application): array => [...$application, 'status' => $application['name'] === 'immich' ? 'running' : 'inactive'], $payload['applications']);
     fakeLpod()->respond('apps --json', json_encode($payload));

@@ -2,7 +2,7 @@ import type { PodData } from '@/types'
 import type { BadgeProps } from '@nuxt/ui'
 
 export function isStoppedPod(pod: PodData): boolean {
-  return ['exited', 'stopped', 'created', 'dead', 'inactive', 'failed'].includes(pod.status)
+  return ['exited', 'stopped', 'created', 'dead', 'inactive', 'sleeping', 'failed'].includes(pod.status)
 }
 
 const statuses: Record<string, { label: string; color: BadgeProps['color'] }> = {
@@ -18,6 +18,8 @@ const statuses: Record<string, { label: string; color: BadgeProps['color'] }> = 
   deactivating: { label: 'Stopping', color: 'info' },
   inactive: { label: 'Stopped', color: 'neutral' },
   failed: { label: 'Failed', color: 'error' },
+  // Pods' own: a stopped unit Sablier starts again on a visit.
+  sleeping: { label: 'Sleeping', color: 'info' },
 }
 
 export function podStatus(pod: PodData): { label: string; color: BadgeProps['color'] } {

@@ -52,7 +52,7 @@ const filters: DataTableFilter<HostContainerData>[] = [
   {
     label: 'Stopped',
     value: 'stopped',
-    match: (container) => ['stopped', 'created', 'inactive', 'failed'].includes(container.state),
+    match: (container) => ['stopped', 'created', 'inactive', 'sleeping', 'failed'].includes(container.state),
   },
   { label: 'Exited', value: 'exited', match: (container) => container.state === 'exited' },
   { label: 'Unmanaged', value: 'unmanaged', match: (container) => !container.quadlet },

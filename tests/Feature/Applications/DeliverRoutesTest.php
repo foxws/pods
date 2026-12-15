@@ -456,7 +456,7 @@ it('sends the routes of an application that opted in to Sablier through it, and 
 });
 
 it('names Sablier\'s network once for every application that sleeps, so the proxy still starts', function () use ($helloRoutes) {
-    $this->environment->update(['sleeping_applications' => ['pods']]);
+    $this->environment->update(['sleeping_applications' => ['pods' => ['pods.container']]]);
     $lpod = sleepingHello(fakeLpod())->respond('pods-proxy files --json', json_encode(['contract' => 1, 'files' => [
         ['name' => 'pods-proxy.container', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container', 'content' => "[Container]\n"],
         ['name' => 'pods-proxy.container.d/pods-routes-hello.conf', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container.d/pods-routes-hello.conf', 'content' => helloDropIn()."Network=sablier.network\n"],
@@ -467,11 +467,11 @@ it('names Sablier\'s network once for every application that sleeps, so the prox
 
     $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[3] ?? null) === 'pods-proxy.container.d/pods-routes-hello.conf' && $input === helloDropIn());
     expect(ranAt($lpod, fn (array $arguments): bool => ($arguments[3] ?? null) === 'pods-proxy.container.d/pods-sablier.conf'))->toBeFalse()
-        ->and($this->environment->refresh()->sleeping_applications)->toBe(['hello', 'pods']);
+        ->and($this->environment->refresh()->sleeping_applications)->toBe(['hello' => ['hello.container'], 'pods' => ['pods.container']]);
 });
 
 it('removes Sablier\'s network once no application sleeps', function () use ($helloRoutes) {
-    $this->environment->update(['sleeping_applications' => ['hello']]);
+    $this->environment->update(['sleeping_applications' => ['hello' => ['hello.container']]]);
     $lpod = fakeLpod()
         ->respond('proxy routes --json', proxyWithoutLpodRoutes())
         ->respond('hello files --json', filesWithNetwork('hello'))
@@ -542,7 +542,8 @@ it('wakes a pod through a route to the pod or one of its containers', function (
         ['role' => 'web', 'host' => 'web.hello.home.arpa', 'upstream' => $upstream],
     ])->assertInertiaFlash('type', 'success');
 
-    expect(siteWrittenFor($lpod, 'hello')['content'])->toContain("\t\t\tnames hello-pod.service\n\t\t\tsession_duration 30m\n\t\t\tblocking {");
+    expect(siteWrittenFor($lpod, 'hello')['content'])->toContain("\t\t\tnames hello-pod.service\n\t\t\tsession_duration 30m\n\t\t\tblocking {")
+        ->and($this->environment->refresh()->sleeping_applications)->toBe(['hello' => ['hello-web.container', 'hello.pod']]);
 })->with(['the pod' => 'hello:8000', 'its container' => 'systemd-hello-web:8000']);
 
 it('routes an application that opted in as usual while the host has no Sablier, or the proxy lacks the plugin', function (?array $containers, string $modules) use ($helloRoutes) {
@@ -611,17 +612,17 @@ it('leaves the other routes alone when removing an application they don\'t join'
 });
 
 it('remembers which applications sleep with Sablier, and forgets one that no longer does', function () use ($helloRoutes) {
-    $this->environment->update(['sleeping_applications' => ['immich', 'old']]);
+    $this->environment->update(['sleeping_applications' => ['immich' => ['immich.pod', 'immich-server.container'], 'old' => []]]);
     $lpod = sleepingHello(fakeLpod());
 
     saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
 
-    expect($this->environment->refresh()->sleeping_applications)->toBe(['hello', 'immich', 'old']);
+    expect($this->environment->refresh()->sleeping_applications)->toBe(['hello' => ['hello.container'], 'immich' => ['immich.pod', 'immich-server.container'], 'old' => []]);
 
     Cache::flush();
     $lpod->respond('containers --json*', json_encode(['contract' => 1, 'containers' => []]));
 
     saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
 
-    expect($this->environment->refresh()->sleeping_applications)->toBe(['immich', 'old']);
+    expect($this->environment->refresh()->sleeping_applications)->toBe(['immich' => ['immich.pod', 'immich-server.container'], 'old' => []]);
 });
