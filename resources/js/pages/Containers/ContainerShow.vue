@@ -7,6 +7,7 @@ import journal from '@/actions/Modules/Web/Journal/Controllers/JournalController
 import ApplicationDropInModal from '@/components/Applications/ApplicationDropInModal.vue'
 import JournalLog from '@/components/Applications/JournalLog.vue'
 import ContainerSleepCard from '@/components/Containers/ContainerSleepCard.vue'
+import ContainerSuspendCard from '@/components/Containers/ContainerSuspendCard.vue'
 import HostError from '@/components/Environments/HostError.vue'
 import QuadletEditModal from '@/components/Quadlets/QuadletEditModal.vue'
 import CodeBlock from '@/components/Ui/CodeBlock.vue'
@@ -21,6 +22,7 @@ import type {
   ContainerDetailData,
   ContainerOperation,
   ContainerSleepData,
+  ContainerSuspendData,
   ContainerStatsData,
   EnvironmentData,
   HostProperty,
@@ -42,6 +44,7 @@ const props = defineProps<{
   quadlet?: HostProperty<QuadletFileData | null>
   dropIns?: HostProperty<QuadletFileData[]>
   sleep?: HostProperty<ContainerSleepData | null>
+  suspend?: HostProperty<ContainerSuspendData | null>
   stats?: HostProperty<ContainerStatsData>
 }>()
 
@@ -423,6 +426,13 @@ const memoryHint = computed(() =>
               v-if="!sleep || sleep.error || sleep.data"
               :environment="environment"
               :sleep="sleep"
+              :can-suspend="!!suspend?.data"
+            />
+
+            <ContainerSuspendCard
+              v-if="!suspend || suspend.error || suspend.data"
+              :environment="environment"
+              :suspend="suspend"
             />
 
             <UCard>

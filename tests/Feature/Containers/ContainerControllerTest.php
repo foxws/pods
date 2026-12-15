@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Domain\Applications\Models\ApplicationRoute;
+use Domain\Applications\Models\Installation;
 use Domain\Containers\Enums\ContainerOperation;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
@@ -275,4 +276,45 @@ it('sleeps a container in a pod with its pod, through Pods\' drop-in', function 
             ->where('sleep.data.unit.unit', 'immich-pod.service')
             ->where('sleep.data.unit.drop_in', 'immich.pod.d/sleep.local.conf')
             ->where('sleep.data.has_route', false)));
+});
+
+it('offers to suspend background work from its container, filled in from pods.yml', function () {
+    fakeLpod()->respond('immich files --json', lpodFiles([
+        'immich.pod' => "[Pod]\nPodName=immich\n",
+        'immich-server.container' => "[Container]\nImage=ghcr.io/immich-app/immich-server:release\nPod=immich.pod\nExec=php artisan queue:work\n",
+    ]));
+    Installation::factory()->for($this->environment)->create(['application' => 'immich', 'manifest' => <<<'YAML'
+        version: 1
+        name: immich
+        suspend:
+          containers: [immich-server]
+          after: 60min
+          idle_command:
+            container: immich-server
+            command: php artisan podman:idle
+        YAML]);
+
+    $this->actingAs($this->owner)
+        ->get(action([ContainerController::class, 'show'], [$this->environment, 'immich-server']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(['default', 'details'], fn ($reload) => $reload
+            ->where('suspend.data.application', 'immich')
+            ->where('suspend.data.container', 'immich-server')
+            ->where('suspend.data.suspend.enabled', true)
+            ->where('suspend.data.suggestion.from_manifest', true)
+            ->where('suspend.data.suggestion.settings.idle_command', ['container' => 'immich-server', 'command' => 'php artisan podman:idle'])));
+});
+
+it('offers no suspend for the application\'s main container, which suspend never pauses', function () {
+    $status = json_decode(lpodFixture('app-status'), true);
+    $status['application'] = [...$status['application'], 'kind' => 'container', 'unit' => 'immich-server.service'];
+    fakeLpod()
+        ->respond('immich status --json', json_encode($status))
+        ->respond('immich files --json', lpodFiles([
+            'immich-server.container' => "[Container]\nImage=ghcr.io/immich-app/immich-server:release\n",
+        ]));
+
+    $this->actingAs($this->owner)
+        ->get(action([ContainerController::class, 'show'], [$this->environment, 'immich-server']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(['default', 'details'], fn ($reload) => $reload
+            ->where('suspend.data', null)));
 });

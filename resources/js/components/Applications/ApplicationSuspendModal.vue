@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { update } from '@/actions/Modules/Web/Applications/Controllers/ApplicationSuspendController'
 import FormModal from '@/components/Ui/FormModal.vue'
-import type { EnvironmentData, SuspendSettingsData, SuspendSuggestionData } from '@/types'
+import type { EnvironmentData, ManifestSuspendData, SuspendSettingsData, SuspendSuggestionData } from '@/types'
 import { useLiveVisit } from '@/composables/hostActions'
 import { useForm } from '@inertiajs/vue3'
 import { computed, watch } from 'vue'
@@ -13,6 +13,8 @@ const props = defineProps<{
   application: string
   suggestion: SuspendSuggestionData | null
   current: SuspendSettingsData | null
+  /** Settings to fill the form in with in place of the current ones, such as with one container added. */
+  defaults?: ManifestSuspendData | null
 }>()
 
 const form = useForm({
@@ -51,7 +53,7 @@ watch(open, (isOpen) => {
     return
   }
 
-  const settings = props.current ?? props.suggestion?.settings ?? null
+  const settings = props.defaults ?? props.current ?? props.suggestion?.settings ?? null
 
   form.defaults({
     containers: [...(settings?.containers ?? [])],

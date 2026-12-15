@@ -109,6 +109,7 @@ export type {
   CatalogData,
   ContainerData,
   ContainerSleepData,
+  ContainerSuspendData,
   ContainerDetailData,
   ContainerMountData,
   ContainerOperation,

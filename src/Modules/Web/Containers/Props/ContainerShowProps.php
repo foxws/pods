@@ -5,21 +5,25 @@ declare(strict_types=1);
 namespace Modules\Web\Containers\Props;
 
 use Domain\Applications\Actions\DescribeSleep;
+use Domain\Applications\Actions\ResolveVisitsFile;
+use Domain\Applications\Actions\SuggestSuspendSettings;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Applications\DataObjects\SleepingUnitData;
 use Domain\Applications\DataObjects\SleepUnitData;
 use Domain\Containers\DataObjects\ContainerSleepData;
+use Domain\Containers\DataObjects\ContainerSuspendData;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\Support\UnitFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Inertia\ProvidesInertiaProperties;
 use Inertia\RenderContext;
 use Integrations\Lpod\LpodClient;
 use Modules\Web\Environments\Concerns\ReadsFromHost;
 
 /**
- * The props of a container's page: its inspection first, then its logs, Quadlet, drop-ins and sleep,
+ * The props of a container's page: its inspection first, then its logs, Quadlet, drop-ins, sleep and suspend,
  * and its stats only when the page polls for them.
  */
 class ContainerShowProps implements ProvidesInertiaProperties
@@ -40,6 +44,8 @@ class ContainerShowProps implements ProvidesInertiaProperties
     public function __construct(
         protected LpodClient $lpod,
         protected DescribeSleep $describeSleep,
+        protected SuggestSuspendSettings $suggestSuspendSettings,
+        protected ResolveVisitsFile $resolveVisitsFile,
     ) {}
 
     public function for(Environment $environment, string $container): self
@@ -64,6 +70,7 @@ class ContainerShowProps implements ProvidesInertiaProperties
             'quadlet' => $this->deferFromHost(fn (): ?QuadletFileData => $this->quadlet(), 'details', live: $this->changesTo($this->environment, 'containers')),
             'dropIns' => $this->deferFromHost(fn (): array => $this->dropIns(), 'details', live: $this->changesTo($this->environment, 'containers')),
             'sleep' => $this->deferFromHost(fn (): ?ContainerSleepData => $this->sleep(), 'details', live: $this->changesTo($this->environment, 'containers', 'proxy.routes')),
+            'suspend' => $this->deferFromHost(fn (): ?ContainerSuspendData => $this->suspend(), 'details', live: $this->changesTo($this->environment, 'containers')),
         ];
     }
 
@@ -129,6 +136,39 @@ class ContainerShowProps implements ProvidesInertiaProperties
             unit: $unit,
             has_route: $unit->has_route ?? (new SleepingUnitData(unit: '', names: array_values($names)))->hasRoute($routes),
             sablier: $sleep->sablier,
+        );
+    }
+
+    /**
+     * Whether suspend pauses the container, or null when it can't: Quadlet doesn't run it, or it's its
+     * application's main container or one another unit needs, which suspend never pauses.
+     */
+    protected function suspend(): ?ContainerSuspendData
+    {
+        $container = $this->lpod->container($this->environment, $this->container)->container;
+
+        if ($container->quadlet === null || $container->application === null || ! str_ends_with($container->quadlet, '.container')) {
+            return null;
+        }
+
+        $suggestion = ($this->suggestSuspendSettings)(
+            $this->lpod->application($this->environment, $container->application)->application,
+            array_values($this->applicationFiles()->all()),
+            $this->environment->installations()->firstWhere('application', $container->application)?->manifest(),
+            ($this->resolveVisitsFile)($this->environment, $container->application),
+        );
+
+        $name = Str::beforeLast($container->quadlet, '.container');
+
+        if (! in_array($name, $suggestion->containers, true)) {
+            return null;
+        }
+
+        return new ContainerSuspendData(
+            application: $container->application,
+            container: $name,
+            suspend: $this->lpod->suspend($this->environment, $container->application),
+            suggestion: $suggestion,
         );
     }
 
