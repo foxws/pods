@@ -10,7 +10,7 @@ tags:
 
 # Pausing background work
 
-An application's website has to answer when someone visits it, but its background work doesn't have to run while nobody does. Turn on **Suspend** on its page, pick the containers that are background work, such as a queue worker or Horizon, and they stop once the application has been quiet for a while. The website, its database and cache keep running, so a visitor never waits for anything to start, and a visit starts what was paused again within seconds.
+An application's website has to answer when someone visits it, but its background work doesn't have to run while nobody does. Turn on **Suspend** on its page, pick the containers that are background work, such as a queue worker or Horizon, and they stop once the application has been quiet for a while. The website, its database and cache keep running, so a visitor never waits for anything to start, and a visit starts what was paused again within seconds. A background container's own page has a **Suspend** switch too: it opens the same settings with that container picked, filled in from the application's `pods.yml` when it has a suspend block, idle command included.
 
 To stop all of a rarely used application instead, website and all, let it [sleep with Sablier](sleep.md): the first visit then waits on a page while it starts. The two work together on different containers, such as the website sleeping while suspend stops the queue worker, but never on the same one.
 

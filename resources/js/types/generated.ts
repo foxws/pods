@@ -152,6 +152,12 @@ export type ContainerStatsData = {
   pids: number | null
   sampled_at: string | null
 }
+export type ContainerSuspendData = {
+  application: string
+  container: string
+  suspend: SuspendData
+  suggestion: SuspendSuggestionData
+}
 export type CursorPaginatedDataCollection<TKey, TValue> = CursorPaginator<TKey, TValue>
 export type CursorPaginator<TKey, TValue> = {
   data: TKey extends string ? Record<TKey, TValue> : TValue[]

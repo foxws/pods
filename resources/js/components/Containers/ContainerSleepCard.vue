@@ -9,6 +9,8 @@ import { computed } from 'vue'
 const props = defineProps<{
   environment: EnvironmentData
   sleep?: HostProperty<ContainerSleepData | null>
+  /** Whether the Suspend card next to it can pause the container. */
+  canSuspend?: boolean
 }>()
 
 const data = computed(() => props.sleep?.data ?? null)
@@ -90,16 +92,24 @@ const onSwitch = (isOn: boolean): void => {
         variant="subtle"
         icon="i-lucide-route-off"
         title="No route of its own reaches it"
-        description="It would wake with the application's main route. For background work, Suspend fits better: it keeps the website running and pauses only this."
-        :actions="[
-          {
-            label: 'Open the application',
-            color: 'warning',
-            variant: 'outline',
-            size: 'xs',
-            to: showApplication.url([environment.id, data.application]),
-          },
-        ]"
+        :description="
+          canSuspend
+            ? 'It would wake with the application\'s main route. For background work, Suspend below fits better: it keeps the website running and pauses only this.'
+            : 'It would wake with the application\'s main route. For background work, Suspend fits better: it keeps the website running and pauses only this.'
+        "
+        :actions="
+          canSuspend
+            ? []
+            : [
+                {
+                  label: 'Open the application',
+                  color: 'warning',
+                  variant: 'outline',
+                  size: 'xs',
+                  to: showApplication.url([environment.id, data.application]),
+                },
+              ]
+        "
       />
       <UAlert
         v-if="data.unit && !data.sablier"
