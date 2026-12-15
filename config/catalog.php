@@ -31,4 +31,21 @@ return [
         'path' => 'containers/proxy',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Pods
+    |--------------------------------------------------------------------------
+    |
+    | Where install.sh installs Pods itself from, as the application pods.
+    | pods:source links that application to it, so Pods keeps its source
+    | and reads its pods.yml. install.sh passes its own PODS_REF.
+    |
+    */
+
+    'pods' => [
+        'repository' => 'https://github.com/foxws/pods',
+        'reference' => 'v2.10.0',
+        'path' => 'containers/quadlets/production',
+    ],
+
 ];

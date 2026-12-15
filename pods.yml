@@ -1,7 +1,8 @@
 # How Pods offers and installs itself from Git, for example on a second host
 # or as a user that install.sh didn't set up. install.sh stays the easiest
-# way to install Pods; it does what this file describes for you. Pods reads
-# it when you add Pods from Git, and it never changes the Quadlet files.
+# way to install Pods; it does what this file describes for you, and links
+# Pods to its release (pods:source), so Pods reads this file either way. It
+# never changes the Quadlet files.
 # The development source has its own pods.yml next to its units, because
 # its containers are named pods-dev.
 version: 1
