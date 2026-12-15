@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Domain\Applications\Models\ApplicationRoute;
 use Domain\Containers\Enums\ContainerOperation;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
@@ -124,7 +125,8 @@ it('shows no quadlet for a container started outside Quadlet', function () {
         ->assertInertia(fn ($page) => $page->loadDeferredProps(['default', 'details'], fn ($reload) => $reload
             ->where('quadlet.data', null)
             ->where('quadlet.error', null)
-            ->where('dropIns.data', [])));
+            ->where('dropIns.data', [])
+            ->where('sleep.data', null)));
 
     expect(collect($lpod->recorded())->pluck('arguments')->filter(fn (array $arguments): bool => in_array('files', $arguments, true)))
         ->toBeEmpty();
@@ -228,4 +230,35 @@ it('forbids pruning containers for users who are not the owner', function () {
         ->assertForbidden();
 
     $lpod->assertNothingRan();
+});
+
+it('offers to sleep a container on its own, and says whether a route of its own reaches it', function () {
+    fakeLpod()->respond('immich files --json', lpodFiles([
+        'immich-server.container' => "[Container]\nImage=ghcr.io/immich-app/immich-server:release\nContainerName=immich-server\n",
+    ]));
+    ApplicationRoute::factory()->for($this->environment)->create(['application' => 'immich', 'role' => 'app', 'host' => 'photos.home.arpa', 'upstream' => 'immich-server:2283', 'main' => true]);
+
+    $this->actingAs($this->owner)
+        ->get(action([ContainerController::class, 'show'], [$this->environment, 'immich-server']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(['default', 'details'], fn ($reload) => $reload
+            ->where('sleep.data.application', 'immich')
+            ->where('sleep.data.quadlet', 'immich-server.container')
+            ->where('sleep.data.unit', null)
+            ->where('sleep.data.has_route', true)));
+});
+
+it('sleeps a container in a pod with its pod, through Pods\' drop-in', function () {
+    fakeLpod()->respond('immich files --json', lpodFiles([
+        'immich.pod' => "[Pod]\nPodName=immich\n",
+        'immich.pod.d/sleep.local.conf' => "[X-Sablier]\nEnable=true\n",
+        'immich-server.container' => "[Container]\nImage=ghcr.io/immich-app/immich-server:release\nContainerName=immich-server\nPod=immich.pod\n",
+    ]));
+
+    $this->actingAs($this->owner)
+        ->get(action([ContainerController::class, 'show'], [$this->environment, 'immich-server']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(['default', 'details'], fn ($reload) => $reload
+            ->where('sleep.data.quadlet', 'immich.pod')
+            ->where('sleep.data.unit.unit', 'immich-pod.service')
+            ->where('sleep.data.unit.drop_in', 'immich.pod.d/sleep.local.conf')
+            ->where('sleep.data.has_route', false)));
 });

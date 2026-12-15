@@ -8,14 +8,14 @@ use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
- * Whether an application sleeps with Sablier: the units of its containers that opted in, and whether a
- * Sablier runs on the host to start them on a visit.
+ * Whether an application sleeps with Sablier: each unit that opted in, and whether a Sablier runs on the
+ * host to start them on a visit.
  */
 #[TypeScript]
 class ApplicationSleepData extends Data
 {
     /**
-     * @param  list<string>  $units
+     * @param  list<SleepUnitData>  $units
      */
     public function __construct(
         public array $units,

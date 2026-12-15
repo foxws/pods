@@ -46,7 +46,7 @@ export type ApplicationRoutesData = {
   reachable: ReachableUpstreamData[]
 }
 export type ApplicationSleepData = {
-  units: string[]
+  units: SleepUnitData[]
   sablier: boolean
 }
 export type ApplicationTaskData = {
@@ -134,6 +134,13 @@ export type ContainerMountData = {
   mode: string | null
 }
 export type ContainerOperation = 'start' | 'stop' | 'restart'
+export type ContainerSleepData = {
+  application: string
+  quadlet: string
+  unit: SleepUnitData | null
+  has_route: boolean
+  sablier: boolean
+}
 export type ContainerStatsData = {
   cpu: number | null
   memory: number | null
@@ -560,6 +567,21 @@ export type SecretData = {
   missing: boolean
 }
 export type SelinuxLabel = 'Z' | 'z' | 'none'
+export type SleepUnitData = {
+  quadlet: string
+  unit: string
+  awake: boolean
+  woken_by: string[]
+  has_route: boolean
+  drop_in: string | null
+}
+export type SleepingUnitData = {
+  unit: string
+  names: string[]
+  quadlet: string
+  containers: string[]
+  opted_in_by: string[]
+}
 export type StateData = {
   name: string
   label: string

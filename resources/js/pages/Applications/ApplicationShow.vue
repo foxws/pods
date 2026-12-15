@@ -540,8 +540,8 @@ const onRemovalDismissed = (): void => {
           <ApplicationSleepCard
             v-if="sleepUnits.length"
             :environment="environment"
+            :application="name"
             :sleep="sleep"
-            :sleeping="isSleeping"
           />
           <UCard>
             <template #header>
