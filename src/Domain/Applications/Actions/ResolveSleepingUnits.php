@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Domain\Applications\Actions;
 
 use Domain\Applications\DataObjects\QuadletFileData;
+use Domain\Applications\DataObjects\SleepingUnitData;
 use Domain\Containers\DataObjects\HostContainerData;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\Support\UnitFile;
@@ -31,16 +32,37 @@ class ResolveSleepingUnits
      */
     public function __invoke(Environment $environment, string $application, array $files): array
     {
-        $files = self::normalize($files);
-
-        $units = [
-            ...$this->containerUnits($environment, $application, $files),
-            ...array_map(fn (string $pod): string => self::service(UnitFile::effectiveValue($files, "{$pod}.pod", 'Pod', 'ServiceName') ?: "{$pod}-pod"), self::pods($files)),
-        ];
+        $units = array_map(fn (SleepingUnitData $sleeper): string => $sleeper->unit, $this->sleepers($environment, $application, $files));
 
         sort($units);
 
         return array_values(array_unique($units));
+    }
+
+    /**
+     * The units that opted in, each with the names the proxy reaches it by, so a route only wakes the ones
+     * its upstream names: a container's ContainerName= (or the name Quadlet gives it, systemd-NAME) and its
+     * running container's, and a pod's PodName= (or systemd-NAME) and its containers' names.
+     *
+     * @param  list<QuadletFileData|array{name: string, content: string}>  $files  the application's, as lpod reads them on the host
+     * @return list<SleepingUnitData>
+     *
+     * @throws LpodException
+     */
+    public function sleepers(Environment $environment, string $application, array $files): array
+    {
+        $files = self::normalize($files);
+
+        return [
+            ...$this->containerSleepers($environment, $application, $files),
+            ...array_map(fn (string $pod): SleepingUnitData => new SleepingUnitData(
+                unit: self::service(UnitFile::effectiveValue($files, "{$pod}.pod", 'Pod', 'ServiceName') ?: "{$pod}-pod"),
+                names: self::names([
+                    UnitFile::effectiveValue($files, "{$pod}.pod", 'Pod', 'PodName') ?: "systemd-{$pod}",
+                    ...array_map(fn (string $container): string => self::containerName($files, $container), self::podContainers($files, [$pod])),
+                ]),
+            ), self::pods($files)),
+        ];
     }
 
     /**
@@ -103,18 +125,18 @@ class ResolveSleepingUnits
     }
 
     /**
-     * The units of the container Quadlets that opted in themselves.
+     * The container Quadlets that opted in themselves, with their units and names.
      *
      * @param  list<array{name: string, content: string}>  $files
-     * @return list<string>
+     * @return list<SleepingUnitData>
      *
      * @throws LpodException
      */
-    protected function containerUnits(Environment $environment, string $application, array $files): array
+    protected function containerSleepers(Environment $environment, string $application, array $files): array
     {
-        $quadlets = array_map(fn (string $name): string => "{$name}.container", self::optedIn($files, 'container'));
+        $names = self::optedIn($files, 'container');
 
-        if ($quadlets === []) {
+        if ($names === []) {
             return [];
         }
 
@@ -123,11 +145,34 @@ class ResolveSleepingUnits
             fn (HostContainerData $container): bool => $container->application === $application && $container->unit !== null,
         );
 
-        return array_map(function (string $quadlet) use ($files, $containers): string {
+        return array_map(function (string $name) use ($files, $containers): SleepingUnitData {
+            $quadlet = "{$name}.container";
             $running = array_find($containers, fn (HostContainerData $container): bool => $container->quadlet === $quadlet);
 
-            return $running->unit ?? self::service(UnitFile::effectiveValue($files, $quadlet, 'Container', 'ServiceName') ?: substr($quadlet, 0, -strlen('.container')));
-        }, $quadlets);
+            return new SleepingUnitData(
+                unit: $running->unit ?? self::service(UnitFile::effectiveValue($files, $quadlet, 'Container', 'ServiceName') ?: $name),
+                names: self::names([self::containerName($files, $name), $running?->name]),
+            );
+        }, $names);
+    }
+
+    /**
+     * The name Podman gives a container Quadlet's container: ContainerName=, or systemd-NAME.
+     *
+     * @param  list<array{name: string, content: string}>  $files
+     */
+    protected static function containerName(array $files, string $container): string
+    {
+        return UnitFile::effectiveValue($files, "{$container}.container", 'Container', 'ContainerName') ?: "systemd-{$container}";
+    }
+
+    /**
+     * @param  list<string|null>  $names
+     * @return list<string>
+     */
+    protected static function names(array $names): array
+    {
+        return array_values(array_unique(array_map(strtolower(...), array_filter($names, fn (?string $name): bool => $name !== null && $name !== ''))));
     }
 
     /**
