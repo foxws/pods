@@ -470,6 +470,52 @@ it('names Sablier\'s network once for every application that sleeps, so the prox
         ->and($this->environment->refresh()->sleeping_applications)->toBe(['hello' => ['hello.container'], 'pods' => ['pods.container']]);
 });
 
+it('takes Sablier\'s network out of the routes drop-ins Pods before 2.9.2 left for other applications', function () use ($helloRoutes) {
+    $dropIn = fn (string $application, string $content): array => ['name' => "pods-proxy.container.d/pods-routes-{$application}.conf", 'path' => "/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container.d/pods-routes-{$application}.conf", 'content' => $content];
+    $lpod = sleepingHello(fakeLpod())->respond('pods-proxy files --json', json_encode(['contract' => 1, 'files' => [
+        ['name' => 'pods-proxy.container', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container', 'content' => "[Container]\n"],
+        $dropIn('hello', helloDropIn()."Network=sablier.network\n"),
+        $dropIn('whoami', "[Container]\nNetwork=whoami.network\nNetwork=sablier.network\n"),
+        $dropIn('old', "[Container]\nNetwork=sablier.network\n"),
+    ]]));
+
+    saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
+
+    $hello = collect($lpod->recorded())->filter(fn (array $command): bool => ($command['arguments'][3] ?? null) === 'pods-proxy.container.d/pods-routes-hello.conf');
+
+    expect($hello)->toHaveCount(1)
+        ->and($hello->first()['input'])->toBe(helloDropIn());
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[3] ?? null) === 'pods-proxy.container.d/pods-routes-whoami.conf'
+        && $input === "[Container]\nNetwork=whoami.network\n");
+    $lpod->assertRan(['pods-proxy', 'files', 'remove', 'pods-proxy.container.d/pods-routes-old.conf', '--json']);
+    $lpod->assertRan(fn (array $arguments, ?string $input): bool => ($arguments[3] ?? null) === 'pods-proxy.container.d/pods-sablier.conf'
+        && str_ends_with((string) $input, "[Container]\nNetwork=sablier.network\n"));
+});
+
+it('leaves Sablier\'s network out of the routes drop-in of the application that runs Sablier', function () {
+    $this->environment->update(['sleeping_applications' => ['hello' => ['hello.container']]]);
+    $lpod = fakeLpod()
+        ->respond('proxy routes --json', proxyWithoutLpodRoutes())
+        ->respond('sablier files --json', lpodFiles([
+            'sablier.container' => "[Container]\nImage=docker.io/sablierapp/sablier:1.22.1\nNetwork=sablier.network\nNetworkAlias=sablier\n",
+            'sablier.network' => "[Network]\nNetworkName=systemd-sablier\n",
+            'web.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\nNetwork=sablier.network\n",
+        ]))
+        ->respond('pods-proxy files --json', json_encode(['contract' => 1, 'files' => [
+            ['name' => 'pods-proxy.container', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container', 'content' => "[Container]\n"],
+            ['name' => 'pods-proxy.container.d/pods-sablier.conf', 'path' => '/home/blue/.config/containers/systemd/pods-proxy/pods-proxy.container.d/pods-sablier.conf', 'content' => "[Container]\nNetwork=sablier.network\n"],
+        ]]));
+
+    $this->actingAs($this->owner)
+        ->put(action([ApplicationRoutesController::class, 'update'], [$this->environment, 'sablier']), ['routes' => [
+            ['role' => 'app', 'host' => 'sablier.home.arpa', 'upstream' => 'systemd-web:80'],
+        ]])
+        ->assertInertiaFlash('type', 'success');
+
+    expect(ranAt($lpod, fn (array $arguments): bool => in_array($arguments[3] ?? null, ['pods-proxy.container.d/pods-routes-sablier.conf', 'pods-proxy.container.d/pods-sablier.conf'], true)))->toBeFalse()
+        ->and($this->environment->refresh()->sleeping_applications)->toBe(['hello' => ['hello.container']]);
+});
+
 it('removes Sablier\'s network once no application sleeps', function () use ($helloRoutes) {
     $this->environment->update(['sleeping_applications' => ['hello' => ['hello.container']]]);
     $lpod = fakeLpod()

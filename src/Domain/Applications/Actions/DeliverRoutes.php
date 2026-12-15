@@ -82,8 +82,15 @@ class DeliverRoutes
         $sleeping = $this->sleepingAfter($environment, $routes, $sleepers, $sablier);
         $restart = false;
 
+        // While Sablier's own drop-in names its network, no routes drop-in may: Podman won't start a container that names one twice.
+        $sablierNetworks = match (true) {
+            $sleeping === [] => [],
+            $sablier !== null => [$sablier->network],
+            default => $this->sablierNetworks($environment),
+        };
+
         foreach ($routes as $application => $applicationRoutes) {
-            $networks = $applicationRoutes === [] ? [] : $this->networks($files[$application]);
+            $networks = $applicationRoutes === [] ? [] : array_values(array_diff($this->networks($files[$application]), $sablierNetworks));
 
             $restart = $this->removeLpodRoutes($environment, (string) $application, $proxy) || $restart;
             $restart = $this->writeNetworks($environment, self::networksDropIn((string) $application), "{$application}'s containers", $networks) || $restart;
@@ -92,8 +99,12 @@ class DeliverRoutes
         // Without a Sablier to look at, the drop-in stays as it is while applications it didn't deliver still sleep.
         if ($sleeping === []) {
             $restart = $this->writeNetworks($environment, self::SablierDropIn, 'Sablier', []) || $restart;
-        } elseif ($sablier !== null) {
-            $restart = $this->writeNetworks($environment, self::SablierDropIn, 'Sablier', [$sablier->network]) || $restart;
+        } else {
+            $restart = $this->dropSablierNetworks($environment, $sablierNetworks, array_map(strval(...), array_keys($routes))) || $restart;
+
+            if ($sablier !== null) {
+                $restart = $this->writeNetworks($environment, self::SablierDropIn, 'Sablier', [$sablier->network]) || $restart;
+            }
         }
 
         if ($proxy->running && $restart) {
@@ -253,6 +264,66 @@ class DeliverRoutes
         }
 
         return true;
+    }
+
+    /**
+     * Takes Sablier's networks out of the routes drop-ins of applications this delivery leaves alone. Pods
+     * before 2.9.2 named it in the drop-in of each application that slept, and only rewrote one when it
+     * delivered that application's routes again, so a host that has one would refuse to start the proxy
+     * once Sablier's own drop-in names the network too. A drop-in left without networks goes.
+     *
+     * @param  list<string>  $networks  the networks Sablier's own drop-in names
+     * @param  list<string>  $delivered  the applications whose drop-ins this delivery wrote already
+     * @return bool whether a drop-in changed
+     *
+     * @throws LpodException
+     */
+    protected function dropSablierNetworks(Environment $environment, array $networks, array $delivered): bool
+    {
+        if ($networks === []) {
+            return false;
+        }
+
+        $skipped = array_map(self::networksDropIn(...), $delivered);
+        $line = '/^Network=(?:'.implode('|', array_map(fn (string $network): string => preg_quote($network, '/'), $networks)).')\R?/m';
+        $changed = false;
+
+        foreach ($this->lpod->files($environment, InstallProxy::Application) as $file) {
+            if (in_array($file->name, $skipped, true) || preg_match('#^'.preg_quote(InstallProxy::Application, '#').'\.container\.d/pods-routes-.+\.conf$#', $file->name) !== 1 || preg_match($line, $file->content) !== 1) {
+                continue;
+            }
+
+            $content = (string) preg_replace($line, '', $file->content);
+
+            if (preg_match('/^Network=/m', $content) === 1) {
+                $this->lpod->writeFile($environment, InstallProxy::Application, $file->name, $content);
+            } else {
+                $this->lpod->removeFiles($environment, InstallProxy::Application, [$file->name]);
+            }
+
+            $changed = true;
+        }
+
+        return $changed;
+    }
+
+    /**
+     * The networks Sablier's drop-in names now, for a delivery that leaves it as it is.
+     *
+     * @return list<string>
+     *
+     * @throws LpodException
+     */
+    protected function sablierNetworks(Environment $environment): array
+    {
+        $content = array_find(
+            $this->lpod->files($environment, InstallProxy::Application),
+            fn (QuadletFileData $file): bool => $file->name === self::SablierDropIn,
+        )->content ?? '';
+
+        preg_match_all('/^Network=(\S+)\s*$/m', $content, $matches);
+
+        return array_values(array_unique($matches[1]));
     }
 
     /**
