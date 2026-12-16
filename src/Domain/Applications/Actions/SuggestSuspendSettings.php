@@ -31,11 +31,10 @@ class SuggestSuspendSettings
      */
     public function __invoke(array $containers, array $files, ?ManifestData $manifest, ?string $visits): SuspendSuggestionData
     {
-        $names = collect($containers)
-            ->filter(fn (SuspendContainerData $container): bool => $container->pausesAlone())
-            ->map(fn (SuspendContainerData $container): string => $container->name)
-            ->values()
-            ->all();
+        $names = array_values(array_map(
+            fn (SuspendContainerData $container): string => $container->name,
+            array_filter($containers, fn (SuspendContainerData $container): bool => $container->pausesAlone()),
+        ));
 
         if ($manifest?->suspend !== null) {
             return new SuspendSuggestionData(containers: $names, settings: $manifest->suspend, from_manifest: true, visits: $visits);
