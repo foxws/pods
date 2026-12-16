@@ -76,7 +76,7 @@ class DeliverSablierRoutes implements ShouldQueue
     protected function runsSablier(LpodClient $lpod): bool
     {
         $files = array_map(
-            fn (QuadletFileData $file): array => ['name' => $file->name, 'content' => $file->content],
+            fn (QuadletFileData $file): array => $file->forUnitFile(),
             $lpod->files($this->environment, $this->application),
         );
 

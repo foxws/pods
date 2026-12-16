@@ -72,12 +72,24 @@ class UnitFile
     }
 
     /**
-     * The last value of a key in a Quadlet, with its drop-ins read after it.
+     * The last value of a key in a Quadlet, with its drop-ins read after it. A Quadlet read from the
+     * host has its effective directives from lpod (4.11.0), which also merge in the shared drop-ins
+     * among the files Pods doesn't see (container.d and the like), continued lines and empty values
+     * that reset a key, so those are used as they are. Other files, such as ones fetched or about to
+     * be installed, are merged here: the Quadlet, then its drop-ins among the files in name order.
      *
-     * @param  list<array{name: string, content: string}>  $files
+     * @param  list<array{name: string, content: string, effective?: array<string, array<string, list<string>>>|null}>  $files
      */
     public static function effectiveValue(array $files, string $quadlet, string $section, string $key): ?string
     {
+        $file = array_find($files, fn (array $file): bool => $file['name'] === $quadlet);
+
+        if (is_array($file['effective'] ?? null)) {
+            $values = $file['effective'][$section][$key] ?? [];
+
+            return $values === [] ? null : $values[array_key_last($values)];
+        }
+
         $value = self::value((string) self::content($files, $quadlet), $section, $key);
 
         foreach (self::dropInsOf($files, $quadlet) as $dropIn) {

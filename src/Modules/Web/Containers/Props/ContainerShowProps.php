@@ -120,7 +120,7 @@ class ContainerShowProps implements ProvidesInertiaProperties
             return null;
         }
 
-        $files = array_values($this->applicationFiles()->map(fn (QuadletFileData $file): array => ['name' => $file->name, 'content' => $file->content, 'unit' => $file->unit])->all());
+        $files = array_values($this->applicationFiles()->map(fn (QuadletFileData $file): array => $file->forUnitFile())->all());
         $pod = UnitFile::effectiveValue($files, $container->quadlet, 'Container', 'Pod');
         $quadlet = $pod !== null && str_ends_with($pod, '.pod') ? $pod : $container->quadlet;
 

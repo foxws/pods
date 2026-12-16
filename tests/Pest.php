@@ -206,12 +206,14 @@ function lpodSuspendContainers(array $containers): string
 /**
  * Gives the JSON of lpod APP files for these file names and contents. Each Quadlet gets the unit
  * Quadlet names it by default (NAME.service, NAME-pod.service, NAME-volume.service, …), unless
- * $units gives another, as for ServiceName=; drop-ins and other files get none.
+ * $units gives another, as for ServiceName=; drop-ins and other files get none. A Quadlet in
+ * $effective gets those directives, as lpod merges them; the others get none, so Pods merges them.
  *
  * @param  array<string, string>  $files
  * @param  array<string, string|null>  $units  by file name
+ * @param  array<string, array<string, array<string, list<string>>>>  $effective  by file name
  */
-function lpodFiles(array $files, array $units = []): string
+function lpodFiles(array $files, array $units = [], array $effective = []): string
 {
     $unit = function (string $name) use ($units): ?string {
         if (array_key_exists($name, $units)) {
@@ -230,6 +232,7 @@ function lpodFiles(array $files, array $units = []): string
         'path' => "/home/blue/.config/containers/systemd/immich/{$name}",
         'content' => $content,
         'unit' => $unit($name),
+        'effective' => $effective[$name] ?? null,
     ], array_keys($files), $files)]);
 }
 
