@@ -502,6 +502,7 @@ export type QuadletFileData = {
   name: string
   path: string
   content: string
+  unit: string | null
 }
 export type QuadletHostAccessData = {
   file: string
