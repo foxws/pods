@@ -8,7 +8,8 @@ use Domain\Applications\DataObjects\ProxySettingsData;
 use Domain\Environments\Models\ProxyConfiguration;
 
 /**
- * The proxy's root Caddyfile for its settings, as lpod's "proxy settings set" wrote it. Sites in
+ * The proxy's root Caddyfile for its settings, in the shape lpod's "proxy settings set" wrote it for
+ * Pods 1.x, so a host's Caddyfile keeps its shape when Pods writes it. Sites in
  * sites/*.Caddyfile work in every mode, and the wildcard mode adds one site for *.DOMAIN with the
  * routes of sites/*.caddy inside it. Caddy's admin API listens on a socket, never a port.
  */

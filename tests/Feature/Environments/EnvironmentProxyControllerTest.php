@@ -17,6 +17,26 @@ beforeEach(function () {
 });
 
 /**
+ * A root certificate as Caddy's local authority makes it, as the proxy's container prints it with cat.
+ */
+function sampleCaddyRootCertificate(): string
+{
+    return '-----BEGIN CERTIFICATE-----
+MIIBtDCCAVugAwIBAgIUbAbj5ftzECPDbBlSKAMiseCaMdAwCgYIKoZIzj0EAwIw
+MDEuMCwGA1UEAwwlQ2FkZHkgTG9jYWwgQXV0aG9yaXR5IC0gMjAyNiBFQ0MgUm9v
+dDAeFw0yNjExMTcxNTI2MjNaFw0zNjExMTQxNTI2MjNaMDAxLjAsBgNVBAMMJUNh
+ZGR5IExvY2FsIEF1dGhvcml0eSAtIDIwMjYgRUNDIFJvb3QwWTATBgcqhkjOPQIB
+BggqhkjOPQMBBwNCAAQw28dBaIihy4X1NzHhO6c9LReK6ISh8hZXKWakY1dsc22I
+TKMTyiXo6B5Yq7aC+Q/SZK5jR9A7Ql21Ty0JUcqlo1MwUTAdBgNVHQ4EFgQUwVDT
+6gmSpm0FZXX7d0k9x1Ui1UYwHwYDVR0jBBgwFoAUwVDT6gmSpm0FZXX7d0k9x1Ui
+1UYwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNHADBEAiA93oTk4VkG6Vya
+t7SDTboEHONga7fmUnJrsHkfR6YX9AIgcBiI0Oi71r9NXFArkxyaqkC8iKqQWlx+
+APi/8nLh4ak=
+-----END CERTIFICATE-----
+';
+}
+
+/**
  * The proxy settings Pods keeps for the host.
  *
  * @return array<string, mixed>|null
@@ -401,7 +421,7 @@ it('downloads the root certificate of the proxy', function () {
     fakeLpod()->respond('container systemd-pods-proxy exec --json -- cat /data/caddy/pki/authorities/local/root.crt', json_encode([
         'contract' => 1,
         'exit_code' => 0,
-        'stdout' => json_decode(lpodFixture('proxy-certificate'), true)['certificate'],
+        'stdout' => sampleCaddyRootCertificate(),
         'stderr' => '',
     ]));
 
