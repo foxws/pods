@@ -157,6 +157,7 @@ export type {
   SecretData,
   SelinuxLabel,
   SleepUnitData,
+  SuspendContainerData,
   SuspendData,
   SuspendDecisionData,
   SuspendIdleCommandData,

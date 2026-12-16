@@ -37,6 +37,14 @@ function suspendableApplicationFiles(): string
     ]]);
 }
 
+/**
+ * The containers of that application suspend could pause, as lpod APP suspend containers prints them: all but its main one.
+ */
+function suspendableContainers(): string
+{
+    return lpodSuspendContainers(['hello-horizon' => [], 'hello-vite' => [], 'hello-schedule' => [], 'hello-valkey' => []]);
+}
+
 function suspendableApplicationStatus(): string
 {
     $status = json_decode(lpodFixture('app-status'), true);
@@ -95,7 +103,8 @@ it('shows no settings while suspend is off', function () {
 it('suggests the queue worker of an application, but not Vite, its main container or scheduler', function () {
     fakeLpod()
         ->respond('hello status --json', suspendableApplicationStatus())
-        ->respond('hello files --json', suspendableApplicationFiles());
+        ->respond('hello files --json', suspendableApplicationFiles())
+        ->respond('hello suspend containers --json', suspendableContainers());
 
     $this->actingAs($this->owner)
         ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
@@ -106,74 +115,31 @@ it('suggests the queue worker of an application, but not Vite, its main containe
             ->where('suspendSuggestion.data.visits', '/home/blue/.local/state/pods/visits/hello.log')));
 });
 
-it('leaves out the containers the main unit needs, since pausing one would stop the application', function () {
-    $files = json_decode(suspendableApplicationFiles(), true);
-    $file = fn (string $name, string $content): array => ['name' => $name, 'path' => "/home/blue/.config/containers/systemd/hello/{$name}", 'content' => $content];
-    $files['files'] = [
-        $file('hello.container', "[Unit]\nRequires=hello-valkey.container network-online.target\n\n[Container]\nExec=php artisan octane:start\n"),
-        $file('hello.container.d/database.local.conf', "[Unit]\nBindsTo=hello-pgsql.service\n"),
-        $file('hello-horizon.container', "[Container]\nExec=php artisan horizon\n"),
-        $file('hello-mailpit.container', "[Container]\nImage=docker.io/axllent/mailpit\n"),
-        $file('hello-pgsql.container', "[Container]\nImage=docker.io/library/postgres:19\n"),
-        $file('hello-valkey.container', "[Unit]\nRequires=hello-mailpit.container\n\n[Container]\nImage=docker.io/valkey/valkey:9\n"),
-    ];
-
-    fakeLpod()
+it('leaves out the containers another unit of the application needs, as lpod lists them', function () {
+    $lpod = fakeLpod()
         ->respond('hello status --json', suspendableApplicationStatus())
-        ->respond('hello files --json', json_encode($files));
+        ->respond('hello files --json', suspendableApplicationFiles())
+        ->respond('hello suspend containers --json', lpodSuspendContainers([
+            'hello-horizon' => [],
+            'hello-vite' => [],
+            'hello-schedule' => [],
+            'hello-valkey' => ['hello.service', 'hello-horizon.service'],
+        ]));
 
     $this->actingAs($this->owner)
         ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
         ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
-            ->where('suspendSuggestion.data.containers', ['hello-horizon'])
+            ->where('suspendSuggestion.data.containers', ['hello-horizon', 'hello-vite', 'hello-schedule'])
             ->where('suspendSuggestion.data.settings.containers', ['hello-horizon'])));
-});
 
-it('leaves out the containers the main unit is part of, or that stop it in turn', function () {
-    $files = json_decode(suspendableApplicationFiles(), true);
-    $file = fn (string $name, string $content): array => ['name' => $name, 'path' => "/home/blue/.config/containers/systemd/hello/{$name}", 'content' => $content];
-    $files['files'] = [
-        $file('hello.container', "[Unit]\nPartOf=hello-valkey.service\n\n[Container]\nExec=php artisan octane:start\n"),
-        $file('hello-horizon.container', "[Container]\nExec=php artisan horizon\n"),
-        $file('hello-mailpit.container', "[Container]\nImage=docker.io/axllent/mailpit\n"),
-        $file('hello-valkey.container', "[Unit]\nStopPropagatedFrom=hello-mailpit.container\n\n[Container]\nImage=docker.io/valkey/valkey:9\n"),
-    ];
-
-    fakeLpod()
-        ->respond('hello status --json', suspendableApplicationStatus())
-        ->respond('hello files --json', json_encode($files));
-
-    $this->actingAs($this->owner)
-        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
-        ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
-            ->where('suspendSuggestion.data.containers', ['hello-horizon'])));
-});
-
-it('leaves out the containers another container of a pod needs, which the pod itself does not', function () {
-    $status = json_decode(suspendableApplicationStatus(), true);
-    $status['application'] = [...$status['application'], 'unit' => 'hello-pod.service', 'kind' => 'pod'];
-    $file = fn (string $name, string $content): array => ['name' => $name, 'path' => "/home/blue/.config/containers/systemd/hello/{$name}", 'content' => $content];
-
-    fakeLpod()
-        ->respond('hello status --json', json_encode($status))
-        ->respond('hello files --json', json_encode(['contract' => 1, 'files' => [
-            $file('hello.pod', "[Pod]\nPodName=hello\n"),
-            $file('hello-server.container', "[Unit]\nRequires=hello-db.container hello-redis.container\n\n[Container]\nPod=hello.pod\n"),
-            $file('hello-db.container', "[Container]\nPod=hello.pod\n"),
-            $file('hello-redis.container', "[Container]\nPod=hello.pod\n"),
-            $file('hello-ml.container', "[Container]\nPod=hello.pod\n"),
-        ]]));
-
-    $this->actingAs($this->owner)
-        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
-        ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
-            ->where('suspendSuggestion.data.containers', ['hello-server', 'hello-ml'])));
+    $lpod->assertRan(['hello', 'suspend', 'containers', '--json']);
 });
 
 it('suggests the suspend block of the stored pods.yml over the files', function () {
     fakeLpod()
         ->respond('hello status --json', suspendableApplicationStatus())
-        ->respond('hello files --json', suspendableApplicationFiles());
+        ->respond('hello files --json', suspendableApplicationFiles())
+        ->respond('hello suspend containers --json', suspendableContainers());
     Installation::factory()->for($this->environment)->create([
         'application' => 'hello',
         'manifest' => "suspend:\n  containers: [hello-horizon]\n  after: 1h\n  idle_command:\n    container: hello-horizon\n    command: php artisan podman:idle\n",
@@ -350,7 +316,8 @@ it('suggests Horizon in its file-watching mode too', function () {
     $files['files'][2]['content'] = "[Container]\nEnvironment=APP_COMMAND=\"php -d variables_order=EGPCS /app/artisan horizon:listen\"\n";
     fakeLpod()
         ->respond('hello status --json', suspendableApplicationStatus())
-        ->respond('hello files --json', json_encode($files));
+        ->respond('hello files --json', json_encode($files))
+        ->respond('hello suspend containers --json', suspendableContainers());
 
     $this->actingAs($this->owner)
         ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))

@@ -109,6 +109,7 @@ function fakeLpod(): FakeHostRunner
         '* suspend status --json' => $fixture('suspend-status'),
         '* suspend enable --stdin --json' => $fixture('ok'),
         '* suspend disable --json' => $fixture('ok'),
+        '* suspend containers --json' => $fixture('suspend-containers'),
         '* ondemand disable --json' => $fixture('ok'),
         '* status --json' => $fixture('app-status'),
         '* files --json' => $fixture('app-files'),
@@ -186,6 +187,20 @@ function fakeLpod(): FakeHostRunner
 function lpodFixture(string $name): string
 {
     return file_get_contents(__DIR__."/Fixtures/lpod/contract-1/{$name}.json");
+}
+
+/**
+ * Gives the JSON of lpod APP suspend containers for these container names and the units that need each.
+ *
+ * @param  array<string, list<string>>  $containers
+ */
+function lpodSuspendContainers(array $containers): string
+{
+    return json_encode(['contract' => 1, 'containers' => array_map(fn (string $name, array $neededBy): array => [
+        'name' => $name,
+        'unit' => "{$name}.service",
+        'needed_by' => $neededBy,
+    ], array_keys($containers), $containers)]);
 }
 
 /**

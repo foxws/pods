@@ -84,7 +84,7 @@ class ApplicationShowProps implements ProvidesInertiaProperties
             'application' => $this->deferFromHost(fn () => $this->lpod->application($this->environment, $this->application), live: $this->changesTo($this->environment, $this->key())),
             'suspend' => $this->deferFromHost(fn () => $this->lpod->suspend($this->environment, $this->application), live: $this->changesTo($this->environment, $this->key('suspend'))),
             'suspendSuggestion' => $this->deferFromHost(fn () => ($this->suggestSuspendSettings)(
-                $this->lpod->application($this->environment, $this->application)->application,
+                $this->lpod->suspendContainers($this->environment, $this->application),
                 $this->files(),
                 $this->installation()?->manifest(),
                 ($this->resolveVisitsFile)($this->environment, $this->application),

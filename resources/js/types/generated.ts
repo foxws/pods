@@ -594,6 +594,11 @@ export type StateData = {
   icon: string
   color: string
 }
+export type SuspendContainerData = {
+  name: string
+  unit: string
+  needed_by: string[]
+}
 export type SuspendData = {
   enabled: boolean
   settings: SuspendSettingsData | null
