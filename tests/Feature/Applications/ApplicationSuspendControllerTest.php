@@ -6,6 +6,8 @@ use Domain\Applications\Actions\RenderProxyDropIn;
 use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
 use Domain\Environments\Models\ProxyConfiguration;
+use Domain\Quadlets\DataObjects\ManifestData;
+use Domain\Quadlets\Exceptions\InvalidManifestException;
 use Domain\Users\Models\User;
 use Foundation\Settings\ProxySettings;
 use Illuminate\Support\Arr;
@@ -154,6 +156,28 @@ it('suggests the suspend block of the stored pods.yml over the files', function 
                 'after' => '1h',
                 'idle_command' => ['container' => 'hello-horizon', 'command' => 'php artisan podman:idle'],
             ])));
+});
+
+it('takes the containers of the suspend block without .container when pods.yml names them with one', function () {
+    fakeLpod()
+        ->respond('hello status --json', suspendableApplicationStatus())
+        ->respond('hello files --json', suspendableApplicationFiles())
+        ->respond('hello suspend containers --json', suspendableContainers());
+    Installation::factory()->for($this->environment)->create([
+        'application' => 'hello',
+        'manifest' => "suspend:\n  containers: [hello-horizon.container, hello-vite]\n  idle_command:\n    container: hello-horizon.container\n    command: php artisan podman:idle\n",
+    ]);
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('details', fn ($reload) => $reload
+            ->where('suspendSuggestion.data.settings.containers', ['hello-horizon', 'hello-vite'])
+            ->where('suspendSuggestion.data.settings.idle_command.container', 'hello-horizon')));
+});
+
+it('refuses a suspend block that names a container twice, once with .container', function () {
+    expect(fn () => ManifestData::fromYaml("suspend:\n  containers: [hello-horizon, hello-horizon.container]\n"))
+        ->toThrow(InvalidManifestException::class);
 });
 
 it('names no visits file while Pods does not know the host user\'s home', function (?array $facts) {

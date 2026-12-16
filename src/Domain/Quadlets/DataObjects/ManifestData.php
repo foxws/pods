@@ -82,6 +82,8 @@ class ManifestData extends Data
             throw InvalidManifestException::unsupportedVersion($manifest['version'], self::Version);
         }
 
+        $manifest = self::withoutContainerSuffixes($manifest);
+
         self::ensureIsValid($manifest);
 
         /** @var array<string, array<string, mixed>> $sources */
@@ -139,6 +141,44 @@ class ManifestData extends Data
             build: $volume['build'] ?? null,
             follows: $volume['follows'] ?? null,
         ), array_keys($volumes), $volumes);
+    }
+
+    /**
+     * pods.yml names containers by their Quadlet without .container, as lpod takes them. A name
+     * written with it, such as hello-horizon.container, is taken without it, so it's the same
+     * container everywhere (setup steps, suspend and its idle command, timers), and the same
+     * container written both ways counts as named twice.
+     *
+     * @param  array<mixed>  $manifest
+     * @return array<mixed>
+     */
+    protected static function withoutContainerSuffixes(array $manifest): array
+    {
+        $strip = fn (mixed $name): mixed => is_string($name) && str_ends_with($name, '.container') ? substr($name, 0, -strlen('.container')) : $name;
+
+        foreach (['after_install', 'after_update', 'timers'] as $key) {
+            if (! is_array($manifest[$key] ?? null)) {
+                continue;
+            }
+
+            foreach ($manifest[$key] as $name => $entry) {
+                if (is_array($entry) && array_key_exists('container', $entry)) {
+                    $manifest[$key][$name]['container'] = $strip($entry['container']);
+                }
+            }
+        }
+
+        if (is_array($manifest['suspend'] ?? null)) {
+            if (is_array($manifest['suspend']['containers'] ?? null)) {
+                $manifest['suspend']['containers'] = array_map($strip, $manifest['suspend']['containers']);
+            }
+
+            if (is_array($manifest['suspend']['idle_command'] ?? null) && array_key_exists('container', $manifest['suspend']['idle_command'])) {
+                $manifest['suspend']['idle_command']['container'] = $strip($manifest['suspend']['idle_command']['container']);
+            }
+        }
+
+        return $manifest;
     }
 
     /**
