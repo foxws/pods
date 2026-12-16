@@ -279,10 +279,12 @@ it('sleeps a container in a pod with its pod, through Pods\' drop-in', function 
 });
 
 it('offers to suspend background work from its container, filled in from pods.yml', function () {
-    fakeLpod()->respond('immich files --json', lpodFiles([
-        'immich.pod' => "[Pod]\nPodName=immich\n",
-        'immich-server.container' => "[Container]\nImage=ghcr.io/immich-app/immich-server:release\nPod=immich.pod\nExec=php artisan queue:work\n",
-    ]));
+    fakeLpod()
+        ->respond('immich files --json', lpodFiles([
+            'immich.pod' => "[Pod]\nPodName=immich\n",
+            'immich-server.container' => "[Container]\nImage=ghcr.io/immich-app/immich-server:release\nPod=immich.pod\nExec=php artisan queue:work\n",
+        ]))
+        ->respond('immich suspend containers --json', lpodSuspendContainers(['immich-server' => []]));
     Installation::factory()->for($this->environment)->create(['application' => 'immich', 'manifest' => <<<'YAML'
         version: 1
         name: immich

@@ -152,7 +152,7 @@ class ContainerShowProps implements ProvidesInertiaProperties
         }
 
         $suggestion = ($this->suggestSuspendSettings)(
-            $this->lpod->application($this->environment, $container->application)->application,
+            $this->lpod->suspendContainers($this->environment, $container->application),
             array_values($this->applicationFiles()->all()),
             $this->environment->installations()->firstWhere('application', $container->application)?->manifest(),
             ($this->resolveVisitsFile)($this->environment, $container->application),

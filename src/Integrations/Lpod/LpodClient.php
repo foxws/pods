@@ -11,6 +11,7 @@ use Domain\Applications\DataObjects\JournalEntryData;
 use Domain\Applications\DataObjects\ProxyRoutesData;
 use Domain\Applications\DataObjects\ProxySettingsData;
 use Domain\Applications\DataObjects\QuadletFileData;
+use Domain\Applications\DataObjects\SuspendContainerData;
 use Domain\Applications\DataObjects\SuspendData;
 use Domain\Applications\DataObjects\SuspendSettingsData;
 use Domain\Applications\DataObjects\TimerData;
@@ -318,6 +319,19 @@ class LpodClient
         $this->json($environment, [$application, 'ondemand', 'disable', '--json'], timeout: 120);
 
         $this->forget($environment, 'apps', "apps.{$application}", 'pods', 'host');
+    }
+
+    /**
+     * The container Quadlets suspend could pause (lpod 4.11.0), all but the main one, with the units
+     * that need each. Not cached, like the files they're read from, which drop-in writes change.
+     *
+     * @return list<SuspendContainerData>
+     */
+    public function suspendContainers(Environment $environment, string $application): array
+    {
+        $payload = $this->json($environment, [$application, 'suspend', 'containers', '--json']);
+
+        return array_map(SuspendContainerData::fromLpod(...), array_values($payload['containers'] ?? []));
     }
 
     public function suspend(Environment $environment, string $application): SuspendData
