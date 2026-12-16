@@ -70,7 +70,7 @@ function secretsWithDnsToken(): string
 }
 
 it('shows the settings of the proxy, as Pods took them in from the host', function () {
-    $lpod = fakeLpod()->respond('secrets --json', secretsWithDnsToken());
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'))->respond('secrets --json', secretsWithDnsToken());
     $this->environment->update(['facts' => [...json_decode(lpodFixture('version'), true), 'unprivileged_port_start' => 80]]);
 
     $this->actingAs($this->owner)
@@ -102,7 +102,7 @@ it('shows the settings of the proxy, as Pods took them in from the host', functi
 it('shows the settings Pods keeps, not the host\'s, once it took them in', function () {
     ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'http', 'http_port' => 28080, 'https_port' => null]);
     $this->environment->update(['proxy_imported_at' => now()]);
-    $lpod = fakeLpod();
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'));
 
     $this->actingAs($this->owner)
         ->get(action([EnvironmentSettingsController::class, 'show'], $this->environment))
@@ -118,7 +118,7 @@ it('shows the settings Pods keeps, not the host\'s, once it took them in', funct
 it('says what rootless Podman may publish from the host\'s facts', function (?array $facts, bool $rootless, ?int $port) {
     ProxyConfiguration::factory()->for($this->environment)->create();
     $this->environment->update(['proxy_imported_at' => now(), 'facts' => $facts]);
-    fakeLpod();
+    fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'));
 
     $this->actingAs($this->owner)
         ->get(action([EnvironmentSettingsController::class, 'show'], $this->environment))
@@ -132,7 +132,7 @@ it('says what rootless Podman may publish from the host\'s facts', function (?ar
 ]);
 
 it('gives the settings page the proxy defaults, for a host without a proxy', function () {
-    fakeLpod();
+    fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'));
     app(ProxySettings::class)->fill(['mode' => 'local', 'http_port' => 28080, 'https_port' => 28443])->save();
 
     $this->actingAs($this->owner)
@@ -145,7 +145,7 @@ it('gives the settings page the proxy defaults, for a host without a proxy', fun
 });
 
 it('shows the error when lpod cannot read the settings of the proxy', function () {
-    fakeLpod()->respond('proxy settings --json', new HostResult(1, '', 'Failed to connect to bus'));
+    fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'))->respond('proxy settings --json', new HostResult(1, '', 'Failed to connect to bus'));
 
     $this->actingAs($this->owner)
         ->get(action([EnvironmentSettingsController::class, 'show'], $this->environment))
@@ -156,7 +156,7 @@ it('shows the error when lpod cannot read the settings of the proxy', function (
 
 it('saves the settings of the proxy, with the DNS token only on stdin', function () {
     $this->travelTo('2026-11-17 15:25:46');
-    $lpod = fakeLpod()->respond('pods-proxy mount read /etc/caddy/Caddyfile --json', json_encode(['contract' => 1, 'file' => ['path' => '/etc/caddy/Caddyfile', 'host' => '/home/blue/.config/pods-proxy/Caddyfile', 'content' => "example.com {\n}\n"]]));
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'))->respond('pods-proxy mount read /etc/caddy/Caddyfile --json', json_encode(['contract' => 1, 'file' => ['path' => '/etc/caddy/Caddyfile', 'host' => '/home/blue/.config/pods-proxy/Caddyfile', 'content' => "example.com {\n}\n"]]));
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), [
@@ -194,7 +194,7 @@ it('saves the settings of the proxy, with the DNS token only on stdin', function
 });
 
 it('leaves out what the mode does not use, and keeps the DNS token on the host when none is given', function () {
-    $lpod = fakeLpod();
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'));
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), [
@@ -221,7 +221,7 @@ it('leaves out what the mode does not use, and keeps the DNS token on the host w
 });
 
 it('validates the settings of the proxy', function (array $settings, string $field) {
-    $lpod = fakeLpod();
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'));
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), [
@@ -247,7 +247,7 @@ it('validates the settings of the proxy', function (array $settings, string $fie
 ]);
 
 it('refuses the wildcard mode without a DNS token, before changing anything', function () {
-    $lpod = fakeLpod();
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'));
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), [
@@ -268,7 +268,7 @@ it('refuses the wildcard mode without a DNS token, before changing anything', fu
 it('keeps the old Caddyfile and settings when the proxy refuses the new one', function () {
     ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'local']);
     $this->environment->update(['proxy_imported_at' => now()]);
-    $lpod = fakeLpod()->respond('container systemd-pods-proxy exec --json -- caddy validate *', caddyRefuses('Error: adapting config using caddyfile: unrecognized global option: emial'));
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'))->respond('container systemd-pods-proxy exec --json -- caddy validate *', caddyRefuses('Error: adapting config using caddyfile: unrecognized global option: emial'));
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'letsencrypt', 'http_port' => 80, 'https_port' => 443])
@@ -281,7 +281,7 @@ it('keeps the old Caddyfile and settings when the proxy refuses the new one', fu
 });
 
 it('writes the Caddyfile of the mode, and the drop-in with its ports and image', function () {
-    $lpod = fakeLpod()->respond('proxy routes --json', json_encode(['contract' => 1, 'proxy' => ['installed' => true, 'running' => true, 'layout' => 'sites', 'domain' => null], 'routes' => []]));
+    $lpod = proxyOnHost(fakeLpod());
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'local', 'email' => 'you@example.com', 'http_port' => 28080, 'https_port' => 28443])
@@ -305,7 +305,7 @@ it('writes the Caddyfile of the mode, and the drop-in with its ports and image',
 
 it('runs the image PODS_PROXY_IMAGE names when the settings name none, and shows it on the page', function () {
     config(['services.pods.proxy_image' => 'registry.example.com/caddy:2.11']);
-    $lpod = fakeLpod();
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'));
 
     $this->actingAs($this->owner)
         ->get(action([EnvironmentSettingsController::class, 'show'], $this->environment))
@@ -319,9 +319,7 @@ it('runs the image PODS_PROXY_IMAGE names when the settings name none, and shows
 });
 
 it('writes the wildcard site, and restarts on its new image before the Caddyfile is checked there', function () {
-    $lpod = fakeLpod()
-        ->respond('secrets --json', secretsWithDnsToken())
-        ->respond('proxy routes --json', json_encode(['contract' => 1, 'proxy' => ['installed' => true, 'running' => true, 'layout' => 'sites', 'domain' => null], 'routes' => []]));
+    $lpod = proxyOnHost(fakeLpod())->respond('secrets --json', secretsWithDnsToken());
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'wildcard', 'domain' => 'home.example.com', 'dns_provider' => 'cloudflare', 'resolvers' => '1.1.1.1', 'http_port' => 80, 'https_port' => 443])
@@ -340,7 +338,7 @@ it('writes the wildcard site, and restarts on its new image before the Caddyfile
 });
 
 it('resets the ports, environment and secret of lpod\'s own drop-in of a host from Pods 1.x, which lpod doesn\'t list', function () {
-    $lpod = fakeLpod()->respond('pods-proxy files --json', proxyFilesFromPods1());
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'))->respond('pods-proxy files --json', proxyFilesFromPods1());
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'letsencrypt', 'http_port' => 8080, 'https_port' => 8443])
@@ -350,7 +348,7 @@ it('resets the ports, environment and secret of lpod\'s own drop-in of a host fr
 });
 
 it('installs the proxy from Pods\' repository, then gives it its settings', function () {
-    $lpod = fakeLpod();
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'));
 
     $this->actingAs($this->owner)
         ->post(action([EnvironmentProxyController::class, 'store'], $this->environment), [
@@ -380,7 +378,7 @@ it('installs the proxy from Pods\' repository, then gives it its settings', func
 });
 
 it('says so, and keeps the installed proxy and the host\'s settings, when its new ones cannot be written', function () {
-    fakeLpod()->respond('container systemd-pods-proxy exec --json -- caddy validate *', caddyRefuses('Error: open /etc/caddy/.Caddyfile.pods: permission denied'));
+    fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'))->respond('container systemd-pods-proxy exec --json -- caddy validate *', caddyRefuses('Error: open /etc/caddy/.Caddyfile.pods: permission denied'));
 
     $this->actingAs($this->owner)
         ->post(action([EnvironmentProxyController::class, 'store'], $this->environment), [
@@ -396,7 +394,7 @@ it('says so, and keeps the installed proxy and the host\'s settings, when its ne
 });
 
 it('neither saves settings nor starts anything when the proxy cannot be installed', function () {
-    $lpod = fakeLpod()->respond('quadlet install *', new HostResult(1, '', 'pods-proxy.container already exists'));
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'))->respond('quadlet install *', new HostResult(1, '', 'pods-proxy.container already exists'));
 
     $this->actingAs($this->owner)
         ->post(action([EnvironmentProxyController::class, 'store'], $this->environment), [
@@ -413,7 +411,7 @@ it('neither saves settings nor starts anything when the proxy cannot be installe
 });
 
 it('downloads the root certificate of the proxy', function () {
-    fakeLpod()->respond('container systemd-pods-proxy exec --json -- cat /data/caddy/pki/authorities/local/root.crt', json_encode([
+    fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'))->respond('container systemd-pods-proxy exec --json -- cat /data/caddy/pki/authorities/local/root.crt', json_encode([
         'contract' => 1,
         'exit_code' => 0,
         'stdout' => sampleCaddyRootCertificate(),
@@ -430,7 +428,7 @@ it('downloads the root certificate of the proxy', function () {
 });
 
 it('says so when the proxy has no local certificate yet', function () {
-    fakeLpod()->respond('container systemd-pods-proxy exec --json -- cat *', json_encode(['contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => 'cat: can\'t open \'/data/caddy/pki/authorities/local/root.crt\': No such file or directory']));
+    fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'))->respond('container systemd-pods-proxy exec --json -- cat *', json_encode(['contract' => 1, 'exit_code' => 1, 'stdout' => '', 'stderr' => 'cat: can\'t open \'/data/caddy/pki/authorities/local/root.crt\': No such file or directory']));
 
     $this->actingAs($this->owner)
         ->get(action([EnvironmentProxyController::class, 'certificate'], $this->environment))
@@ -439,7 +437,7 @@ it('says so when the proxy has no local certificate yet', function () {
 });
 
 it('forbids users who are not the owner to change the proxy', function () {
-    $lpod = fakeLpod();
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'));
     $user = User::factory()->create();
     $settings = ['mode' => 'letsencrypt', 'http_port' => 80, 'https_port' => 443];
 
@@ -451,7 +449,7 @@ it('forbids users who are not the owner to change the proxy', function () {
 });
 
 it('writes the first Caddyfile of a proxy that has none, with no backup', function () {
-    $lpod = fakeLpod()->respond('pods-proxy mount read /etc/caddy/Caddyfile --json', json_encode(['contract' => 1, 'file' => null]));
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'))->respond('pods-proxy mount read /etc/caddy/Caddyfile --json', json_encode(['contract' => 1, 'file' => null]));
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'local', 'http_port' => 80, 'https_port' => 443])
@@ -465,7 +463,7 @@ it('mounts the visits folder of the proxy settings, without parts that would lea
     $settings = app(ProxySettings::class);
     $settings->visits_directory = '/../proxy//visits/./';
     $settings->save();
-    $lpod = fakeLpod();
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'));
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'local', 'http_port' => 80, 'https_port' => 443])
@@ -476,7 +474,7 @@ it('mounts the visits folder of the proxy settings, without parts that would lea
 });
 
 it('gives the proxy no DNS search domains, so a stopped container is a 502 rather than the host itself', function () {
-    $lpod = fakeLpod();
+    $lpod = fakeLpod()->respond('proxy settings --json', proxySettingsOfMode('wildcard'));
 
     $this->actingAs($this->owner)
         ->put(action([EnvironmentProxyController::class, 'update'], $this->environment), ['mode' => 'local', 'http_port' => 80, 'https_port' => 443])

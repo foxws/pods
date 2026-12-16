@@ -6,8 +6,10 @@ namespace Modules\Web\Applications\Props;
 
 use Domain\Applications\Actions\DescribeSleep;
 use Domain\Applications\Actions\ImportRoutes;
+use Domain\Applications\Actions\InstallProxy;
 use Domain\Applications\Actions\ListApplicationUpdates;
 use Domain\Applications\Actions\ListReachableUpstreams;
+use Domain\Applications\Actions\ReadProxy;
 use Domain\Applications\Actions\ResolveVisitsFile;
 use Domain\Applications\Actions\SuggestRoutes;
 use Domain\Applications\Actions\SuggestSuspendSettings;
@@ -61,6 +63,7 @@ class ApplicationShowProps implements ProvidesInertiaProperties
         protected ListReachableUpstreams $listReachableUpstreams,
         protected ImportRoutes $importRoutes,
         protected DescribeSleep $describeSleep,
+        protected ReadProxy $readProxy,
     ) {}
 
     public function for(Environment $environment, string $application): self
@@ -94,11 +97,11 @@ class ApplicationShowProps implements ProvidesInertiaProperties
             'installation' => $this->deferFromHost(fn (): ?InstallationData => $this->installationData(), 'details', live: $this->changesTo($this->environment, $this->key())),
             'routes' => $this->deferFromHost(fn () => ($this->suggestRoutes)(
                 $this->application,
-                $this->lpod->proxyRoutes($this->environment),
+                ($this->readProxy)($this->environment),
                 $this->routes(),
                 $this->installation()?->manifest(),
                 $this->reachable(),
-            ), 'routes', live: $this->changesTo($this->environment, 'proxy.routes', 'containers', 'networks')),
+            ), 'routes', live: $this->changesTo($this->environment, 'apps.'.InstallProxy::Application, 'proxy.routes', 'containers', 'networks')),
             'timers' => $this->deferFromHost(fn (): array => $this->timers(), 'details', live: $this->changesTo($this->environment, $this->key('timers'))),
             'folders' => $this->deferFromHost(fn (): array => $this->folders(), 'details', live: $this->changesTo($this->environment, $this->key())),
             'updates' => $this->deferFromHost(fn (): array => $this->installation() !== null ? ($this->listApplicationUpdates)($this->installation()) : [], 'updates'),

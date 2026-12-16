@@ -28,7 +28,7 @@ import type {
   ManifestData,
   ManifestSourceData,
   QuadletSourceData,
-  ProxyRoutesData,
+  ProxyData,
   SecretData,
   VolumeFolderData,
 } from '@/types'
@@ -52,7 +52,7 @@ const props = defineProps<{
   environment: EnvironmentData
   catalog?: HostProperty<CatalogData>
   secrets?: HostProperty<SecretData[]>
-  proxy?: HostProperty<ProxyRoutesData>
+  proxy?: HostProperty<ProxyData>
   /** The proxy defaults' domain, which hostnames are suggested under outside a wildcard site. */
   defaultDomain: string | null
 }>()

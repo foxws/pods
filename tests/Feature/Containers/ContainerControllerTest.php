@@ -161,7 +161,7 @@ it('shows the add container form with the networks, secrets and volume options t
             ->loadDeferredProps(fn ($reload) => $reload
                 ->has('networks.data', 5)
                 ->has('secrets.data', 6)
-                ->has('applications.data', 6)));
+                ->has('applications.data', 7)));
 });
 
 it('runs a container operation', function (ContainerOperation $operation) {

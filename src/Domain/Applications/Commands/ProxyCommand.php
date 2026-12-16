@@ -9,8 +9,10 @@ use Domain\Applications\Actions\DeliverRoutes;
 use Domain\Applications\Actions\ImportProxySettings;
 use Domain\Applications\Actions\ImportRoutes;
 use Domain\Applications\Actions\InstallProxy;
+use Domain\Applications\Actions\ReadProxy;
 use Domain\Applications\Actions\SetApplicationRoutes;
 use Domain\Applications\DataObjects\RouteData;
+use Domain\Applications\Enums\UnitStatus;
 use Domain\Applications\Exceptions\CannotConfigureProxyException;
 use Domain\Environments\Models\Environment;
 use Illuminate\Console\Command;
@@ -60,6 +62,7 @@ class ProxyCommand extends Command implements Isolatable
         ImportRoutes $importRoutes,
         SetApplicationRoutes $setApplicationRoutes,
         DeliverRoutes $deliverRoutes,
+        ReadProxy $readProxy,
     ): int {
         $environment = Environment::query()->local()->first();
 
@@ -93,7 +96,7 @@ class ProxyCommand extends Command implements Isolatable
         $host = $this->option('host');
 
         try {
-            if (! $lpod->proxyRoutes($environment)->installed) {
+            if ($readProxy->status($environment) === null) {
                 info('Installing the Pods proxy...');
 
                 $installProxy($environment);
@@ -129,7 +132,7 @@ class ProxyCommand extends Command implements Isolatable
                 ]));
             }
 
-            if (! $lpod->proxyRoutes($environment)->running) {
+            if ($readProxy->status($environment) !== UnitStatus::Running) {
                 $lpod->startAndWait($environment, InstallProxy::Application);
             }
 

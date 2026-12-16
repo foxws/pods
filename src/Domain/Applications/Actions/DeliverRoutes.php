@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Domain\Applications\Actions;
 
-use Domain\Applications\DataObjects\ProxyRoutesData;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Applications\DataObjects\RouteData;
 use Domain\Applications\DataObjects\SablierData;
@@ -51,6 +50,7 @@ class DeliverRoutes
         protected ReloadProxy $reloadProxy,
         protected FindSablier $findSablier,
         protected ResolveSleepingUnits $resolveSleepingUnits,
+        protected ReadProxy $readProxy,
     ) {}
 
     /**
@@ -64,7 +64,7 @@ class DeliverRoutes
      */
     public function __invoke(Environment $environment, array $routes, ?string $layout = null, bool $reload = true, ?string $withoutSablierOf = null): bool
     {
-        $proxy = $this->lpod->proxyRoutes($environment);
+        $proxy = ($this->readProxy)($environment);
 
         if (! $proxy->installed) {
             return false;
@@ -92,7 +92,7 @@ class DeliverRoutes
         foreach ($routes as $application => $applicationRoutes) {
             $networks = $applicationRoutes === [] ? [] : array_values(array_diff($this->networks($files[$application]), $sablierNetworks));
 
-            $restart = $this->removeLpodRoutes($environment, (string) $application, $proxy) || $restart;
+            $restart = $this->removeLpodRoutes($environment, (string) $application) || $restart;
             $restart = $this->writeNetworks($environment, self::networksDropIn((string) $application), "{$application}'s containers", $networks) || $restart;
         }
 
@@ -223,9 +223,9 @@ class DeliverRoutes
      *
      * @return bool whether the proxy's networks may have changed
      */
-    protected function removeLpodRoutes(Environment $environment, string $application, ProxyRoutesData $proxy): bool
+    protected function removeLpodRoutes(Environment $environment, string $application): bool
     {
-        if ($proxy->of($application) === []) {
+        if ($this->lpod->proxyRoutes($environment)->of($application) === []) {
             return false;
         }
 

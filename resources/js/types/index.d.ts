@@ -143,7 +143,7 @@ export type {
   PinData,
   PinType,
   PodData,
-  ProxyRoutesData,
+  ProxyData,
   ProxySettingsData,
   QuadletCheckData,
   QuadletFileData,

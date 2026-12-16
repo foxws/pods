@@ -119,7 +119,7 @@ it('writes a site per hostname into the proxy, the ones via the main route shari
 });
 
 it('writes matchers inside the wildcard site of a proxy in the handlers layout', function () use ($helloRoutes) {
-    $lpod = fakeLpod()->respond('proxy routes --json', proxyWithoutLpodRoutes(['layout' => 'handlers', 'domain' => 'home.example.com']));
+    $lpod = proxyOnHost(fakeLpod(), mode: 'wildcard');
 
     saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
 
@@ -207,9 +207,7 @@ it('takes an application\'s site and networks off the proxy when it has no route
 });
 
 it('writes the sites of a stopped proxy without starting or reloading it, since it reads them when it starts', function () use ($helloRoutes) {
-    $lpod = fakeLpod()
-        ->respond('proxy routes --json', proxyWithoutLpodRoutes(['running' => false]))
-        ->respond('hello files --json', filesWithNetwork('hello'));
+    $lpod = proxyOnHost(fakeLpod(), status: 'inactive')->respond('hello files --json', filesWithNetwork('hello'));
 
     saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
 
@@ -231,7 +229,7 @@ it('removes the routes lpod kept itself for the application first', function () 
 });
 
 it('only keeps the routes while the host has no proxy', function () use ($helloRoutes) {
-    $lpod = fakeLpod()->respond('proxy routes --json', proxyWithoutLpodRoutes(['installed' => false, 'running' => false]));
+    $lpod = proxyOnHost(fakeLpod(), status: null);
 
     saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
 
@@ -377,7 +375,7 @@ it('removes a site the proxy didn\'t have when Caddy refuses it', function () us
 });
 
 it('doesn\'t check the sites of a stopped proxy, which has no container to check them in', function () use ($helloRoutes) {
-    $lpod = fakeLpod()->respond('proxy routes --json', proxyWithoutLpodRoutes(['running' => false]));
+    $lpod = proxyOnHost(fakeLpod(), status: 'inactive');
 
     saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
 
@@ -533,7 +531,7 @@ it('removes Sablier\'s network once no application sleeps', function () use ($he
 });
 
 it('puts Sablier inside the handlers of a proxy in the wildcard layout', function () use ($helloRoutes) {
-    $lpod = sleepingHello(fakeLpod())->respond('proxy routes --json', proxyWithoutLpodRoutes(['layout' => 'handlers', 'domain' => 'home.example.com']));
+    $lpod = proxyOnHost(sleepingHello(fakeLpod()), mode: 'wildcard');
 
     saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
 

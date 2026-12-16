@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Applications\Actions;
 
-use Domain\Applications\DataObjects\ProxyRoutesData;
+use Domain\Applications\DataObjects\ProxyData;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Applications\DataObjects\SablierData;
 use Domain\Containers\DataObjects\HostContainerData;
@@ -40,7 +40,7 @@ class FindSablier
      *
      * @throws LpodException
      */
-    public function __invoke(Environment $environment, ProxyRoutesData $proxy, ?string $without = null): ?SablierData
+    public function __invoke(Environment $environment, ProxyData $proxy, ?string $without = null): ?SablierData
     {
         $container = $this->container($environment, $without);
 
@@ -82,7 +82,7 @@ class FindSablier
     /**
      * @throws LpodException
      */
-    protected function proxyHasPlugin(Environment $environment, ProxyRoutesData $proxy): bool
+    protected function proxyHasPlugin(Environment $environment, ProxyData $proxy): bool
     {
         if (! $proxy->running) {
             return $environment->proxyConfiguration?->image === null;

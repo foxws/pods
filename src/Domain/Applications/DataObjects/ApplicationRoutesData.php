@@ -14,7 +14,7 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 class ApplicationRoutesData extends Data
 {
     /**
-     * @param  string  $layout  "sites" or "handlers", see ProxyRoutesData
+     * @param  string  $layout  "sites" or "handlers", see ProxyData
      * @param  string|null  $default_domain  the proxy defaults' domain, which hostnames are suggested under outside a wildcard site
      * @param  list<RouteSuggestionData>  $routes
      * @param  list<ReachableUpstreamData>  $reachable  where the proxy can reach the application's containers, to offer as upstreams

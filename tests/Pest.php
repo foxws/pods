@@ -103,7 +103,7 @@ function fakeLpod(): FakeHostRunner
         'version --json' => $fixture('version'),
         'self-update * --json' => $fixture('version'),
         'host --json' => $fixture('host'),
-        'apps --json' => $fixture('apps'),
+        'apps --json' => appsWithProxy(),
         'secrets --json' => $fixture('secrets'),
         // Before "* status --json", which would match "APP suspend status --json" too.
         '* suspend status --json' => $fixture('suspend-status'),
@@ -168,7 +168,7 @@ function fakeLpod(): FakeHostRunner
         'quadlet head *' => $fixture('quadlet-head'),
         'quadlet changes *' => $fixture('quadlet-changes'),
         'proxy routes --json' => $fixture('proxy-routes'),
-        'proxy settings --json' => $fixture('proxy-settings'),
+        'proxy settings --json' => proxySettingsOfMode('local'),
         '* timers --json' => $fixture('app-timers'),
         '* timers set --stdin --json' => $fixture('ok'),
         '* timers run * --json' => $fixture('ok'),
@@ -309,11 +309,61 @@ function proxyFilesFromPods1(): string
 }
 
 /**
- * What "lpod proxy routes --json" says about the proxy, with no routes of lpod's own.
- *
- * @param  array<string, mixed>  $proxy
+ * What "lpod apps --json" prints with the Pods proxy among the applications, in status, or without
+ * it when status is null.
  */
-function proxyWithoutLpodRoutes(array $proxy = []): string
+function appsWithProxy(?string $status = 'running'): string
 {
-    return json_encode(['contract' => 1, 'proxy' => ['installed' => true, 'running' => true, 'layout' => 'sites', 'domain' => null, ...$proxy], 'routes' => []]);
+    $payload = json_decode(lpodFixture('apps'), true);
+
+    if ($status !== null) {
+        $payload['applications'][] = [
+            'name' => 'pods-proxy',
+            'unit' => 'pods-proxy.service',
+            'kind' => 'container',
+            'status' => $status,
+            'pods' => 0,
+            'containers' => $status === 'running' ? 1 : 0,
+            'ports' => [],
+            'labels' => [],
+        ];
+    }
+
+    return json_encode($payload);
+}
+
+/**
+ * What "lpod proxy settings --json" prints for a proxy in mode, which Pods imports once: the
+ * fixture's wildcard site under home.example.com, or the fixture without its domain, DNS provider
+ * and resolvers in another mode, so its routes are a site per hostname.
+ */
+function proxySettingsOfMode(string $mode): string
+{
+    $payload = json_decode(lpodFixture('proxy-settings'), true);
+
+    if ($mode !== 'wildcard') {
+        $payload['settings'] = [...$payload['settings'], 'mode' => $mode, 'domain' => null, 'dns_provider' => null, 'resolvers' => null, 'dns_token' => false];
+    }
+
+    return json_encode($payload);
+}
+
+/**
+ * What "lpod proxy routes --json" says with no routes of lpod's own.
+ */
+function proxyWithoutLpodRoutes(): string
+{
+    return json_encode(['contract' => 1, 'proxy' => ['installed' => true, 'running' => true, 'layout' => 'sites', 'domain' => null], 'routes' => []]);
+}
+
+/**
+ * A fake host whose Pods proxy is in status (null when it isn't installed), with the settings of
+ * mode for Pods to import, and no routes of lpod's own.
+ */
+function proxyOnHost(FakeHostRunner $lpod, ?string $status = 'running', string $mode = 'local'): FakeHostRunner
+{
+    return $lpod
+        ->respond('apps --json', appsWithProxy($status))
+        ->respond('proxy settings --json', proxySettingsOfMode($mode))
+        ->respond('proxy routes --json', proxyWithoutLpodRoutes());
 }
