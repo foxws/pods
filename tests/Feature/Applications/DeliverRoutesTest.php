@@ -568,6 +568,24 @@ it('leaves out a Quadlet lpod gives no unit, which Podman cannot read', function
         ->not->toContain('hello-worker.service');
 });
 
+it('reads the directives lpod merged, with drop-ins Pods does not see and values a drop-in reset', function () use ($helloRoutes) {
+    $lpod = sleepingHello(fakeLpod())
+        ->respond('hello files --json', lpodFiles([
+            'hello.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\n",
+            'hello-worker.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\n\n[X-Sablier]\nEnable=true\n",
+        ], effective: [
+            // Opted in by a container.d drop-in every container shares, which APP files doesn't list.
+            'hello.container' => ['Container' => ['Image' => ['docker.io/traefik/whoami:latest']], 'X-Sablier' => ['Enable' => ['true']]],
+            // Opted out again by a drop-in whose empty Enable= resets it.
+            'hello-worker.container' => ['Container' => ['Image' => ['docker.io/traefik/whoami:latest']], 'X-Sablier' => ['Enable' => []]],
+        ]));
+
+    saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
+
+    expect(siteWrittenFor($lpod, 'hello')['content'])->toContain("\t\t\tnames hello.service\n")
+        ->not->toContain('hello-worker.service');
+});
+
 it('wakes a unit only through the routes that reach it, and the ones no route reaches with the main route', function () use ($helloRoutes) {
     $lpod = sleepingHello(fakeLpod())
         ->respond('hello files --json', lpodFiles([

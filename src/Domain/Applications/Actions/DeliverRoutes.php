@@ -329,7 +329,7 @@ class DeliverRoutes
     /**
      * The application's own network Quadlets, such as hello.network, which its containers join.
      *
-     * @param  list<array{name: string, content: string, unit?: string|null}>  $files
+     * @param  list<array{name: string, content: string, unit?: string|null, effective?: array<string, array<string, list<string>>>|null}>  $files
      * @return list<string>
      */
     protected function networks(array $files): array
@@ -347,14 +347,14 @@ class DeliverRoutes
     /**
      * The application's Quadlet files and drop-ins, as lpod reads them on the host.
      *
-     * @return list<array{name: string, content: string, unit?: string|null}>
+     * @return list<array{name: string, content: string, unit?: string|null, effective?: array<string, array<string, list<string>>>|null}>
      *
      * @throws LpodException
      */
     protected function filesOf(Environment $environment, string $application): array
     {
         return array_map(
-            fn (QuadletFileData $file): array => ['name' => $file->name, 'content' => $file->content, 'unit' => $file->unit],
+            fn (QuadletFileData $file): array => $file->forUnitFile(),
             $this->lpod->files($environment, $application),
         );
     }

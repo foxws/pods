@@ -49,7 +49,7 @@ class FindSablier
         }
 
         $files = array_map(
-            fn (QuadletFileData $file): array => ['name' => $file->name, 'content' => $file->content],
+            fn (QuadletFileData $file): array => $file->forUnitFile(),
             $this->lpod->files($environment, (string) $container->application),
         );
 

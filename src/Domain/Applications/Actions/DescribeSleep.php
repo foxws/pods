@@ -26,7 +26,7 @@ class DescribeSleep
     ) {}
 
     /**
-     * @param  list<QuadletFileData|array{name: string, content: string, unit?: string|null}>  $files  the application's, as lpod reads them on the host
+     * @param  list<QuadletFileData|array{name: string, content: string, unit?: string|null, effective?: array<string, array<string, list<string>>>|null}>  $files  the application's, as lpod reads them on the host
      *
      * @throws LpodException
      */
