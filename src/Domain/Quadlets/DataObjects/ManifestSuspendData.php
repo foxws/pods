@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Domain\Quadlets\DataObjects;
 
 use Domain\Applications\DataObjects\SuspendIdleCommandData;
+use Domain\Quadlets\Casts\ContainerQuadletName;
+use Spatie\LaravelData\Attributes\WithCast;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -27,6 +29,7 @@ class ManifestSuspendData extends Data
      * @param  SuspendIdleCommandData|null  $idle_command  exits 0 when there's no work left, which quiet also needs
      */
     public function __construct(
+        #[WithCast(ContainerQuadletName::class)]
         public array $containers,
         public string $after,
         public ?SuspendIdleCommandData $idle_command,
@@ -37,10 +40,10 @@ class ManifestSuspendData extends Data
      */
     public static function fromManifest(array $suspend): self
     {
-        return new self(
-            containers: array_values(array_map(strval(...), $suspend['containers'])),
-            after: (string) ($suspend['after'] ?? self::DefaultAfter),
-            idle_command: isset($suspend['idle_command']) ? SuspendIdleCommandData::fromLpod($suspend['idle_command']) : null,
-        );
+        return self::factory()->withoutMagicalCreation()->from([
+            'containers' => array_values(array_map(strval(...), $suspend['containers'])),
+            'after' => (string) ($suspend['after'] ?? self::DefaultAfter),
+            'idle_command' => isset($suspend['idle_command']) ? SuspendIdleCommandData::fromLpod($suspend['idle_command']) : null,
+        ]);
     }
 }

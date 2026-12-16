@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Domain\Quadlets\DataObjects;
 
+use Domain\Quadlets\Casts\ContainerQuadletName;
+use Spatie\LaravelData\Attributes\WithCast;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -34,6 +36,7 @@ class ManifestTimerData extends Data
     public function __construct(
         public string $name,
         public ?string $description,
+        #[WithCast(ContainerQuadletName::class)]
         public string $container,
         public array $on_calendar,
         public ?bool $persistent,

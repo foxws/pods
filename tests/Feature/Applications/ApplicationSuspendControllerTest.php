@@ -7,7 +7,6 @@ use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
 use Domain\Environments\Models\ProxyConfiguration;
 use Domain\Quadlets\DataObjects\ManifestData;
-use Domain\Quadlets\Exceptions\InvalidManifestException;
 use Domain\Users\Models\User;
 use Foundation\Settings\ProxySettings;
 use Illuminate\Support\Arr;
@@ -175,9 +174,9 @@ it('takes the containers of the suspend block without .container when pods.yml n
             ->where('suspendSuggestion.data.settings.idle_command.container', 'hello-horizon')));
 });
 
-it('refuses a suspend block that names a container twice, once with .container', function () {
-    expect(fn () => ManifestData::fromYaml("suspend:\n  containers: [hello-horizon, hello-horizon.container]\n"))
-        ->toThrow(InvalidManifestException::class);
+it('keeps a container once when the suspend block names it both with and without .container', function () {
+    expect(ManifestData::fromYaml("suspend:\n  containers: [hello-horizon, hello-horizon.container, hello-vite]\n")->suspend->containers)
+        ->toBe(['hello-horizon', 'hello-vite']);
 });
 
 it('names no visits file while Pods does not know the host user\'s home', function (?array $facts) {
