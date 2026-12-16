@@ -43,7 +43,7 @@ class ContainerDetailData extends Data
         $healthCheck = $payload['health_check'] ?? null;
 
         return new self(
-            container: HostContainerData::fromLpod($payload),
+            container: HostContainerData::from($payload),
             created_at: $payload['created_at'] ?? null,
             memory_limit: isset($payload['memory_limit']) ? (int) $payload['memory_limit'] : null,
             restart_policy: $payload['restart_policy'] ?? null,
@@ -56,7 +56,7 @@ class ContainerDetailData extends Data
                 'interval' => $healthCheck['interval'] ?? null,
                 'last_check' => $healthCheck['last_check'] ?? null,
             ] : null,
-            mounts: array_map(ContainerMountData::fromLpod(...), array_values($payload['mounts'] ?? [])),
+            mounts: array_map(ContainerMountData::from(...), array_values($payload['mounts'] ?? [])),
             networks: array_values(array_map(fn (array $network): array => [
                 'name' => (string) $network['name'],
                 'ip' => $network['ip'] ?? null,

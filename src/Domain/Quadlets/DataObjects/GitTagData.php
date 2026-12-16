@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Quadlets\DataObjects;
 
+use Domain\Shared\Concerns\ReadsLpodPayloads;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -13,21 +14,12 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 #[TypeScript]
 class GitTagData extends Data
 {
+    use ReadsLpodPayloads;
+
     public function __construct(
         public string $name,
-        public string $commit,
+        public string $commit = '',
     ) {}
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    public static function fromLpod(array $payload): self
-    {
-        return new self(
-            name: (string) $payload['name'],
-            commit: (string) ($payload['commit'] ?? ''),
-        );
-    }
 
     /**
      * The version the tag names, without a leading "v", or null when it doesn't name one (such as "latest").

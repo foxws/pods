@@ -102,7 +102,7 @@ class LpodClient
     {
         $payload = $this->json($environment, [$application, 'files', '--json']);
 
-        return array_map(QuadletFileData::fromLpod(...), array_values($payload['files'] ?? []));
+        return array_map(QuadletFileData::from(...), array_values($payload['files'] ?? []));
     }
 
     /**
@@ -129,7 +129,7 @@ class LpodClient
     {
         $payload = $this->json($environment, [$application, 'mount', 'read', $path, '--json']);
 
-        return is_array($payload['file'] ?? null) ? MountedFileData::fromLpod($payload['file']) : null;
+        return is_array($payload['file'] ?? null) ? MountedFileData::from($payload['file']) : null;
     }
 
     /**
@@ -186,7 +186,7 @@ class LpodClient
     {
         $payload = $this->cached($environment, "apps.{$application}.timers", [$application, 'timers', '--json']);
 
-        return array_map(TimerData::fromLpod(...), array_values($payload['timers'] ?? []));
+        return array_map(TimerData::from(...), array_values($payload['timers'] ?? []));
     }
 
     /**
@@ -247,7 +247,7 @@ class LpodClient
 
         $this->forget($environment, 'apps', "apps.{$application}", 'host', 'containers', 'pods', 'volumes', 'networks', 'secrets');
 
-        return QuadletFileData::fromLpod($payload['file']);
+        return QuadletFileData::from($payload['file']);
     }
 
     /**
@@ -257,7 +257,7 @@ class LpodClient
     {
         $payload = $this->json($environment, [$application, 'logs', '--json', '--lines', (string) $lines]);
 
-        return array_map(JournalEntryData::fromLpod(...), array_values($payload['entries'] ?? []));
+        return array_map(JournalEntryData::from(...), array_values($payload['entries'] ?? []));
     }
 
     /**
@@ -331,7 +331,7 @@ class LpodClient
     {
         $payload = $this->json($environment, [$application, 'suspend', 'containers', '--json']);
 
-        return array_map(SuspendContainerData::fromLpod(...), array_values($payload['containers'] ?? []));
+        return array_map(SuspendContainerData::from(...), array_values($payload['containers'] ?? []));
     }
 
     public function suspend(Environment $environment, string $application): SuspendData
@@ -387,7 +387,7 @@ class LpodClient
     public function containers(Environment $environment, bool $units = false): array
     {
         $payload = $this->cachedWithUnits($environment, 'containers', ['containers', '--json']);
-        $containers = array_map(HostContainerData::fromLpod(...), array_values($payload['containers'] ?? []));
+        $containers = array_map(HostContainerData::from(...), array_values($payload['containers'] ?? []));
 
         return $units ? $containers : array_values(array_filter($containers, fn (HostContainerData $container): bool => $container->id !== null));
     }
@@ -406,7 +406,7 @@ class LpodClient
     {
         $payload = $this->json($environment, ['container', $container, 'logs', '--json', '--lines', (string) $lines]);
 
-        return array_map(JournalEntryData::fromLpod(...), array_values($payload['entries'] ?? []));
+        return array_map(JournalEntryData::from(...), array_values($payload['entries'] ?? []));
     }
 
     /**
@@ -421,7 +421,7 @@ class LpodClient
     public function pods(Environment $environment, bool $units = false): array
     {
         $payload = $this->cachedWithUnits($environment, 'pods', ['pods', '--json']);
-        $pods = array_map(PodData::fromLpod(...), array_values($payload['pods'] ?? []));
+        $pods = array_map(PodData::from(...), array_values($payload['pods'] ?? []));
 
         return $units ? $pods : array_values(array_filter($pods, fn (PodData $pod): bool => $pod->id !== null));
     }
@@ -438,7 +438,7 @@ class LpodClient
      */
     public function pruneContainers(Environment $environment): PruneResultData
     {
-        $result = PruneResultData::fromLpod($this->json($environment, ['containers', 'prune', '--json'], timeout: 120));
+        $result = PruneResultData::from($this->json($environment, ['containers', 'prune', '--json'], timeout: 120));
 
         $this->forget($environment, 'containers', 'pods', 'host');
 
@@ -454,7 +454,7 @@ class LpodClient
     {
         $payload = $this->json($environment, ['events', '--json', '--since', '24h', '--limit', (string) $limit]);
 
-        return array_map(HostEventData::fromLpod(...), array_values($payload['events'] ?? []));
+        return array_map(HostEventData::from(...), array_values($payload['events'] ?? []));
     }
 
     /**
@@ -467,7 +467,7 @@ class LpodClient
      */
     public function exec(Environment $environment, string $container, array $command, #[SensitiveParameter] ?string $input = null, ?string $user = null, ?string $workdir = null, int $timeout = 600, bool $quadlet = false): ContainerExecResultData
     {
-        return ContainerExecResultData::fromLpod($this->json($environment, [
+        return ContainerExecResultData::from($this->json($environment, [
             'container', $container, 'exec',
             ...($quadlet ? ['--quadlet'] : []),
             ...($input !== null ? ['--stdin'] : []),
@@ -491,7 +491,7 @@ class LpodClient
     {
         $payload = $this->cached($environment, 'images', ['images', '--json']);
 
-        return array_map(ImageData::fromLpod(...), array_values($payload['images'] ?? []));
+        return array_map(ImageData::from(...), array_values($payload['images'] ?? []));
     }
 
     public function pullImage(Environment $environment, string $reference): void
@@ -510,7 +510,7 @@ class LpodClient
 
     public function pruneImages(Environment $environment): PruneResultData
     {
-        $result = PruneResultData::fromLpod($this->json($environment, ['images', 'prune', '--json'], timeout: 300));
+        $result = PruneResultData::from($this->json($environment, ['images', 'prune', '--json'], timeout: 300));
 
         $this->forget($environment, 'images', 'host');
 
@@ -534,7 +534,7 @@ class LpodClient
     {
         $payload = $this->cached($environment, 'volumes', ['volumes', '--json']);
 
-        return array_map(HostVolumeData::fromLpod(...), array_values($payload['volumes'] ?? []));
+        return array_map(HostVolumeData::from(...), array_values($payload['volumes'] ?? []));
     }
 
     /**
@@ -589,7 +589,7 @@ class LpodClient
 
     public function pruneVolumes(Environment $environment): PruneResultData
     {
-        $result = PruneResultData::fromLpod($this->json($environment, ['volumes', 'prune', '--json'], timeout: 300));
+        $result = PruneResultData::from($this->json($environment, ['volumes', 'prune', '--json'], timeout: 300));
 
         $this->forget($environment, 'volumes', 'host');
 
@@ -603,7 +603,7 @@ class LpodClient
     {
         $payload = $this->cached($environment, 'networks', ['networks', '--json']);
 
-        return array_map(NetworkData::fromLpod(...), array_values($payload['networks'] ?? []));
+        return array_map(NetworkData::from(...), array_values($payload['networks'] ?? []));
     }
 
     public function removeNetwork(Environment $environment, string $network): void
@@ -615,7 +615,7 @@ class LpodClient
 
     public function pruneNetworks(Environment $environment): PruneResultData
     {
-        $result = PruneResultData::fromLpod($this->json($environment, ['networks', 'prune', '--json']));
+        $result = PruneResultData::from($this->json($environment, ['networks', 'prune', '--json']));
 
         $this->forget($environment, 'networks');
 
@@ -635,7 +635,7 @@ class LpodClient
             ...($since !== null ? ['--since', $since] : []),
         ]);
 
-        return array_map(JournalEntryData::fromLpod(...), array_values($payload['entries'] ?? []));
+        return array_map(JournalEntryData::from(...), array_values($payload['entries'] ?? []));
     }
 
     /**
@@ -680,7 +680,7 @@ class LpodClient
     {
         $files = UnitFile::withoutDropIns($files);
 
-        return QuadletCheckData::fromLpod($this->json($environment, ['quadlet', 'check', '--stdin', '--json'], input: $this->encodeFiles($files)));
+        return QuadletCheckData::from($this->json($environment, ['quadlet', 'check', '--stdin', '--json'], input: $this->encodeFiles($files)));
     }
 
     /**
@@ -741,7 +741,7 @@ class LpodClient
             fn (): array => $this->json($environment, ['quadlet', 'tags', $repository, '--json'], timeout: 60),
         );
 
-        return array_map(GitTagData::fromLpod(...), array_values($payload['tags'] ?? []));
+        return array_map(GitTagData::from(...), array_values($payload['tags'] ?? []));
     }
 
     /**
@@ -779,7 +779,7 @@ class LpodClient
             fn (): array => $this->json($environment, ['quadlet', 'changes', $repository, '--ref', $branch, '--stdin', '--json'], input: $input, timeout: 120),
         );
 
-        return array_map(QuadletPathChangeData::fromLpod(...), array_values($payload['paths'] ?? []));
+        return array_map(QuadletPathChangeData::from(...), array_values($payload['paths'] ?? []));
     }
 
     /**

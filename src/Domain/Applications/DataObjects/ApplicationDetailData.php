@@ -31,9 +31,9 @@ class ApplicationDetailData extends Data
         return new self(
             application: ApplicationData::fromLpod($payload),
             path: $payload['path'] ?? null,
-            volumes: array_map(VolumeData::fromLpod(...), array_values($payload['volumes'] ?? [])),
+            volumes: array_map(VolumeData::from(...), array_values($payload['volumes'] ?? [])),
             secrets: array_values(array_map(strval(...), $payload['secrets'] ?? [])),
-            items: array_map(ContainerData::fromLpod(...), array_values($payload['items'] ?? [])),
+            items: array_map(ContainerData::from(...), array_values($payload['items'] ?? [])),
         );
     }
 }

@@ -141,7 +141,7 @@ class MoveOnDemandApplications
         }
 
         try {
-            $this->lpod->enableSuspend($environment, $application, SuspendSettingsData::fromLpod($settings));
+            $this->lpod->enableSuspend($environment, $application, SuspendSettingsData::from($settings));
         } catch (LpodException $exception) {
             report($exception);
 

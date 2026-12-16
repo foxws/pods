@@ -128,10 +128,10 @@ export type ContainerExecResultData = {
   stderr: string
 }
 export type ContainerMountData = {
-  type: string
   source: string
   destination: string
   mode: string | null
+  type: string
 }
 export type ContainerOperation = 'start' | 'stop' | 'restart'
 export type ContainerSleepData = {
@@ -303,8 +303,8 @@ export type InstallationData = {
 export type JournalEntryData = {
   time: string
   unit: string
-  priority: number
   message: string
+  priority: number
 }
 export type Language = 'en' | 'nl'
 export type LengthAwarePaginator<TKey, TValue> = {

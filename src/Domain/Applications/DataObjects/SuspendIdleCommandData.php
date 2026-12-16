@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Domain\Applications\DataObjects;
 
 use Domain\Quadlets\Casts\ContainerQuadletName;
+use Domain\Shared\Concerns\ReadsLpodPayloads;
 use Spatie\LaravelData\Attributes\WithCast;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
@@ -17,6 +18,8 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 #[TypeScript]
 class SuspendIdleCommandData extends Data
 {
+    use ReadsLpodPayloads;
+
     public const int MaximumLength = 1024;
 
     public function __construct(
@@ -24,15 +27,4 @@ class SuspendIdleCommandData extends Data
         public string $container,
         public string $command,
     ) {}
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    public static function fromLpod(array $payload): self
-    {
-        return self::factory()->withoutMagicalCreation()->from([
-            'container' => (string) $payload['container'],
-            'command' => (string) $payload['command'],
-        ]);
-    }
 }

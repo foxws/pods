@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Volumes\DataObjects;
 
+use Domain\Shared\Concerns\ReadsLpodPayloads;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -13,6 +14,8 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 #[TypeScript]
 class HostVolumeData extends Data
 {
+    use ReadsLpodPayloads;
+
     /**
      * @param  list<string>  $containers
      * @param  list<string>  $applications
@@ -20,12 +23,12 @@ class HostVolumeData extends Data
     public function __construct(
         public string $name,
         public ?string $quadlet,
-        public string $driver,
-        public ?string $mountpoint,
-        public ?int $size,
-        public string $type,
-        public array $containers,
-        public array $applications,
+        public string $driver = 'local',
+        public ?string $mountpoint = null,
+        public ?int $size = null,
+        public string $type = 'named',
+        public array $containers = [],
+        public array $applications = [],
     ) {}
 
     /**
@@ -35,22 +38,5 @@ class HostVolumeData extends Data
     public function isExportable(): bool
     {
         return in_array($this->type, ['named', 'anonymous'], true);
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    public static function fromLpod(array $payload): self
-    {
-        return new self(
-            name: (string) $payload['name'],
-            quadlet: $payload['quadlet'] ?? null,
-            driver: (string) ($payload['driver'] ?? 'local'),
-            mountpoint: $payload['mountpoint'] ?? null,
-            size: isset($payload['size']) ? (int) $payload['size'] : null,
-            type: (string) ($payload['type'] ?? 'named'),
-            containers: array_values(array_map(strval(...), $payload['containers'] ?? [])),
-            applications: array_values(array_map(strval(...), $payload['applications'] ?? [])),
-        );
     }
 }

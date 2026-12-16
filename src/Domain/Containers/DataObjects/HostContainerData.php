@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Containers\DataObjects;
 
+use Domain\Shared\Concerns\ReadsLpodPayloads;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -13,6 +14,8 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 #[TypeScript]
 class HostContainerData extends Data
 {
+    use ReadsLpodPayloads;
+
     /**
      * @param  list<string>  $ports
      * @param  int|null  $memory_limit  the lower of its own Memory= and its unit's MemoryMax=, in bytes, or null without a limit
@@ -21,41 +24,17 @@ class HostContainerData extends Data
         public ?string $id,
         public string $name,
         public ?string $image,
-        public string $state,
-        public ?string $health,
-        public ?int $exit_code,
-        public ?string $application,
-        public ?string $quadlet,
-        public ?string $unit,
-        public ?string $pod,
-        public array $ports,
-        public ?float $cpu,
-        public ?int $memory,
-        public ?int $memory_limit,
-        public ?string $started_at,
+        public string $state = 'unknown',
+        public ?string $health = null,
+        public ?int $exit_code = null,
+        public ?string $application = null,
+        public ?string $quadlet = null,
+        public ?string $unit = null,
+        public ?string $pod = null,
+        public array $ports = [],
+        public ?float $cpu = null,
+        public ?int $memory = null,
+        public ?int $memory_limit = null,
+        public ?string $started_at = null,
     ) {}
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    public static function fromLpod(array $payload): self
-    {
-        return new self(
-            id: isset($payload['id']) ? (string) $payload['id'] : null,
-            name: (string) $payload['name'],
-            image: $payload['image'] ?? null,
-            state: (string) ($payload['state'] ?? 'unknown'),
-            health: $payload['health'] ?? null,
-            exit_code: isset($payload['exit_code']) ? (int) $payload['exit_code'] : null,
-            application: $payload['application'] ?? null,
-            quadlet: $payload['quadlet'] ?? null,
-            unit: $payload['unit'] ?? null,
-            pod: $payload['pod'] ?? null,
-            ports: array_values(array_map(strval(...), $payload['ports'] ?? [])),
-            cpu: isset($payload['cpu']) ? (float) $payload['cpu'] : null,
-            memory: isset($payload['memory']) ? (int) $payload['memory'] : null,
-            memory_limit: isset($payload['memory_limit']) ? (int) $payload['memory_limit'] : null,
-            started_at: $payload['started_at'] ?? null,
-        );
-    }
 }

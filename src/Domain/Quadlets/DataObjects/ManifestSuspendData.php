@@ -43,7 +43,7 @@ class ManifestSuspendData extends Data
         return self::factory()->withoutMagicalCreation()->from([
             'containers' => array_values(array_map(strval(...), $suspend['containers'])),
             'after' => (string) ($suspend['after'] ?? self::DefaultAfter),
-            'idle_command' => isset($suspend['idle_command']) ? SuspendIdleCommandData::fromLpod($suspend['idle_command']) : null,
+            'idle_command' => isset($suspend['idle_command']) ? SuspendIdleCommandData::from($suspend['idle_command']) : null,
         ]);
     }
 }

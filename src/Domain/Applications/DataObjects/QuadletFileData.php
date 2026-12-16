@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Applications\DataObjects;
 
+use Domain\Shared\Concerns\ReadsLpodPayloads;
 use Spatie\LaravelData\Attributes\Hidden;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\Hidden as HiddenFromTypeScript;
@@ -19,6 +20,8 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 #[TypeScript]
 class QuadletFileData extends Data
 {
+    use ReadsLpodPayloads;
+
     /**
      * @param  array<string, array<string, list<string>>>|null  $effective  kept on the server: pages don't need it
      */
@@ -30,20 +33,6 @@ class QuadletFileData extends Data
         #[Hidden, HiddenFromTypeScript]
         public ?array $effective = null,
     ) {}
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    public static function fromLpod(array $payload): self
-    {
-        return new self(
-            name: (string) $payload['name'],
-            path: (string) $payload['path'],
-            content: (string) $payload['content'],
-            unit: isset($payload['unit']) ? (string) $payload['unit'] : null,
-            effective: is_array($payload['effective'] ?? null) ? $payload['effective'] : null,
-        );
-    }
 
     /**
      * The file as UnitFile and the actions that read keys take it.

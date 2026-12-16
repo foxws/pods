@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Applications\DataObjects;
 
+use Domain\Shared\Concerns\ReadsLpodPayloads;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -14,27 +15,16 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 #[TypeScript]
 class SuspendDecisionData extends Data
 {
+    use ReadsLpodPayloads;
+
     /**
      * @param  string  $action  keep, pause or wake
      * @param  list<string>  $containers  the containers it paused or woke
      */
     public function __construct(
-        public string $action,
-        public array $containers,
-        public string $reason,
-        public ?string $at,
+        public string $action = 'keep',
+        public array $containers = [],
+        public string $reason = '',
+        public ?string $at = null,
     ) {}
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    public static function fromLpod(array $payload): self
-    {
-        return new self(
-            action: (string) ($payload['action'] ?? 'keep'),
-            containers: array_values(array_map(strval(...), $payload['containers'] ?? [])),
-            reason: (string) ($payload['reason'] ?? ''),
-            at: $payload['at'] ?? null,
-        );
-    }
 }
