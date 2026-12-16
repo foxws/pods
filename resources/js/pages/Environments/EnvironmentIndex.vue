@@ -91,7 +91,7 @@ const remove = () => {
       :actions="[{ label: 'Add environment', icon: 'i-lucide-plus', onClick: () => (isCreating = true) }]"
     />
 
-    <div class="grid gap-3 md:grid-cols-2">
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
       <UCard
         v-for="environment in environments"
         :key="environment.id"
@@ -106,7 +106,7 @@ const remove = () => {
               class="size-5 shrink-0 text-primary"
             />
             <span class="flex min-w-0 flex-col">
-              <span class="font-medium text-highlighted">{{ environment.name }}</span>
+              <span class="truncate font-medium text-highlighted">{{ environment.name }}</span>
               <span class="truncate font-mono text-xs text-muted"
                 >{{ environment.user }}@{{ environment.host }}:{{ environment.port }}</span
               >

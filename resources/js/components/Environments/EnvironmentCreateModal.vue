@@ -46,7 +46,7 @@ const onSubmit = (close: () => void) => {
           />
         </UFormField>
 
-        <div class="grid grid-cols-[1fr_6rem] gap-3">
+        <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
           <UFormField
             label="Host"
             required

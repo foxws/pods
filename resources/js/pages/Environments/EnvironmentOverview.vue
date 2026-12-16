@@ -311,9 +311,9 @@ const podmanLine = computed(() =>
 
       <div
         v-if="!hostError"
-        class="grid gap-4 lg:grid-cols-3"
+        class="grid grid-cols-1 gap-4 lg:grid-cols-3"
       >
-        <div class="flex flex-col gap-4 lg:col-span-2">
+        <div class="flex min-w-0 flex-col gap-4 lg:col-span-2">
           <UCard
             v-if="pinned.length && (!applications || pinnedApplications.length)"
             :ui="{ body: 'p-0 sm:p-0' }"
@@ -439,7 +439,7 @@ const podmanLine = computed(() =>
                   :class="item.color"
                 />
                 <div class="flex min-w-0 flex-1 flex-col">
-                  <span class="font-medium text-highlighted">{{ item.title }}</span>
+                  <span class="truncate font-medium text-highlighted">{{ item.title }}</span>
                   <span class="truncate text-sm text-muted">{{ item.description }}</span>
                 </div>
                 <UButton
@@ -594,7 +594,7 @@ const podmanLine = computed(() =>
           </UCard>
         </div>
 
-        <UCard>
+        <UCard class="min-w-0">
           <template #header>
             <CardHeader title="System">
               <template #actions>

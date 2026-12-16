@@ -99,7 +99,7 @@ const onSubmit = (close: () => void): void => {
           />
         </UFormField>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <UFormField
             label="Subnet"
             description="Leave empty to pick a free one."

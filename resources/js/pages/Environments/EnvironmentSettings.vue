@@ -181,7 +181,7 @@ const submit = (): void => {
             label="Quadlet directory"
             description="Where podman quadlet install puts the files."
           >
-            <code class="font-mono text-sm">{{ settings.data.quadlet_dir ?? '–' }}</code>
+            <code class="font-mono text-sm break-all">{{ settings.data.quadlet_dir ?? '–' }}</code>
           </FormRow>
 
           <USeparator />

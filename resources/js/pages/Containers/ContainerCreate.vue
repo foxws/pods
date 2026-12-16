@@ -266,7 +266,7 @@ const fileErrors = computed(() =>
         class="w-full sm:w-auto"
       />
 
-      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
         <div
           v-if="mode === 'form'"
           class="flex min-w-0 flex-col gap-4"
@@ -350,7 +350,7 @@ const fileErrors = computed(() =>
               <div
                 v-for="(port, index) in fields.ports"
                 :key="index"
-                class="grid grid-cols-[1fr_1fr_6rem_auto] gap-2"
+                class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_auto] gap-2"
               >
                 <UInput
                   v-model="port.host"
@@ -400,7 +400,7 @@ const fileErrors = computed(() =>
               <div
                 v-for="(mount, index) in fields.mounts"
                 :key="index"
-                class="grid grid-cols-[1fr_1fr_auto] gap-2"
+                class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2"
               >
                 <UInput
                   v-model="mount.source"
@@ -525,7 +525,7 @@ const fileErrors = computed(() =>
                 <div
                   v-for="(variable, index) in fields.variables"
                   :key="index"
-                  class="grid grid-cols-[1fr_1fr_auto] gap-2"
+                  class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2"
                 >
                   <UInput
                     v-model="variable.name"
@@ -562,7 +562,7 @@ const fileErrors = computed(() =>
                 <div
                   v-for="(secret, index) in fields.secrets"
                   :key="index"
-                  class="grid grid-cols-[1fr_1fr_6rem_auto] gap-2"
+                  class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_auto] gap-2"
                 >
                   <USelect
                     v-model="secret.name"
@@ -613,7 +613,7 @@ const fileErrors = computed(() =>
             </template>
 
             <div class="flex flex-col gap-4">
-              <div class="grid gap-4 sm:grid-cols-2">
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <UFormField label="Restart">
                   <USelect
                     v-model="fields.restart"
