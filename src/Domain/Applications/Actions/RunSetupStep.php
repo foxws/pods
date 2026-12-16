@@ -29,7 +29,7 @@ class RunSetupStep
     {
         $result = $this->lpod->exec(
             $installation->environment,
-            "{$step->container}.container",
+            $step->quadlet(),
             $step->arguments($values),
             input: $step->stdin($values),
             user: $step->user,

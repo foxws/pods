@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Quadlets\DataObjects;
 
+use Illuminate\Support\Str;
 use SensitiveParameter;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
@@ -46,6 +47,15 @@ class ManifestSetupStepData extends Data
         }
 
         return $rules;
+    }
+
+    /**
+     * The container Quadlet the step runs in, as lpod names it. pods.yml names it without
+     * .container, but one that has it already gets no second one.
+     */
+    public function quadlet(): string
+    {
+        return Str::finish($this->container, '.container');
     }
 
     /**

@@ -80,6 +80,17 @@ it('runs a step of after_update the same way', function () {
     expect($this->installation->refresh()->setup)->toHaveKey('clear-cache.exit_code', 0);
 });
 
+it('takes a step whose container is named with .container already', function () {
+    $lpod = fakeLpod();
+    $this->installation->update(['manifest' => "after_install:\n  migrate:\n    container: immich-server.container\n    command: npm run migrate\n"]);
+
+    $this->actingAs($this->owner)
+        ->post(action([ApplicationSetupController::class, 'store'], [$this->environment, 'immich', 'migrate']))
+        ->assertInertiaFlash('type', 'success');
+
+    $lpod->assertRan(['container', 'immich-server.container', 'exec', '--quadlet', '--json', '--', 'npm', 'run', 'migrate']);
+});
+
 it('passes an input with an option in the arguments, and a password on stdin only', function () {
     $lpod = fakeLpod();
 
