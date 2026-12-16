@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Pods\DataObjects;
 
+use Domain\Shared\Concerns\ReadsLpodPayloads;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -13,6 +14,8 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 #[TypeScript]
 class PodData extends Data
 {
+    use ReadsLpodPayloads;
+
     /**
      * @param  list<string>  $ports
      * @param  list<string>  $networks
@@ -20,34 +23,14 @@ class PodData extends Data
     public function __construct(
         public ?string $id,
         public string $name,
-        public string $status,
-        public ?string $application,
-        public ?string $quadlet,
-        public ?string $unit,
-        public int $containers,
-        public int $running,
-        public array $ports,
-        public array $networks,
-        public ?string $created_at,
+        public string $status = 'unknown',
+        public ?string $application = null,
+        public ?string $quadlet = null,
+        public ?string $unit = null,
+        public int $containers = 0,
+        public int $running = 0,
+        public array $ports = [],
+        public array $networks = [],
+        public ?string $created_at = null,
     ) {}
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    public static function fromLpod(array $payload): self
-    {
-        return new self(
-            id: isset($payload['id']) ? (string) $payload['id'] : null,
-            name: (string) $payload['name'],
-            status: (string) ($payload['status'] ?? 'unknown'),
-            application: $payload['application'] ?? null,
-            quadlet: $payload['quadlet'] ?? null,
-            unit: $payload['unit'] ?? null,
-            containers: (int) ($payload['containers'] ?? 0),
-            running: (int) ($payload['running'] ?? 0),
-            ports: array_values(array_map(strval(...), $payload['ports'] ?? [])),
-            networks: array_values(array_map(strval(...), $payload['networks'] ?? [])),
-            created_at: $payload['created_at'] ?? null,
-        );
-    }
 }

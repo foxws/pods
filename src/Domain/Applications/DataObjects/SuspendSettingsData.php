@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Applications\DataObjects;
 
+use Domain\Shared\Concerns\ReadsLpodPayloads;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -15,28 +16,17 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 #[TypeScript]
 class SuspendSettingsData extends Data
 {
+    use ReadsLpodPayloads;
+
     /**
      * @param  list<string>  $containers  container Quadlets of the application, by name without .container
      */
     public function __construct(
-        public array $containers,
-        public string $after,
-        public ?SuspendIdleCommandData $idle_command,
-        public string $visits,
+        public array $containers = [],
+        public string $after = '',
+        public ?SuspendIdleCommandData $idle_command = null,
+        public string $visits = '',
     ) {}
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    public static function fromLpod(array $payload): self
-    {
-        return new self(
-            containers: array_values(array_map(strval(...), $payload['containers'] ?? [])),
-            after: (string) ($payload['after'] ?? ''),
-            idle_command: isset($payload['idle_command']) ? SuspendIdleCommandData::fromLpod($payload['idle_command']) : null,
-            visits: (string) ($payload['visits'] ?? ''),
-        );
-    }
 
     /**
      * @return array{containers: list<string>, after: string, idle_command: array{container: string, command: string}|null, visits: string}

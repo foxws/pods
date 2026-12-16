@@ -35,10 +35,10 @@ class SuspendData extends Data
 
         return new self(
             enabled: $enabled,
-            settings: $enabled ? SuspendSettingsData::fromLpod($payload) : null,
+            settings: $enabled ? SuspendSettingsData::from($payload) : null,
             paused: array_values(array_map(strval(...), $payload['paused'] ?? [])),
             paused_at: $payload['paused_at'] ?? null,
-            last: isset($payload['last']) ? SuspendDecisionData::fromLpod($payload['last']) : null,
+            last: isset($payload['last']) ? SuspendDecisionData::from($payload['last']) : null,
         );
     }
 }

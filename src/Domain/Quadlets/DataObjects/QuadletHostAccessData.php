@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Quadlets\DataObjects;
 
+use Domain\Shared\Concerns\ReadsLpodPayloads;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -16,23 +17,12 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 #[TypeScript]
 class QuadletHostAccessData extends Data
 {
+    use ReadsLpodPayloads;
+
     public function __construct(
         public string $file,
         public string $kind,
         public string $key,
         public string $value,
     ) {}
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    public static function fromLpod(array $payload): self
-    {
-        return new self(
-            file: (string) $payload['file'],
-            kind: (string) $payload['kind'],
-            key: (string) $payload['key'],
-            value: (string) $payload['value'],
-        );
-    }
 }
