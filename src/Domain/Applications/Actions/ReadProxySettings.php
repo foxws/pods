@@ -13,7 +13,10 @@ use Integrations\Lpod\LpodClient;
 /**
  * The proxy settings a host's settings page shows: the ones Pods keeps, after taking the host's in
  * once, with whether the proxy is installed and runs, whether the DNS token is on the host, and what
- * rootless Podman lets it publish. Those last ones still come from lpod's proxy settings.
+ * rootless Podman lets it publish. That comes from the host's facts, lpod's version --json as Pods
+ * last verified the host (lpod 4.4.0 reports the port), so the page doesn't ask lpod's proxy settings,
+ * which contract 2 drops (foxws/pods#184). A host Pods hasn't verified yet counts as rootless with
+ * no known port, so the page warns about nothing.
  */
 class ReadProxySettings
 {
@@ -31,7 +34,7 @@ class ReadProxySettings
 
         $configuration = $environment->proxyConfiguration()->first();
         $proxy = $this->lpod->proxyRoutes($environment);
-        $host = $this->lpod->proxySettings($environment);
+        $facts = $environment->facts ?? [];
 
         $dnsToken = array_find(
             $this->lpod->secrets($environment),
@@ -51,8 +54,8 @@ class ReadProxySettings
             http_port: $configuration?->http_port,
             https_port: $configuration?->https_port,
             dns_token: $dnsToken,
-            rootless: $host->rootless,
-            unprivileged_port_start: $host->unprivileged_port_start,
+            rootless: ($facts['scope'] ?? 'rootless') === 'rootless',
+            unprivileged_port_start: is_numeric($facts['unprivileged_port_start'] ?? null) ? (int) $facts['unprivileged_port_start'] : null,
         );
     }
 }

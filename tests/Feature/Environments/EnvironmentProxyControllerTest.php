@@ -56,6 +56,7 @@ function secretsWithDnsToken(): string
 
 it('shows the settings of the proxy, as Pods took them in from the host', function () {
     $lpod = fakeLpod()->respond('secrets --json', secretsWithDnsToken());
+    $this->environment->update(['facts' => [...json_decode(lpodFixture('version'), true), 'unprivileged_port_start' => 80]]);
 
     $this->actingAs($this->owner)
         ->get(action([EnvironmentSettingsController::class, 'show'], $this->environment))
@@ -86,7 +87,7 @@ it('shows the settings of the proxy, as Pods took them in from the host', functi
 it('shows the settings Pods keeps, not the host\'s, once it took them in', function () {
     ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'http', 'http_port' => 28080, 'https_port' => null]);
     $this->environment->update(['proxy_imported_at' => now()]);
-    fakeLpod();
+    $lpod = fakeLpod();
 
     $this->actingAs($this->owner)
         ->get(action([EnvironmentSettingsController::class, 'show'], $this->environment))
@@ -95,7 +96,25 @@ it('shows the settings Pods keeps, not the host\'s, once it took them in', funct
             ->where('proxy.data.http_port', 28080)
             ->where('proxy.data.https_port', null)
             ->where('proxy.data.dns_token', false)));
+
+    expect(collect($lpod->recorded())->pluck('arguments')->contains(['proxy', 'settings', '--json']))->toBeFalse();
 });
+
+it('says what rootless Podman may publish from the host\'s facts', function (?array $facts, bool $rootless, ?int $port) {
+    ProxyConfiguration::factory()->for($this->environment)->create();
+    $this->environment->update(['proxy_imported_at' => now(), 'facts' => $facts]);
+    fakeLpod();
+
+    $this->actingAs($this->owner)
+        ->get(action([EnvironmentSettingsController::class, 'show'], $this->environment))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('proxy', fn ($reload) => $reload
+            ->where('proxy.data.rootless', $rootless)
+            ->where('proxy.data.unprivileged_port_start', $port)));
+})->with([
+    'rootless' => [['scope' => 'rootless', 'unprivileged_port_start' => 1024], true, 1024],
+    'rootful' => [['scope' => 'rootful'], false, null],
+    'not verified yet' => [null, true, null],
+]);
 
 it('gives the settings page the proxy defaults, for a host without a proxy', function () {
     fakeLpod();
