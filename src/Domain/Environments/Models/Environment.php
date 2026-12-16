@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * @property array{contract: int, lpod: string, podman: string, systemd: string, scope: string, user: string, hostname: string, home?: string}|null $facts
+ * @property array{contract: int, lpod: string, podman: string, systemd: string, scope: string, user: string, hostname: string, home?: string, unprivileged_port_start?: int|null}|null $facts
  * @property array<string, array<string, mixed>>|null $ondemand_moves suspend settings of on-demand applications taken off on-demand, by application, until suspend is on
  * @property array<string, list<string>>|null $sleeping_applications the applications whose routes Pods last sent through Sablier, each with its Quadlets that sleep (hello.container, or hello.pod and its containers), which the lists show as sleeping while they're stopped
  */
