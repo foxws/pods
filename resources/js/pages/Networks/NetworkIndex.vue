@@ -260,9 +260,9 @@ const searchText = (network: NetworkData): string =>
           <li
             v-for="network in idle"
             :key="network.name"
-            class="flex justify-between px-3 py-2"
+            class="flex justify-between gap-3 px-3 py-2"
           >
-            <span class="font-mono text-highlighted">{{ network.name }}</span>
+            <span class="min-w-0 font-mono break-all text-highlighted">{{ network.name }}</span>
             <span class="text-muted">{{ network.applications.join(', ') }}</span>
           </li>
         </ul>

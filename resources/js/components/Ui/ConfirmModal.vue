@@ -60,7 +60,7 @@ const onSubmit = (close: () => void): void => {
           :error="error"
         >
           <template #label>
-            Type <span class="font-mono text-highlighted">{{ confirmText }}</span> to confirm
+            Type <span class="font-mono break-all text-highlighted">{{ confirmText }}</span> to confirm
           </template>
           <UInput
             v-model="typed"

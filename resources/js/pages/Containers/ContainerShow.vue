@@ -195,8 +195,8 @@ const memoryHint = computed(() =>
     <template #body>
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="flex min-w-0 flex-col gap-1">
-          <div class="flex items-center gap-3">
-            <h1 class="font-mono text-2xl font-semibold text-highlighted">{{ name }}</h1>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 class="min-w-0 font-mono text-2xl font-semibold break-all text-highlighted">{{ name }}</h1>
             <StateBadge
               v-if="state"
               v-bind="state"
@@ -313,7 +313,7 @@ const memoryHint = computed(() =>
           </template>
         </StatGrid>
 
-        <div class="grid gap-4 lg:grid-cols-3">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div class="flex min-w-0 flex-col gap-4 lg:col-span-2">
             <UCard :ui="{ body: 'p-0 sm:p-0' }">
               <template #header>
@@ -369,7 +369,7 @@ const memoryHint = computed(() =>
             </UCard>
           </div>
 
-          <div class="flex flex-col gap-4">
+          <div class="flex min-w-0 flex-col gap-4">
             <UCard>
               <template #header>
                 <CardHeader title="Details" />
@@ -380,7 +380,7 @@ const memoryHint = computed(() =>
                 class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm"
               >
                 <dt class="text-muted">Container ID</dt>
-                <dd class="font-mono text-xs">{{ summary.id }}</dd>
+                <dd class="font-mono text-xs break-all">{{ summary.id }}</dd>
 
                 <template v-if="summary.unit">
                   <dt class="text-muted">Unit</dt>
@@ -394,7 +394,7 @@ const memoryHint = computed(() =>
 
                 <template v-if="summary.pod">
                   <dt class="text-muted">Pod</dt>
-                  <dd class="font-mono text-xs">{{ summary.pod }}</dd>
+                  <dd class="font-mono text-xs break-all">{{ summary.pod }}</dd>
                 </template>
 
                 <dt class="text-muted">Created</dt>
@@ -405,7 +405,7 @@ const memoryHint = computed(() =>
 
                 <template v-if="detail.user">
                   <dt class="text-muted">User</dt>
-                  <dd class="font-mono text-xs">{{ detail.user }}</dd>
+                  <dd class="font-mono text-xs break-all">{{ detail.user }}</dd>
                 </template>
 
                 <dt class="text-muted">Auto-update</dt>
@@ -448,15 +448,15 @@ const memoryHint = computed(() =>
                   v-for="variable in detail.environment"
                   :key="variable.name"
                 >
-                  <dt class="text-muted">{{ variable.name }}</dt>
+                  <dt class="break-all text-muted">{{ variable.name }}</dt>
                   <dd class="break-all">{{ variable.value }}</dd>
                 </template>
                 <template
                   v-for="secret in detail.secrets"
                   :key="secret.name"
                 >
-                  <dt class="text-muted">{{ secret.target }}</dt>
-                  <dd class="flex items-center gap-1 text-muted">
+                  <dt class="break-all text-muted">{{ secret.target }}</dt>
+                  <dd class="flex min-w-0 items-center gap-1 break-all text-muted">
                     <UIcon
                       name="i-lucide-key-round"
                       class="size-3"

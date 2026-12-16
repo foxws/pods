@@ -492,7 +492,7 @@ const serverErrors = computed(() =>
         </template>
       </PageHeading>
 
-      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <div class="flex min-w-0 flex-col gap-4">
           <UCard>
             <template #header>
@@ -559,7 +559,7 @@ const serverErrors = computed(() =>
                 />
                 <div
                   v-if="!catalog"
-                  class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                  class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
                 >
                   <USkeleton
                     v-for="index in 6"
@@ -569,7 +569,7 @@ const serverErrors = computed(() =>
                 </div>
                 <ul
                   v-else-if="catalogResults.length"
-                  class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                  class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
                 >
                   <li
                     v-for="entry in catalogResults"
@@ -585,7 +585,9 @@ const serverErrors = computed(() =>
                         class="mt-0.5 size-5 shrink-0 text-primary"
                       />
                       <span class="flex min-w-0 flex-col gap-0.5">
-                        <span class="font-medium text-highlighted">{{ entry.manifest.label ?? entry.name }}</span>
+                        <span class="font-medium wrap-anywhere text-highlighted">{{
+                          entry.manifest.label ?? entry.name
+                        }}</span>
                         <span
                           v-if="entry.manifest.description"
                           class="text-sm text-muted"
@@ -700,7 +702,7 @@ const serverErrors = computed(() =>
 
               <div
                 v-if="source === 'git'"
-                class="grid gap-4 sm:grid-cols-2"
+                class="grid grid-cols-1 gap-4 sm:grid-cols-2"
                 @keydown.enter.prevent="fetchRepository"
               >
                 <UFormField

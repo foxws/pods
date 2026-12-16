@@ -325,6 +325,8 @@ const columns: TableColumn<ApplicationData>[] = [
           :content="false"
           size="sm"
           color="neutral"
+          :ui="{ list: 'overflow-x-auto', trigger: 'shrink-0' }"
+          class="max-w-full"
         />
 
         <TableSortControls

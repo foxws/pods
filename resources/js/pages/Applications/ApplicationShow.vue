@@ -261,16 +261,16 @@ const onRemovalDismissed = (): void => {
     <template #body>
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="flex min-w-0 flex-col gap-1">
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <UIcon
               v-if="manifest?.icon"
               :name="manifest.icon"
               class="size-7 shrink-0 text-primary"
             />
-            <h1 class="text-2xl font-semibold text-highlighted">{{ manifest?.label ?? name }}</h1>
+            <h1 class="min-w-0 text-2xl font-semibold wrap-anywhere text-highlighted">{{ manifest?.label ?? name }}</h1>
             <span
               v-if="manifest?.label && manifest.label !== name"
-              class="font-mono text-sm text-muted"
+              class="min-w-0 font-mono text-sm wrap-anywhere text-muted"
               >{{ name }}</span
             >
             <UnitStatusBadge
@@ -281,7 +281,7 @@ const onRemovalDismissed = (): void => {
 
           <p
             v-if="subtitle"
-            class="text-muted"
+            class="wrap-anywhere text-muted"
           >
             {{ subtitle }}
           </p>
@@ -372,9 +372,9 @@ const onRemovalDismissed = (): void => {
 
       <div
         v-if="tab === 'overview'"
-        class="grid gap-4 lg:grid-cols-3"
+        class="grid grid-cols-1 gap-4 lg:grid-cols-3"
       >
-        <div class="flex flex-col gap-4 lg:col-span-2">
+        <div class="flex min-w-0 flex-col gap-4 lg:col-span-2">
           <UCard :ui="{ body: 'p-0 sm:p-0' }">
             <template #header>
               <CardHeader title="Containers">
@@ -405,7 +405,7 @@ const onRemovalDismissed = (): void => {
                 <div class="flex min-w-0 flex-1 flex-col">
                   <Link
                     :href="containerShow.url([environment.id, container.name])"
-                    class="font-medium text-highlighted hover:text-primary"
+                    class="truncate font-medium text-highlighted hover:text-primary"
                     >{{ container.name }}</Link
                   >
                   <span class="truncate font-mono text-xs text-muted">{{ container.image }}</span>
@@ -457,7 +457,7 @@ const onRemovalDismissed = (): void => {
           </UCard>
         </div>
 
-        <div class="flex flex-col gap-4">
+        <div class="flex min-w-0 flex-col gap-4">
           <ApplicationSetupCard
             v-if="
               installation?.data &&

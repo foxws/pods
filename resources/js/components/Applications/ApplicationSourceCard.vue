@@ -150,7 +150,7 @@ const accept = (): void => {
 
           <template v-if="tracked.commit">
             <dt class="text-muted">Commit</dt>
-            <dd class="font-mono text-xs">{{ tracked.commit }}</dd>
+            <dd class="font-mono text-xs break-all">{{ tracked.commit }}</dd>
           </template>
         </template>
         <template v-else>
