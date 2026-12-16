@@ -14,9 +14,10 @@ use Integrations\Lpod\LpodClient;
 
 /**
  * The units of an application's containers and pods that opted in to Sablier, with [X-Sablier]
- * Enable=true in their Quadlet or any of its drop-ins, whoever wrote them. A container's is the unit
- * its running container reports, or else the one Quadlet generates: ServiceName=, or the Quadlet's
- * name. A pod's is ServiceName=, or else the Quadlet's name with -pod, as Quadlet names it.
+ * Enable=true in their Quadlet or any of its drop-ins, whoever wrote them. Each is the unit lpod's
+ * APP files gives the Quadlet (lpod 4.11.0): the one Quadlet generates, with ServiceName= from its
+ * drop-ins, such as NAME.service or NAME-pod.service. A Quadlet without one, which Podman can't
+ * read, has no unit to wake, so it's left out.
  */
 class ResolveSleepingUnits
 {
@@ -25,7 +26,7 @@ class ResolveSleepingUnits
     ) {}
 
     /**
-     * @param  list<QuadletFileData|array{name: string, content: string}>  $files  the application's, as lpod reads them on the host
+     * @param  list<QuadletFileData|array{name: string, content: string, unit?: string|null}>  $files  the application's, as lpod reads them on the host
      * @return list<string>
      *
      * @throws LpodException
@@ -44,7 +45,7 @@ class ResolveSleepingUnits
      * its upstream names: a container's ContainerName= (or the name Quadlet gives it, systemd-NAME) and its
      * running container's, and a pod's PodName= (or systemd-NAME) and its containers' names.
      *
-     * @param  list<QuadletFileData|array{name: string, content: string}>  $files  the application's, as lpod reads them on the host
+     * @param  list<QuadletFileData|array{name: string, content: string, unit?: string|null}>  $files  the application's, as lpod reads them on the host
      * @return list<SleepingUnitData>
      *
      * @throws LpodException
@@ -53,13 +54,15 @@ class ResolveSleepingUnits
     {
         $files = self::normalize($files);
 
+        $pods = array_filter(self::pods($files), fn (string $pod): bool => self::unit($files, "{$pod}.pod") !== null);
+
         return [
             ...$this->containerSleepers($environment, $application, $files),
-            ...array_map(function (string $pod) use ($files): SleepingUnitData {
+            ...array_values(array_map(function (string $pod) use ($files): SleepingUnitData {
                 $containers = self::podContainers($files, [$pod]);
 
                 return new SleepingUnitData(
-                    unit: self::service(UnitFile::effectiveValue($files, "{$pod}.pod", 'Pod', 'ServiceName') ?: "{$pod}-pod"),
+                    unit: (string) self::unit($files, "{$pod}.pod"),
                     names: self::names([
                         UnitFile::effectiveValue($files, "{$pod}.pod", 'Pod', 'PodName') ?: "systemd-{$pod}",
                         ...array_map(fn (string $container): string => self::containerName($files, $container), $containers),
@@ -68,7 +71,7 @@ class ResolveSleepingUnits
                     containers: $containers,
                     opted_in_by: self::optedInBy($files, "{$pod}.pod"),
                 );
-            }, self::pods($files)),
+            }, $pods)),
         ];
     }
 
@@ -77,7 +80,7 @@ class ResolveSleepingUnits
      * suspend names its containers too: the ones that opted in, and the ones in a pod that did, since
      * Sablier stops them with their pod.
      *
-     * @param  list<QuadletFileData|array{name: string, content: string}>  $files
+     * @param  list<QuadletFileData|array{name: string, content: string, unit?: string|null}>  $files
      * @return list<string>
      */
     public static function quadlets(array $files): array
@@ -94,7 +97,7 @@ class ResolveSleepingUnits
     /**
      * The application's pod Quadlets that opted in to Sablier, by name without .pod.
      *
-     * @param  list<QuadletFileData|array{name: string, content: string}>  $files
+     * @param  list<QuadletFileData|array{name: string, content: string, unit?: string|null}>  $files
      * @return list<string>
      */
     public static function pods(array $files): array
@@ -105,7 +108,7 @@ class ResolveSleepingUnits
     /**
      * The container Quadlets that run in one of the pods (Pod=NAME.pod), by name without .container.
      *
-     * @param  list<QuadletFileData|array{name: string, content: string}>  $files
+     * @param  list<QuadletFileData|array{name: string, content: string, unit?: string|null}>  $files
      * @param  list<string>  $pods  by name without .pod
      * @return list<string>
      */
@@ -134,14 +137,17 @@ class ResolveSleepingUnits
     /**
      * The container Quadlets that opted in themselves, with their units and names.
      *
-     * @param  list<array{name: string, content: string}>  $files
+     * @param  list<array{name: string, content: string, unit?: string|null}>  $files
      * @return list<SleepingUnitData>
      *
      * @throws LpodException
      */
     protected function containerSleepers(Environment $environment, string $application, array $files): array
     {
-        $names = self::optedIn($files, 'container');
+        $names = array_values(array_filter(
+            self::optedIn($files, 'container'),
+            fn (string $name): bool => self::unit($files, "{$name}.container") !== null,
+        ));
 
         if ($names === []) {
             return [];
@@ -149,7 +155,7 @@ class ResolveSleepingUnits
 
         $containers = array_filter(
             $this->lpod->containers($environment),
-            fn (HostContainerData $container): bool => $container->application === $application && $container->unit !== null,
+            fn (HostContainerData $container): bool => $container->application === $application && $container->id !== null,
         );
 
         return array_map(function (string $name) use ($files, $containers): SleepingUnitData {
@@ -157,7 +163,7 @@ class ResolveSleepingUnits
             $running = array_find($containers, fn (HostContainerData $container): bool => $container->quadlet === $quadlet);
 
             return new SleepingUnitData(
-                unit: $running->unit ?? self::service(UnitFile::effectiveValue($files, $quadlet, 'Container', 'ServiceName') ?: $name),
+                unit: (string) self::unit($files, $quadlet),
                 names: self::names([self::containerName($files, $name), $running?->name]),
                 quadlet: $quadlet,
                 containers: [$name],
@@ -167,9 +173,21 @@ class ResolveSleepingUnits
     }
 
     /**
+     * The unit lpod gives a Quadlet among the files, or null when it gives none.
+     *
+     * @param  list<array{name: string, content: string, unit?: string|null}>  $files
+     */
+    protected static function unit(array $files, string $quadlet): ?string
+    {
+        $file = array_find($files, fn (array $file): bool => $file['name'] === $quadlet);
+
+        return ($file['unit'] ?? null) ?: null;
+    }
+
+    /**
      * The files that opt a Quadlet in to Sablier: itself, or its drop-ins, in the order systemd reads them.
      *
-     * @param  list<array{name: string, content: string}>  $files
+     * @param  list<array{name: string, content: string, unit?: string|null}>  $files
      * @return list<string>
      */
     protected static function optedInBy(array $files, string $quadlet): array
@@ -185,7 +203,7 @@ class ResolveSleepingUnits
     /**
      * The name Podman gives a container Quadlet's container: ContainerName=, or systemd-NAME.
      *
-     * @param  list<array{name: string, content: string}>  $files
+     * @param  list<array{name: string, content: string, unit?: string|null}>  $files
      */
     protected static function containerName(array $files, string $container): string
     {
@@ -204,7 +222,7 @@ class ResolveSleepingUnits
     /**
      * The Quadlets of a type that opted in to Sablier, by name without the extension.
      *
-     * @param  list<array{name: string, content: string}>  $files
+     * @param  list<array{name: string, content: string, unit?: string|null}>  $files
      * @return list<string>
      */
     protected static function optedIn(array $files, string $type): array
@@ -221,7 +239,7 @@ class ResolveSleepingUnits
     /**
      * The Quadlets of a type among the files, drop-ins left out.
      *
-     * @param  list<array{name: string, content: string}>  $files
+     * @param  list<array{name: string, content: string, unit?: string|null}>  $files
      * @return list<string>
      */
     protected static function quadletNames(array $files, string $type): array
@@ -232,19 +250,14 @@ class ResolveSleepingUnits
         ));
     }
 
-    protected static function service(string $name): string
-    {
-        return str_ends_with($name, '.service') ? $name : "{$name}.service";
-    }
-
     /**
-     * @param  list<QuadletFileData|array{name: string, content: string}>  $files
-     * @return list<array{name: string, content: string}>
+     * @param  list<QuadletFileData|array{name: string, content: string, unit?: string|null}>  $files
+     * @return list<array{name: string, content: string, unit?: string|null}>
      */
     protected static function normalize(array $files): array
     {
         return array_map(
-            fn (QuadletFileData|array $file): array => $file instanceof QuadletFileData ? ['name' => $file->name, 'content' => $file->content] : $file,
+            fn (QuadletFileData|array $file): array => $file instanceof QuadletFileData ? ['name' => $file->name, 'content' => $file->content, 'unit' => $file->unit] : $file,
             $files,
         );
     }

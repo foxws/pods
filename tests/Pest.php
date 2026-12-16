@@ -204,16 +204,32 @@ function lpodSuspendContainers(array $containers): string
 }
 
 /**
- * Gives the JSON of lpod APP files for these file names and contents.
+ * Gives the JSON of lpod APP files for these file names and contents. Each Quadlet gets the unit
+ * Quadlet names it by default (NAME.service, NAME-pod.service, NAME-volume.service, …), unless
+ * $units gives another, as for ServiceName=; drop-ins and other files get none.
  *
  * @param  array<string, string>  $files
+ * @param  array<string, string|null>  $units  by file name
  */
-function lpodFiles(array $files): string
+function lpodFiles(array $files, array $units = []): string
 {
+    $unit = function (string $name) use ($units): ?string {
+        if (array_key_exists($name, $units)) {
+            return $units[$name];
+        }
+
+        if (str_contains($name, '/') || preg_match('/^(.+)\.(container|kube|pod|volume|network|image|build)$/', $name, $match) !== 1) {
+            return null;
+        }
+
+        return in_array($match[2], ['container', 'kube'], true) ? "{$match[1]}.service" : "{$match[1]}-{$match[2]}.service";
+    };
+
     return json_encode(['contract' => 1, 'files' => array_map(fn (string $name, string $content): array => [
         'name' => $name,
         'path' => "/home/blue/.config/containers/systemd/immich/{$name}",
         'content' => $content,
+        'unit' => $unit($name),
     ], array_keys($files), $files)]);
 }
 

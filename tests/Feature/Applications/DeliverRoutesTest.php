@@ -540,21 +540,32 @@ it('puts Sablier inside the handlers of a proxy in the wildcard layout', functio
     expect(siteWrittenFor($lpod, 'hello')['content'])->toContain("handle @hello {\n\tlog_name pods-visits-hello\n\tlog_skip @pods-hello-health\n\tlog_skip @pods-hello-monitor\n\troute {\n\t\tsablier http://systemd-sablier:10000 {\n");
 });
 
-it('wakes the unit a running container reports, and the ServiceName= of a stopped one', function () use ($helloRoutes) {
-    $lpod = sleepingHello(fakeLpod(), [
-        runningContainer('systemd-sablier', 'docker.io/sablierapp/sablier:1.22.1', 'sablier', 'sablier.container'),
-        runningContainer('systemd-hello-worker', 'docker.io/traefik/whoami:latest', 'hello', 'hello-worker.container', 'hello-jobs.service'),
-    ])
+it('wakes the unit lpod gives each Quadlet, ServiceName= from a drop-in included', function () use ($helloRoutes) {
+    $lpod = sleepingHello(fakeLpod())
         ->respond('hello files --json', lpodFiles([
             'hello.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\nServiceName=hello-web\n\n[X-Sablier]\nEnable=yes\n",
             'hello-worker.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\n",
             'hello-worker.container.d/sleep.local.conf' => "[X-Sablier]\nEnable=true\n",
+            'hello-worker.container.d/name.local.conf' => "[Service]\nServiceName=hello-jobs\n",
             'hello-mail.container' => "[Container]\nImage=docker.io/axllent/mailpit:latest\n",
-        ]));
+        ], units: ['hello.container' => 'hello-web.service', 'hello-worker.container' => 'hello-jobs.service']));
 
     saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
 
     expect(siteWrittenFor($lpod, 'hello')['content'])->toContain("\t\t\tnames hello-jobs.service,hello-web.service\n");
+});
+
+it('leaves out a Quadlet lpod gives no unit, which Podman cannot read', function () use ($helloRoutes) {
+    $lpod = sleepingHello(fakeLpod())
+        ->respond('hello files --json', lpodFiles([
+            'hello.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\n\n[X-Sablier]\nEnable=true\n",
+            'hello-worker.container' => "[Container]\nImage=docker.io/traefik/whoami:latest\n\n[X-Sablier]\nEnable=true\n",
+        ], units: ['hello-worker.container' => null]));
+
+    saveHelloRoutes($this, $helloRoutes)->assertInertiaFlash('type', 'success');
+
+    expect(siteWrittenFor($lpod, 'hello')['content'])->toContain("\t\t\tnames hello.service\n")
+        ->not->toContain('hello-worker.service');
 });
 
 it('wakes a unit only through the routes that reach it, and the ones no route reaches with the main route', function () use ($helloRoutes) {
