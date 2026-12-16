@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Domain\Quadlets\DataObjects;
 
+use Domain\Quadlets\Casts\ContainerQuadletName;
 use Illuminate\Support\Str;
 use SensitiveParameter;
+use Spatie\LaravelData\Attributes\WithCast;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -23,6 +25,7 @@ class ManifestSetupStepData extends Data
         public string $name,
         public string $label,
         public ?string $description,
+        #[WithCast(ContainerQuadletName::class)]
         public string $container,
         public ?string $user,
         public ?string $workdir,

@@ -571,6 +571,20 @@ it('sets up the timers its pods.yml names after the install', function () {
         ->toBeLessThan(collect($lpod->recorded())->pluck('arguments')->search(['nextcloud', 'timers', 'set', '--stdin', '--json']));
 });
 
+it('gives lpod a timer\'s container without .container when pods.yml names it with one', function () {
+    $lpod = fakeLpod();
+    $manifest = "version: 1\nname: nextcloud\ntimers:\n  cron:\n    container: nextcloud-cron.container\n    on_calendar: hourly\n";
+
+    $this->actingAs($this->owner)->post(action([QuadletController::class, 'store'], $this->environment), [
+        'application' => 'nextcloud',
+        'files' => $this->files,
+        'source' => ['repository' => 'https://github.com/foxws/quadlets', 'reference' => 'main', 'path' => 'nextcloud', 'commit' => 'a41f9c2', 'manifest' => $manifest, 'manifest_path' => ''],
+    ])->assertInertiaFlash('type', 'success');
+
+    $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments === ['nextcloud', 'timers', 'set', '--stdin', '--json']
+        && json_decode($input, true)['timers'][0]['container'] === 'nextcloud-cron');
+});
+
 it('leaves timers alone when neither pods.yml names any', function () {
     $lpod = fakeLpod();
 

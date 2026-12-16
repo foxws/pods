@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Domain\Applications\DataObjects;
 
+use Domain\Quadlets\Casts\ContainerQuadletName;
+use Spatie\LaravelData\Attributes\WithCast;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
@@ -18,6 +20,7 @@ class SuspendIdleCommandData extends Data
     public const int MaximumLength = 1024;
 
     public function __construct(
+        #[WithCast(ContainerQuadletName::class)]
         public string $container,
         public string $command,
     ) {}
@@ -27,9 +30,9 @@ class SuspendIdleCommandData extends Data
      */
     public static function fromLpod(array $payload): self
     {
-        return new self(
-            container: (string) $payload['container'],
-            command: (string) $payload['command'],
-        );
+        return self::factory()->withoutMagicalCreation()->from([
+            'container' => (string) $payload['container'],
+            'command' => (string) $payload['command'],
+        ]);
     }
 }

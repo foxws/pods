@@ -147,15 +147,15 @@ class ManifestData extends Data
      */
     protected static function timers(array $timers): array
     {
-        return array_map(fn (string $name, array $timer): ManifestTimerData => new ManifestTimerData(
-            name: $name,
-            description: $timer['description'] ?? null,
-            container: (string) $timer['container'],
-            on_calendar: array_values(array_map(strval(...), (array) $timer['on_calendar'])),
-            persistent: $timer['persistent'] ?? null,
-            randomized_delay_sec: isset($timer['randomized_delay_sec']) ? (string) $timer['randomized_delay_sec'] : null,
-            timeout_start_sec: isset($timer['timeout_start_sec']) ? (string) $timer['timeout_start_sec'] : null,
-        ), array_keys($timers), $timers);
+        return array_map(fn (string $name, array $timer): ManifestTimerData => ManifestTimerData::from([
+            'name' => $name,
+            'description' => $timer['description'] ?? null,
+            'container' => (string) $timer['container'],
+            'on_calendar' => array_values(array_map(strval(...), (array) $timer['on_calendar'])),
+            'persistent' => $timer['persistent'] ?? null,
+            'randomized_delay_sec' => isset($timer['randomized_delay_sec']) ? (string) $timer['randomized_delay_sec'] : null,
+            'timeout_start_sec' => isset($timer['timeout_start_sec']) ? (string) $timer['timeout_start_sec'] : null,
+        ]), array_keys($timers), $timers);
     }
 
     /**
@@ -202,16 +202,16 @@ class ManifestData extends Data
      */
     protected static function setupSteps(array $steps): array
     {
-        return array_map(fn (string $name, array $step): ManifestSetupStepData => new ManifestSetupStepData(
-            name: $name,
-            label: $step['label'] ?? $name,
-            description: $step['description'] ?? null,
-            container: $step['container'],
-            user: $step['user'] ?? null,
-            workdir: $step['workdir'] ?? null,
-            command: $step['command'],
-            inputs: self::setupInputs($step['inputs'] ?? []),
-        ), array_keys($steps), $steps);
+        return array_map(fn (string $name, array $step): ManifestSetupStepData => ManifestSetupStepData::from([
+            'name' => $name,
+            'label' => $step['label'] ?? $name,
+            'description' => $step['description'] ?? null,
+            'container' => $step['container'],
+            'user' => $step['user'] ?? null,
+            'workdir' => $step['workdir'] ?? null,
+            'command' => $step['command'],
+            'inputs' => self::setupInputs($step['inputs'] ?? []),
+        ]), array_keys($steps), $steps);
     }
 
     /**
