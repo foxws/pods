@@ -446,13 +446,16 @@ class LpodClient
     /**
      * Runs a command in a running container. A failing command doesn't throw: its exit code is in the result.
      * The input goes on the command's stdin, so a password never shows in the arguments.
+     * With $quadlet, $container is an installed container Quadlet (NAME.container), and lpod (4.11.0)
+     * runs the command in the container its unit runs, so ContainerName= and ServiceName= count.
      *
      * @param  list<string>  $command
      */
-    public function exec(Environment $environment, string $container, array $command, #[SensitiveParameter] ?string $input = null, ?string $user = null, ?string $workdir = null, int $timeout = 600): ContainerExecResultData
+    public function exec(Environment $environment, string $container, array $command, #[SensitiveParameter] ?string $input = null, ?string $user = null, ?string $workdir = null, int $timeout = 600, bool $quadlet = false): ContainerExecResultData
     {
         return ContainerExecResultData::fromLpod($this->json($environment, [
             'container', $container, 'exec',
+            ...($quadlet ? ['--quadlet'] : []),
             ...($input !== null ? ['--stdin'] : []),
             ...($user !== null ? ['--user', $user] : []),
             ...($workdir !== null ? ['--workdir', $workdir] : []),
