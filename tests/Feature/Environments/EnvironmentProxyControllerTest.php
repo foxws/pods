@@ -17,6 +17,21 @@ beforeEach(function () {
 });
 
 /**
+ * A throwaway self-signed root certificate, made for the test, so no certificate from a real host
+ * is kept in the repository. Shaped like the one Caddy's local authority writes to root.crt.
+ */
+function sampleCaddyRootCertificate(): string
+{
+    $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    $request = openssl_csr_new(['commonName' => 'Pods Test Local Authority - ECC Root'], $key);
+    $certificate = openssl_csr_sign($request, null, $key, days: 1);
+
+    openssl_x509_export($certificate, $pem);
+
+    return $pem;
+}
+
+/**
  * The proxy settings Pods keeps for the host.
  *
  * @return array<string, mixed>|null
@@ -401,7 +416,7 @@ it('downloads the root certificate of the proxy', function () {
     fakeLpod()->respond('container systemd-pods-proxy exec --json -- cat /data/caddy/pki/authorities/local/root.crt', json_encode([
         'contract' => 1,
         'exit_code' => 0,
-        'stdout' => json_decode(lpodFixture('proxy-certificate'), true)['certificate'],
+        'stdout' => sampleCaddyRootCertificate(),
         'stderr' => '',
     ]));
 
