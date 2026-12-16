@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Domain\Applications\Actions;
 
 use Domain\Applications\DataObjects\ApplicationRoutesData;
-use Domain\Applications\DataObjects\ProxyRoutesData;
+use Domain\Applications\DataObjects\ProxyData;
 use Domain\Applications\DataObjects\ReachableUpstreamData;
 use Domain\Applications\DataObjects\RouteData;
 use Domain\Applications\DataObjects\RouteSuggestionData;
@@ -29,11 +29,11 @@ class SuggestRoutes
      * domain of the proxy defaults when they have one. Behind a wildcard site, names stay one label
      * under its domain (hello-ws.home.example.com).
      *
-     * @param  ProxyRoutesData  $proxy  whether the proxy is there, and how it takes routes
+     * @param  ProxyData  $proxy  whether the proxy is there, and how it takes routes
      * @param  list<RouteData>  $routes  the routes Pods keeps for the application
      * @param  list<ReachableUpstreamData>  $reachable  where the proxy can reach the application's containers
      */
-    public function __invoke(string $application, ProxyRoutesData $proxy, array $routes, ?ManifestData $manifest = null, array $reachable = []): ApplicationRoutesData
+    public function __invoke(string $application, ProxyData $proxy, array $routes, ?ManifestData $manifest = null, array $reachable = []): ApplicationRoutesData
     {
         $current = collect($routes)->keyBy('role');
         $named = collect($manifest->routes ?? [])->keyBy('role');

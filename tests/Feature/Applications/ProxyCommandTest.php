@@ -17,8 +17,7 @@ beforeEach(function () {
  */
 function hostWithoutProxy(): FakeHostRunner
 {
-    return fakeLpod()
-        ->respond('proxy routes --json', json_encode(['contract' => 1, 'proxy' => ['installed' => false, 'running' => false, 'layout' => 'sites', 'domain' => null], 'routes' => []]))
+    return proxyOnHost(fakeLpod(), status: null)
         ->respond('proxy settings --json', json_encode(['contract' => 1, 'proxy' => ['installed' => false, 'running' => false], 'settings' => ['managed' => false, 'mode' => null], 'host' => ['scope' => 'rootless', 'unprivileged_port_start' => 80]]));
 }
 
@@ -39,7 +38,7 @@ it('keeps the settings and routes set in Pods, and only delivers them', function
     ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'local']);
     ApplicationRoute::factory()->for($this->environment)->create(['application' => 'pods', 'host' => 'pods.home.arpa', 'upstream' => 'systemd-pods:8000']);
     $this->environment->update(['proxy_imported_at' => now(), 'routes_imported_at' => now()]);
-    $lpod = fakeLpod()->respond('proxy routes --json', json_encode(['contract' => 1, 'proxy' => ['installed' => true, 'running' => true, 'layout' => 'sites', 'domain' => null], 'routes' => []]));
+    $lpod = proxyOnHost(fakeLpod());
 
     $this->artisan('pods:proxy', ['--mode' => 'letsencrypt', '--host' => 'pods.example.com'])
         ->expectsOutputToContain('The proxy keeps the settings it has.')

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Domain\Applications\Models\Installation;
 use Domain\Environments\Models\Environment;
+use Domain\Environments\Models\ProxyConfiguration;
 use Domain\Users\Models\User;
 use Foundation\Settings\ProxySettings;
 use Integrations\Ssh\HostResult;
@@ -170,7 +171,7 @@ it('still shows the routes when the host cannot list its containers', function (
 });
 
 it('says when the proxy is not installed', function () {
-    fakeLpod()->respond('proxy routes --json', json_encode(['contract' => 1, 'proxy' => ['installed' => false, 'running' => false], 'routes' => []]));
+    proxyOnHost(fakeLpod(), status: null);
 
     $this->actingAs($this->owner)
         ->get(action([ApplicationController::class, 'show'], [$this->environment, 'vaultwarden']))
@@ -206,7 +207,7 @@ it('saves the routes with lowercase hostnames and one main route', function (arr
 ]);
 
 it('suggests hostnames one label under the wildcard site of the proxy', function () {
-    fakeLpod()->respond('proxy routes --json', json_encode(['contract' => 1, 'proxy' => ['installed' => true, 'running' => true, 'layout' => 'handlers', 'domain' => 'home.example.com'], 'routes' => []]));
+    proxyOnHost(fakeLpod(), mode: 'wildcard');
     Installation::factory()->for($this->environment)->create([
         'application' => 'hello',
         'manifest' => "routes:\n  app:\n    upstream: systemd-hello:8000\n  ws:\n    upstream: systemd-hello-reverb:6001\n    via: main\n",
@@ -222,8 +223,30 @@ it('suggests hostnames one label under the wildcard site of the proxy', function
             ->where('routes.data.routes.1.via', 'main')));
 });
 
-it('suggests hostnames under the domain of the proxy defaults, but not behind a wildcard site', function (string $layout, ?string $wildcard, string $main, string $other) {
-    fakeLpod()->respond('proxy routes --json', json_encode(['contract' => 1, 'proxy' => ['installed' => true, 'running' => true, 'layout' => $layout, 'domain' => $wildcard], 'routes' => []]));
+it('reads the layout of a hand-written Caddyfile from the file itself', function (string $caddyfile, string $layout, ?string $domain) {
+    ProxyConfiguration::factory()->for($this->environment)->create(['mode' => 'local', 'managed' => false]);
+    $this->environment->update(['proxy_imported_at' => now(), 'routes_imported_at' => now()]);
+    Installation::factory()->for($this->environment)->create(['application' => 'hello', 'manifest' => "routes:\n  app:\n    upstream: systemd-hello:8000\n"]);
+    $lpod = fakeLpod()->respond('pods-proxy mount read /etc/caddy/Caddyfile --json', json_encode([
+        'contract' => 1,
+        'file' => ['path' => '/etc/caddy/Caddyfile', 'host' => '/home/user/.config/pods-proxy/Caddyfile', 'content' => $caddyfile],
+    ]));
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'hello']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps('routes', fn ($reload) => $reload
+            ->where('routes.data.proxy_installed', true)
+            ->where('routes.data.layout', $layout)
+            ->where('routes.data.routes.0.suggested_host', $domain === null ? 'hello.home.arpa' : "hello.{$domain}")));
+
+    $lpod->assertRan(['pods-proxy', 'mount', 'read', '/etc/caddy/Caddyfile', '--json']);
+})->with([
+    'a site per hostname' => ["{\n\temail you@example.com\n}\n\nimport sites/*.Caddyfile\n", 'sites', null],
+    'a wildcard site' => ["*.Home.Example.com, home.example.com {\n\ttls {\n\t\tdns cloudflare {env.CLOUDFLARE_API_TOKEN}\n\t}\n\timport sites/*.caddy\n}\n", 'handlers', 'home.example.com'],
+]);
+
+it('suggests hostnames under the domain of the proxy defaults, but not behind a wildcard site', function (string $mode, string $main, string $other) {
+    proxyOnHost(fakeLpod(), mode: $mode);
     app(ProxySettings::class)->fill(['domain' => 'example.com'])->save();
     Installation::factory()->for($this->environment)->create([
         'application' => 'hello',
@@ -237,8 +260,8 @@ it('suggests hostnames under the domain of the proxy defaults, but not behind a 
             ->where('routes.data.routes.0.suggested_host', $main)
             ->where('routes.data.routes.1.suggested_host', $other)));
 })->with([
-    'a site per hostname' => ['sites', null, 'hello.example.com', 'ws.hello.example.com'],
-    'a wildcard site' => ['handlers', 'home.example.com', 'hello.home.example.com', 'hello-ws.home.example.com'],
+    'a site per hostname' => ['local', 'hello.example.com', 'ws.hello.example.com'],
+    'a wildcard site' => ['wildcard', 'hello.home.example.com', 'hello-ws.home.example.com'],
 ]);
 
 it('gives the install page the domain of the proxy defaults', function () {

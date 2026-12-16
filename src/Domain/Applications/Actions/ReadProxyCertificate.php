@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Applications\Actions;
 
+use Domain\Applications\Enums\UnitStatus;
 use Domain\Environments\Models\Environment;
 use Integrations\Lpod\Exceptions\LpodException;
 use Integrations\Lpod\LpodClient;
@@ -19,6 +20,7 @@ class ReadProxyCertificate
 
     public function __construct(
         protected LpodClient $lpod,
+        protected ReadProxy $readProxy,
     ) {}
 
     /**
@@ -26,7 +28,7 @@ class ReadProxyCertificate
      */
     public function __invoke(Environment $environment): ?string
     {
-        if (! $this->lpod->proxyRoutes($environment)->running) {
+        if ($this->readProxy->status($environment) !== UnitStatus::Running) {
             return null;
         }
 

@@ -45,7 +45,7 @@ it('shows the host, its applications, its secrets and the recent events', functi
                 ->where('host.data.linger', true)
                 ->where('host.data.selinux', 'enforcing')
                 ->where('host.data.units_failed', 1)
-                ->has('applications.data', 6)
+                ->has('applications.data', 7)
                 ->where('secrets.data.5.name', 'ha-mqtt-password')
                 ->where('secrets.data.5.missing', true)
                 ->has('images.data', 6)
@@ -91,7 +91,7 @@ it('shows the rest of the overview when lpod has no events command yet', functio
     $this->actingAs($this->owner)
         ->get(action(EnvironmentOverviewController::class, $this->environment))
         ->assertInertia(fn ($page) => $page->loadDeferredProps(['default', 'events'], fn ($reload) => $reload
-            ->has('applications.data', 6)
+            ->has('applications.data', 7)
             ->where('events.data', null)
             ->where('events.error', fn (string $error) => str_contains($error, 'Update lpod'))));
 });

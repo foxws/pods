@@ -465,11 +465,13 @@ export type PodData = {
   networks: string[]
   created_at: string | null
 }
-export type ProxyRoutesData = {
+export type ProxyData = {
   installed: boolean
   running: boolean
   layout: string
   domain: string | null
+}
+export type ProxyRoutesData = {
   routes: RouteData[]
 }
 export type ProxySettingsData = {

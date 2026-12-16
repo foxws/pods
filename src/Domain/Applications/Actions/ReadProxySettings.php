@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Domain\Applications\Actions;
 
 use Domain\Applications\DataObjects\ProxySettingsData;
+use Domain\Applications\Enums\UnitStatus;
 use Domain\Environments\Models\Environment;
 use Domain\Secrets\DataObjects\SecretData;
 use Integrations\Lpod\Exceptions\LpodException;
@@ -23,6 +24,7 @@ class ReadProxySettings
     public function __construct(
         protected LpodClient $lpod,
         protected ImportProxySettings $importProxySettings,
+        protected ReadProxy $readProxy,
     ) {}
 
     /**
@@ -33,7 +35,7 @@ class ReadProxySettings
         $this->importProxySettings->once($environment);
 
         $configuration = $environment->proxyConfiguration()->first();
-        $proxy = $this->lpod->proxyRoutes($environment);
+        $status = $this->readProxy->status($environment);
         $facts = $environment->facts ?? [];
 
         $dnsToken = array_find(
@@ -42,8 +44,8 @@ class ReadProxySettings
         ) !== null;
 
         return new ProxySettingsData(
-            installed: $proxy->installed,
-            running: $proxy->running,
+            installed: $status !== null,
+            running: $status === UnitStatus::Running,
             managed: $configuration->managed ?? false,
             mode: $configuration?->mode,
             email: $configuration?->email,

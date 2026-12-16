@@ -54,7 +54,7 @@ it('lists the applications and host stats of an environment', function () {
             ->where('environment.id', $this->environment->ulid)
             ->missing('applications')
             ->loadDeferredProps(['default', 'images'], fn ($reload) => $reload
-                ->has('applications.data', 6)
+                ->has('applications.data', 7)
                 ->where('images.data.3.update', '13')
                 ->where('applications.data.0.name', 'immich')
                 ->where('applications.data.0.description', 'Self-hosted photo library')

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Domain\Applications\Actions;
 
-use Domain\Applications\DataObjects\ProxyRoutesData;
+use Domain\Applications\DataObjects\ProxyData;
 use Domain\Applications\DataObjects\ProxySettingsData;
 use Domain\Applications\DataObjects\QuadletFileData;
 use Domain\Applications\Exceptions\CannotConfigureProxyException;
@@ -48,6 +48,7 @@ class ConfigureProxy
         protected RenderProxyCaddyfile $renderProxyCaddyfile,
         protected RenderProxyDropIn $renderProxyDropIn,
         protected ReloadProxy $reloadProxy,
+        protected ReadProxy $readProxy,
     ) {}
 
     /**
@@ -67,7 +68,7 @@ class ConfigureProxy
 
         $this->storeDnsToken($environment, $configuration, $dnsToken);
 
-        $proxy = $this->lpod->proxyRoutes($environment);
+        $proxy = ($this->readProxy)($environment);
         $backup = $proxy->installed ? $this->apply($environment, $configuration, $proxy) : null;
 
         $configuration->save();
@@ -95,7 +96,7 @@ class ConfigureProxy
             return false;
         }
 
-        $proxy = $this->lpod->proxyRoutes($environment);
+        $proxy = ($this->readProxy)($environment);
 
         if (! $proxy->installed) {
             return false;
@@ -124,9 +125,9 @@ class ConfigureProxy
      *
      * @throws LpodException
      */
-    public function apply(Environment $environment, ProxyConfiguration $configuration, ?ProxyRoutesData $proxy = null): ?string
+    public function apply(Environment $environment, ProxyConfiguration $configuration, ?ProxyData $proxy = null): ?string
     {
-        $proxy ??= $this->lpod->proxyRoutes($environment);
+        $proxy ??= ($this->readProxy)($environment);
         $layout = $configuration->isWildcard() ? RenderProxySite::HandlersLayout : RenderProxySite::SitesLayout;
 
         $files = $this->lpod->files($environment, InstallProxy::Application);

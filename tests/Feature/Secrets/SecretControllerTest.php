@@ -26,7 +26,7 @@ it('lists existing secrets and the ones quadlets miss', function () {
                 ->where('secrets.data.4.used_by', [])
                 ->where('secrets.data.5.name', 'ha-mqtt-password')
                 ->where('secrets.data.5.missing', true)
-                ->has('applications.data', 6)));
+                ->has('applications.data', 7)));
 });
 
 it('ignores a prefill that is not a plain name', function () {

@@ -7,6 +7,7 @@ namespace Modules\Web\Applications\Controllers;
 use Domain\Applications\Actions\ListApplicationUpdates;
 use Domain\Applications\Actions\MarkSleepingApplications;
 use Domain\Applications\Actions\QueueApplicationRemoval;
+use Domain\Applications\Actions\ReadProxy;
 use Domain\Applications\DataObjects\ApplicationTaskData;
 use Domain\Catalog\Actions\ListCatalog;
 use Domain\Environments\DataObjects\EnvironmentData;
@@ -64,14 +65,14 @@ class ApplicationController implements HasMiddleware
         return Inertia::render('Applications/ApplicationShow', $props->for($environment, $application));
     }
 
-    public function create(Environment $environment, LpodClient $lpod, ListCatalog $listCatalog, ProxySettings $proxySettings): Response
+    public function create(Environment $environment, LpodClient $lpod, ListCatalog $listCatalog, ReadProxy $readProxy, ProxySettings $proxySettings): Response
     {
         Gate::authorize('operate', $environment);
 
         return Inertia::render('Applications/ApplicationCreate', [
             'environment' => EnvironmentData::fromModel($environment),
             'catalog' => $this->deferFromHost(fn () => $listCatalog($environment), 'catalog'),
-            'proxy' => $this->deferFromHost(fn () => $lpod->proxyRoutes($environment), 'proxy'),
+            'proxy' => $this->deferFromHost(fn () => $readProxy($environment), 'proxy'),
             'defaultDomain' => $proxySettings->domain,
             'secrets' => $this->deferFromHost(fn (): array => $lpod->secrets($environment)),
         ]);
