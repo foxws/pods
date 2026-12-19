@@ -21,6 +21,7 @@ Network=pods-dev.network
 ExposeHostPort=8080
 
 [Service]
+SuccessExitStatus=143
 Restart=always
 RestartSec=5
 TimeoutStartSec=120

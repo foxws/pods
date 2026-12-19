@@ -22,6 +22,7 @@ Volume=pods-data.volume:/app/storage:rw
 Network=pods.network
 
 [Service]
+SuccessExitStatus=143
 Restart=always
 RestartSec=5
 TimeoutStartSec=120
