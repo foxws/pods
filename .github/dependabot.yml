@@ -14,6 +14,11 @@ updates:
       directory: '/'
       schedule:
           interval: 'daily'
+      ignore:
+          # pestphp/pest-plugin-browser 5.3 waits for "Listening on", which
+          # Playwright 1.66 no longer prints. Drop this once Pest supports it.
+          - dependency-name: 'playwright'
+            versions: ['>=1.66.0']
 
     # The proxy image's Caddy tags. Its plugins are pinned in the same file,
     # and bumped by hand.
