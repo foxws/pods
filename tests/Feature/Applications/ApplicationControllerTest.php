@@ -12,6 +12,7 @@ use Domain\Applications\Notifications\ApplicationTaskFinished;
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\Pin;
 use Domain\Users\Models\User;
+use Domain\Volumes\Models\VolumeExport;
 use Foundation\Settings\CatalogSettings;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Process\Exceptions\ProcessTimedOutException;
@@ -107,6 +108,40 @@ it('shows an application with its containers, files and journal', function () {
                 ->has('secrets.data', 6)));
 
     $lpod->assertRan(['immich', 'status', '--json']);
+});
+
+it('shows the volumes of an application and their exports only when the Volumes tab asks', function () {
+    $lpod = fakeLpod();
+    VolumeExport::factory()->for($this->environment)->completed()->create(['volume' => 'immich-library']);
+    VolumeExport::factory()->for($this->environment)->completed()->create(['volume' => 'vaultwarden-data']);
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'immich']))
+        ->assertInertia(fn ($page) => $page
+            ->missing('volumes')
+            ->missing('sizes')
+            ->missing('exports')
+            ->reloadOnly(['volumes', 'sizes', 'exports'], fn ($reload) => $reload
+                ->has('volumes.data', 2)
+                ->where('volumes.data.0.name', 'immich-library')
+                ->where('volumes.data.1.type', 'bind')
+                ->where('sizes.data.immich-library', 48318382080)
+                ->has('exports', 1)
+                ->where('exports.0.volume', 'immich-library')));
+
+    $lpod->assertRan(['volumes', 'sizes', '--json']);
+});
+
+it('shows no exports when the volumes of an application cannot be read', function () {
+    fakeLpod()->respond('volumes --json', new HostResult(1, '', 'Error: podman is not running'));
+    VolumeExport::factory()->for($this->environment)->completed()->create(['volume' => 'immich-library']);
+
+    $this->actingAs($this->owner)
+        ->get(action([ApplicationController::class, 'show'], [$this->environment, 'immich']))
+        ->assertInertia(fn ($page) => $page->reloadOnly(['volumes', 'exports'], fn ($reload) => $reload
+            ->where('volumes.data', null)
+            ->where('volumes.error', fn (string $error) => str_contains($error, 'podman is not running'))
+            ->where('exports', [])));
 });
 
 it('shows where an installed application came from and what changed outside Pods since', function () {

@@ -6,8 +6,8 @@ namespace Modules\Web\Volumes\Controllers;
 
 use Domain\Environments\Models\Environment;
 use Domain\Users\Models\User;
+use Domain\Volumes\Actions\ListApplicationVolumes;
 use Domain\Volumes\Actions\QueueVolumeExports;
-use Domain\Volumes\DataObjects\HostVolumeData;
 use Domain\Volumes\Models\VolumeExport;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
@@ -15,7 +15,6 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Gate;
 use Integrations\Lpod\Exceptions\LpodException;
-use Integrations\Lpod\LpodClient;
 use Modules\Web\Volumes\Requests\StoreVolumeExportRequest;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -31,14 +30,14 @@ class VolumeExportController implements HasMiddleware
         ];
     }
 
-    public function store(StoreVolumeExportRequest $request, #[CurrentUser] User $user, Environment $environment, LpodClient $lpod, QueueVolumeExports $queueVolumeExports): RedirectResponse
+    public function store(StoreVolumeExportRequest $request, #[CurrentUser] User $user, Environment $environment, ListApplicationVolumes $listApplicationVolumes, QueueVolumeExports $queueVolumeExports): RedirectResponse
     {
         Gate::authorize('operate', $environment);
 
         $application = $request->string('application')->toString();
 
         try {
-            $volumes = $application !== '' ? $this->volumesOf($environment, $application, $lpod) : array_values($request->array('volumes'));
+            $volumes = $application !== '' ? $listApplicationVolumes->exportable($environment, $application) : array_values($request->array('volumes'));
         } catch (LpodException $exception) {
             toast(title: __('Export not started'), description: $exception->getMessage(), type: 'error');
 
@@ -91,18 +90,5 @@ class VolumeExportController implements HasMiddleware
         toast(title: __('Export removed'), description: __('The archive of :name was deleted.', ['name' => $volumeExport->volume]));
 
         return back();
-    }
-
-    /**
-     * @return list<string>
-     */
-    protected function volumesOf(Environment $environment, string $application, LpodClient $lpod): array
-    {
-        $volumes = array_filter(
-            $lpod->volumes($environment),
-            fn (HostVolumeData $volume): bool => $volume->isExportable() && in_array($application, $volume->applications, true),
-        );
-
-        return array_values(array_map(fn (HostVolumeData $volume): string => $volume->name, $volumes));
     }
 }

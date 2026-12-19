@@ -56,7 +56,7 @@ See [docs/architecture.md](docs/architecture.md) for the details.
 - **Applications**: list, start, stop, restart, redeploy and remove; containers, Quadlet files, logs and secrets per application; add, edit and remove drop-ins, with local ones (`*.local.conf`) kept over updates; install from Quadlet files or a Git repository, with a check before installing, reading the repository's [`pods.yml`](docs/manifest.md) when it has one
 - **Containers** and **pods**: list (stopped Quadlet ones too), inspect, logs, stats, start/stop/restart and pruning stopped containers
 - **Images**: pull, remove, prune and check for updates
-- **Volumes** and **networks**: list, remove and prune, and export volumes as tar archives to download
+- **Volumes** and **networks**: list, remove and prune, and export volumes as tar archives to download, from the Volumes page or an application's Volumes tab. Scheduled backups are the catalog's Restic application
 - **Secrets**: create, update and delete, and add them to the applications that need them
 - **Journal**: the host's journal, filtered by priority and time
 - **Suspend**: stop an application's queue worker or Horizon while nobody visits it, and start them again on the next visit (see [Pausing background work](docs/suspend.md))
@@ -102,7 +102,7 @@ See [Installation](docs/installation.md) for keeping Pods running, stopping it o
 | [Proxy](docs/proxy.md)                     | Hostnames and certificates for applications, with Caddy                               |
 | [Pausing Background Work](docs/suspend.md) | Pausing a quiet application's queue worker or Horizon                                 |
 | [Sleeping Applications](docs/sleep.md)     | Stopping a rarely used application until its next visit                               |
-| [Backups](docs/backups.md)                 | Volume sizes, exporting volumes and restoring them by hand                            |
+| [Backups](docs/backups.md)                 | Volume sizes, exporting volumes, restoring them by hand, and restic backups           |
 | [Health Checks](docs/health-checks.md)     | Checking that Pods itself is up                                                       |
 | [Development](docs/development.md)         | Working on Pods: setup, running it under Podman, commands and tests                   |
 | [Architecture](docs/architecture.md)       | How Pods talks to hosts through lpod and SSH                                          |

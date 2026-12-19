@@ -9,10 +9,15 @@ import { optionLabel } from '@/utils/options'
 import type { BadgeProps } from '@nuxt/ui'
 import { usePage } from '@inertiajs/vue3'
 
-defineProps<{
-  environment: EnvironmentData
-  exports: VolumeExportData[]
-}>()
+withDefaults(
+  defineProps<{
+    environment: EnvironmentData
+    exports: VolumeExportData[]
+    /** What the card says without exports. */
+    empty?: string
+  }>(),
+  { empty: "No exports yet. Export a volume from its row's actions." },
+)
 
 const statuses: Record<VolumeExportStatus, { color: BadgeProps['color']; busy?: boolean }> = {
   pending: { color: 'neutral', busy: true },
@@ -88,7 +93,7 @@ const { send, processing } = useHostAction()
       v-else
       class="text-sm text-muted"
     >
-      No exports yet. Export a volume from its row's actions.
+      {{ empty }}
     </p>
   </UCard>
 </template>
