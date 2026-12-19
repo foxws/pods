@@ -260,7 +260,7 @@ class ApplicationShowProps implements ProvidesInertiaProperties
             return [];
         }
 
-        return VolumeExportData::collect($this->environment->volumeExports()->ofVolumes($volumes)->latest('id')->limit(25)->get())->all();
+        return array_values(VolumeExportData::collect($this->environment->volumeExports()->ofVolumes($volumes)->latest('id')->limit(25)->get())->all());
     }
 
     /**
