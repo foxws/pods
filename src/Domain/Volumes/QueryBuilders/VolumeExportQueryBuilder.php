@@ -24,4 +24,15 @@ class VolumeExportQueryBuilder extends Builder
     {
         return $this->whereIn('status', [VolumeExportStatus::Pending, VolumeExportStatus::Running]);
     }
+
+    /**
+     * Exports of the given volumes.
+     *
+     * @param  list<string>  $volumes
+     * @return $this
+     */
+    public function ofVolumes(array $volumes): static
+    {
+        return $this->whereIn('volume', $volumes);
+    }
 }

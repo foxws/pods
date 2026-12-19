@@ -7,9 +7,9 @@ import ApplicationFilesTab from '@/components/Applications/ApplicationFilesTab.v
 import ApplicationRoutesCard from '@/components/Applications/ApplicationRoutesCard.vue'
 import ApplicationSetupCard from '@/components/Applications/ApplicationSetupCard.vue'
 import ApplicationSourceCard from '@/components/Applications/ApplicationSourceCard.vue'
-import ApplicationFoldersCard from '@/components/Applications/ApplicationFoldersCard.vue'
 import ApplicationSleepCard from '@/components/Applications/ApplicationSleepCard.vue'
 import ApplicationTimersCard from '@/components/Applications/ApplicationTimersCard.vue'
+import ApplicationVolumesTab from '@/components/Applications/ApplicationVolumesTab.vue'
 import ApplicationForceStopModal from '@/components/Applications/ApplicationForceStopModal.vue'
 import ApplicationRemoveModal from '@/components/Applications/ApplicationRemoveModal.vue'
 import ApplicationTaskModal from '@/components/Applications/ApplicationTaskModal.vue'
@@ -33,6 +33,7 @@ import type {
   EnvironmentData,
   GitTagData,
   HostProperty,
+  HostVolumeData,
   InstallationData,
   JournalEntryData,
   PinData,
@@ -42,6 +43,7 @@ import type {
   SuspendData,
   SuspendSuggestionData,
   TimerData,
+  VolumeExportData,
   VolumeFolderData,
 } from '@/types'
 import { containerState, shortImage } from '@/utils/containers'
@@ -70,6 +72,9 @@ const props = defineProps<{
   folders?: HostProperty<VolumeFolderData[]>
   logs?: HostProperty<JournalEntryData[]>
   secrets?: HostProperty<SecretData[]>
+  volumes?: HostProperty<HostVolumeData[]>
+  sizes?: HostProperty<Record<string, number | null>>
+  exports?: VolumeExportData[]
 }>()
 
 const detail = computed(() => props.application?.data ?? null)
@@ -79,6 +84,7 @@ const manifest = computed(() => props.installation?.data?.manifest ?? null)
 const tabs: TabsItem[] = [
   { label: 'Overview', value: 'overview', icon: 'i-lucide-layout-dashboard' },
   { label: 'Containers', value: 'containers', icon: 'i-lucide-box' },
+  { label: 'Volumes', value: 'volumes', icon: 'i-lucide-hard-drive' },
   { label: 'Quadlet files', value: 'files', icon: 'i-lucide-file-code' },
   { label: 'Logs', value: 'logs', icon: 'i-lucide-scroll-text' },
   { label: 'Secrets', value: 'secrets', icon: 'i-lucide-key-round' },
@@ -490,13 +496,6 @@ const onRemovalDismissed = (): void => {
             :manifest-timers="manifest.timers"
           />
 
-          <ApplicationFoldersCard
-            v-if="manifest?.volumes.length"
-            :environment="environment"
-            :application="name"
-            :folders="folders"
-          />
-
           <UCard>
             <template #header>
               <CardHeader title="Details" />
@@ -713,6 +712,17 @@ const onRemovalDismissed = (): void => {
           </template>
         </UTable>
       </UCard>
+
+      <ApplicationVolumesTab
+        v-else-if="tab === 'volumes'"
+        :environment="environment"
+        :application="name"
+        :volumes="volumes"
+        :sizes="sizes"
+        :exports="exports"
+        :folders="folders"
+        :has-folders="!!manifest?.volumes.length"
+      />
 
       <div
         v-else-if="tab === 'secrets'"

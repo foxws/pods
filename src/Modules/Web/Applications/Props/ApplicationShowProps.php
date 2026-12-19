@@ -25,9 +25,14 @@ use Domain\Applications\Models\Installation;
 use Domain\Environments\DataObjects\EnvironmentData;
 use Domain\Environments\Models\Environment;
 use Domain\Quadlets\DataObjects\VolumeFolderData;
+use Domain\Shared\Events\ActivityChanged;
 use Domain\Users\DataObjects\PinData;
 use Domain\Users\Enums\PinType;
 use Domain\Users\Models\User;
+use Domain\Volumes\Actions\ListApplicationVolumes;
+use Domain\Volumes\DataObjects\HostVolumeData;
+use Domain\Volumes\DataObjects\VolumeExportData;
+use Inertia\Inertia;
 use Inertia\ProvidesInertiaProperties;
 use Inertia\RenderContext;
 use Integrations\Lpod\Exceptions\LpodException;
@@ -64,6 +69,7 @@ class ApplicationShowProps implements ProvidesInertiaProperties
         protected ImportRoutes $importRoutes,
         protected DescribeSleep $describeSleep,
         protected ReadProxy $readProxy,
+        protected ListApplicationVolumes $listApplicationVolumes,
     ) {}
 
     public function for(Environment $environment, string $application): self
@@ -107,6 +113,13 @@ class ApplicationShowProps implements ProvidesInertiaProperties
             'updates' => $this->deferFromHost(fn (): array => $this->installation() !== null ? ($this->listApplicationUpdates)($this->installation()) : [], 'updates'),
             'logs' => $this->deferFromHost(fn (): array => $this->lpod->logs($this->environment, $this->application), 'details'),
             'secrets' => $this->deferFromHost(fn (): array => $this->lpod->secrets($this->environment), 'details', live: $this->changesTo($this->environment, 'secrets')),
+            // Only for the Volumes tab, which asks for them when it opens: the sizes walk every file.
+            'volumes' => $this->optionalFromHost(fn (): array => ($this->listApplicationVolumes)($this->environment, $this->application), live: $this->changesTo($this->environment, 'volumes')),
+            'sizes' => $this->optionalFromHost(fn (): array => $this->lpod->volumeSizes($this->environment)),
+            'exports' => Inertia::optional(fn (): array => $this->exports())->live(
+                on: ActivityChanged::class,
+                channel: ActivityChanged::environmentChannel($this->environment),
+            ),
         ];
     }
 
@@ -229,6 +242,25 @@ class ApplicationShowProps implements ProvidesInertiaProperties
 
             return [];
         }
+    }
+
+    /**
+     * The newest exports of the application's volumes, from the database. None while the host
+     * can't list its volumes, since Pods only knows which are the application's from there.
+     *
+     * @return list<VolumeExportData>
+     */
+    protected function exports(): array
+    {
+        try {
+            $volumes = array_map(fn (HostVolumeData $volume): string => $volume->name, ($this->listApplicationVolumes)($this->environment, $this->application));
+        } catch (LpodException $exception) {
+            report($exception);
+
+            return [];
+        }
+
+        return VolumeExportData::collect($this->environment->volumeExports()->ofVolumes($volumes)->latest('id')->limit(25)->get())->all();
     }
 
     /**

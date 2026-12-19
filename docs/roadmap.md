@@ -23,7 +23,7 @@ Open questions:
 - **Plain bind mounts** (such as `Volume=/var/mnt/photos:/photos`) aren't Podman volumes, so `podman volume export` doesn't cover them. They may need a separate `tar` path, or stay out of scope.
 - **Databases** are safer to back up with their own dump tool, named in `pods.yml` (see [More of pods.yml](#more-of-podsyml)).
 - **Another disk**, such as an S3-compatible one, for the archives.
-- **Scheduled backups**, with the same retention.
+- **Scheduled backups** are the catalog's Restic application (see [Backups](backups.md#scheduled-backups-with-restic)), which runs on the host on its own timers. Pods could still show its snapshots, or start a restore from one.
 
 ## Proxy
 
