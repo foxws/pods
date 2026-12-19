@@ -21,8 +21,6 @@ Network=pods-dev.network
 ExposeHostPort=8080
 
 [Service]
-# Reverb exits with 143 (128 + SIGTERM) after it closes its connections, so
-# a stop, such as when Pods sleeps, isn't a failure.
 SuccessExitStatus=143
 Restart=always
 RestartSec=5
