@@ -7,7 +7,7 @@ import laravel from 'laravel-vite-plugin'
 import { google } from 'laravel-vite-plugin/fonts'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, lazyPlugins, loadEnv } from 'vite-plus'
-import { lucideIcons } from './resources/js/plugins/iconify/vite'
+import { lucideIcons } from './resources/js/utils/vite'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
