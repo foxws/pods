@@ -1,9 +1,8 @@
 # The development image of Pods, which containers/quadlets/development
 # builds from your checkout. Built on the official FrankenPHP image (Debian,
 # glibc), with the PHP extensions Pods uses plus Xdebug and Redis, Composer,
-# Node.js, pnpm, the SSH client and Playwright's browser deps. Pass
-# --build-arg PHP_VERSION=8.5 (or add BuildArg= to pods-dev.build) for
-# another PHP version.
+# Node.js, pnpm, the SSH client and Playwright's browser deps. It stays on
+# PHP 8.5 until Xdebug has a stable release for PHP 8.6 (3.5 refuses to build).
 ARG PHP_VERSION=8.5
 ARG NODE_VERSION=26
 
