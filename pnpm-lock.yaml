@@ -240,12 +240,6 @@ importers:
       '@vue/tsconfig':
         specifier: ^0.9.1
         version: 0.9.1(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3))
-      chokidar:
-        specifier: ^6.0.1
-        version: 6.0.1
-      jiti:
-        specifier: ^2.7.0
-        version: 2.7.0
       laravel-vite-plugin:
         specifier: ^3.2.1
         version: 3.2.1(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(@volar/typescript@2.4.34(typescript@6.0.3))(@vue/language-core@3.4.3)(jiti@2.7.0)(typescript@6.0.3)(vue-tsc@3.4.3(typescript@6.0.3)))(fontaine@1.1.1(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(@volar/typescript@2.4.34(typescript@6.0.3))(@vue/language-core@3.4.3)(jiti@2.7.0)(typescript@6.0.3)(vue-tsc@3.4.3(typescript@6.0.3)))(postcss@8.5.35))
@@ -1652,10 +1646,6 @@ packages:
 
   chokidar@5.0.0:
     resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
-    engines: {node: '>= 20.19.0'}
-
-  chokidar@6.0.1:
-    resolution: {integrity: sha512-DdCUGv60+pqzfkIoaZhg1n+tbyRB7BpSoBgcTX0d+rIVjrOqOC0VjBjkqMN207DzuCyzSpKOS4rqNCTS7VMCpA==}
     engines: {node: '>= 20.19.0'}
 
   citty@0.2.2:
@@ -4079,10 +4069,6 @@ snapshots:
   chai@6.3.0: {}
 
   chokidar@5.0.0:
-    dependencies:
-      readdirp: 5.1.1
-
-  chokidar@6.0.1:
     dependencies:
       readdirp: 5.1.1
 
