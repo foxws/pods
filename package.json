@@ -37,7 +37,7 @@
         "@vitejs/plugin-vue": "^6.1.2",
         "@vue/tsconfig": "^0.9.1",
         "laravel-vite-plugin": "^3.2.2",
-        "playwright": "~1.66.1",
+        "playwright": "~1.65.2",
         "typescript": "^6.0.3",
         "vite": "catalog:",
         "vite-plus": "catalog:",
