@@ -287,7 +287,9 @@ it('pulls the image each container and image Quadlet of the tag runs, as its dro
     ]);
 });
 
-it('installs the drop-ins the tag ships next to its Quadlets, without checking them or taking ones that are not its own', function () {
+it('installs the drop-ins the tag ships next to its Quadlets, without taking ones that are not its own', function (?string $installed, bool $checksDropIns) {
+    $this->environment->update(['facts' => $installed !== null ? ['lpod' => $installed] : null]);
+
     $lpod = fakeLpod()
         ->respond('quadlet fetch *', immichRelease([
             'immich.pod' => "[Pod]\n",
@@ -308,9 +310,12 @@ it('installs the drop-ins the tag ships next to its Quadlets, without checking t
         ['name' => 'immich.pod', 'content' => "[Pod]\n"],
         ['name' => 'immich-server.container', 'content' => "[Container]\nImage=ghcr.io/immich-app/immich-server:v3.2.0\n"],
     ]];
+    $checked = $checksDropIns
+        ? ['files' => [...$units['files'], ['name' => 'immich-server.container.d/memory.conf', 'content' => "[Container]\nMemory=2G\n"]]]
+        : $units;
     $calls = collect($lpod->recorded())->map(fn (array $call): string => implode(' ', $call['arguments']));
 
-    $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments === ['quadlet', 'check', '--stdin', '--json'] && json_decode($input, true) === $units);
+    $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments === ['quadlet', 'check', '--stdin', '--json'] && json_decode($input, true) === $checked);
     $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments === ['quadlet', 'install', 'immich', '--replace', '--stdin', '--json'] && json_decode($input, true) === $units);
     expect($calls->filter(fn (string $call): bool => str_contains($call, 'files write'))->values()->all())->toBe([
         'immich files write immich-server.container.d/memory.conf --stdin --json',
@@ -318,7 +323,13 @@ it('installs the drop-ins the tag ships next to its Quadlets, without checking t
         ->and($calls->search('immich files write immich-server.container.d/memory.conf --stdin --json'))->toBeLessThan($calls->search('immich up --no-block --json'))
         ->and($installation->refresh()->checksums)->toHaveKeys(['immich.pod', 'immich-server.container', 'immich-server.container.d/memory.conf'])
         ->not->toHaveKey('immich-server.container.d/cpu.local.conf');
-});
+})->with([
+    'an lpod that checks drop-ins' => ['4.12.0', true],
+    'a newer lpod' => ['4.13.1', true],
+    'an older lpod, which refuses them' => ['4.11.0', false],
+    'an lpod from a branch' => ['dev-main', false],
+    'a host that was never verified' => [null, false],
+]);
 
 it('installs and tracks only the Quadlet files of the tag, without its pods.yml', function () {
     $lpod = fakeLpod()

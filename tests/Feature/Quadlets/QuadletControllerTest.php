@@ -389,6 +389,23 @@ it('checks files with a dry run and gives the result as json', function () {
         && json_decode($input, true) === ['files' => $this->files]);
 });
 
+it('checks drop-ins along with their Quadlets, and gives what they reach on the host', function () {
+    $this->environment->update(['facts' => ['lpod' => '4.12.0']]);
+    $access = ['file' => 'uptime-kuma.container.d/host.conf', 'kind' => 'command', 'key' => 'ExecStartPre', 'value' => '/usr/bin/true'];
+    $lpod = fakeLpod()->respond('quadlet check --stdin --json', json_encode([
+        'contract' => 1, 'valid' => true, 'errors' => [], 'units' => ['uptime-kuma.service'], 'host_access' => [$access],
+    ]));
+    $files = [...$this->files, ['name' => 'uptime-kuma.container.d/host.conf', 'content' => "[Service]\nExecStartPre=/usr/bin/true\n"]];
+
+    $this->actingAs($this->owner)
+        ->postJson(action(QuadletCheckController::class, $this->environment), ['files' => $files])
+        ->assertOk()
+        ->assertJsonPath('data.host_access', [$access]);
+
+    $lpod->assertRan(fn (array $arguments, ?string $input) => $arguments === ['quadlet', 'check', '--stdin', '--json']
+        && json_decode($input, true) === ['files' => $files]);
+});
+
 it('gives the errors of an invalid file', function () {
     fakeLpod()->respond('quadlet check --stdin --json', lpodFixture('quadlet-check-invalid'));
 
