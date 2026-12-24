@@ -27,7 +27,7 @@ return [
 
     'proxy' => [
         'repository' => 'https://github.com/foxws/pods',
-        'reference' => 'v2.13.0',
+        'reference' => 'v2.14.0',
         'path' => 'containers/proxy',
     ],
 
@@ -44,7 +44,7 @@ return [
 
     'pods' => [
         'repository' => 'https://github.com/foxws/pods',
-        'reference' => 'v2.13.0',
+        'reference' => 'v2.14.0',
         'path' => 'containers/quadlets/production',
     ],
 
