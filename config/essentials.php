@@ -14,7 +14,6 @@ use Foxws\Essentials\Configurables\PreventStrayRequests;
 use Foxws\Essentials\Configurables\ProhibitDestructiveCommands;
 use Foxws\Essentials\Configurables\ResourceWithoutWrapping;
 use Foxws\Essentials\Configurables\SetTrustedProxies;
-use Spatie\Tags\Tag;
 
 return [
 
@@ -77,7 +76,6 @@ return [
     */
 
     'morph_map' => [
-        'tag' => Tag::class,
         'user' => User::class,
     ],
 
