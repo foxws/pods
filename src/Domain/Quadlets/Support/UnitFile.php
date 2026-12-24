@@ -50,7 +50,7 @@ class UnitFile
     }
 
     /**
-     * The files that aren't drop-ins, which podman quadlet install and check take.
+     * The files that aren't drop-ins, which podman quadlet install takes, and the check of lpod before 4.12.0.
      *
      * @param  list<array{name: string, content: string}>  $files
      * @return list<array{name: string, content: string}>

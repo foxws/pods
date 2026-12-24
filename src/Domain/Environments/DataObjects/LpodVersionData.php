@@ -49,6 +49,18 @@ class LpodVersionData extends Data
     }
 
     /**
+     * Whether the host had this release of lpod or a newer one when Pods last verified it. A build from
+     * a branch doesn't say which release it has, so it counts as older.
+     */
+    public static function hasRelease(Environment $environment, string $version): bool
+    {
+        $installed = (string) ($environment->facts['lpod'] ?? '');
+
+        return preg_match(self::ReleasePattern, $installed) === 1
+            && version_compare(ltrim($installed, 'v'), $version, '>=');
+    }
+
+    /**
      * Whether the host already has a newer release than the one required, which isn't replaced by an older one.
      */
     protected static function isNewerRelease(?string $installed, string $required): bool

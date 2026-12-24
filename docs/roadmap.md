@@ -50,7 +50,7 @@ Suspend replaces on-demand (foxws/pods#135). Still open:
 
 The application page adds, edits and removes drop-ins (see [Getting started](getting-started.md#changing-an-application-with-drop-ins)). Next:
 
-1. **Check before saving.** The Quadlet editor shows the generator's check as you type, but the drop-in dialog can't: `lpod quadlet check` only takes plain file names. It should also take `QUADLET.d/FILE.conf` and check it against the installed Quadlet, so a wrong section or a typo shows up before the restart. The same goes for a repository's drop-ins, which the install page and updates check the Quadlets without, and whose host access isn't listed yet.
+1. **Check before saving.** The Quadlet editor shows the generator's check as you type, but the drop-in dialog can't yet. From lpod 4.12.0 on, `lpod quadlet check` takes drop-ins along with their Quadlet, as the install page and updates do for a repository's. The dialog should send the drop-in with the installed Quadlet and its other drop-ins, so a wrong section or a typo shows up before the restart.
 2. **Suspend suggestions.** `SuggestSuspendSettings` leaves every drop-in out, so a queue worker started from a local drop-in isn't suggested. It should read `*.local.conf` and only leave out lpod's own.
 
 ## SELinux
