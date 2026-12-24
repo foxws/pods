@@ -24,6 +24,7 @@ use Domain\Containers\DataObjects\MountedFileData;
 use Domain\Containers\Enums\ContainerOperation;
 use Domain\Environments\DataObjects\HostEventData;
 use Domain\Environments\DataObjects\HostSettingsData;
+use Domain\Environments\DataObjects\LpodVersionData;
 use Domain\Environments\Events\EnvironmentChanged;
 use Domain\Environments\Models\Environment;
 use Domain\Images\DataObjects\ImageData;
@@ -671,14 +672,16 @@ class LpodClient
 
     /**
      * Runs the files through podman quadlet --dryrun on the host. The files travel on stdin.
-     * lpod only checks plain file names, so drop-ins among them are left out, and the units are
-     * checked without them.
+     * Drop-ins among them go along with their Quadlets from lpod 4.12.0 on. An older lpod refuses
+     * them, so there they are left out, and the units are checked without them.
      *
      * @param  list<array{name: string, content: string}>  $files
      */
     public function checkQuadlets(Environment $environment, array $files): QuadletCheckData
     {
-        $files = UnitFile::withoutDropIns($files);
+        if (! LpodVersionData::hasRelease($environment, '4.12.0')) {
+            $files = UnitFile::withoutDropIns($files);
+        }
 
         return QuadletCheckData::from($this->json($environment, ['quadlet', 'check', '--stdin', '--json'], input: $this->encodeFiles($files)));
     }

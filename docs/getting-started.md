@@ -34,7 +34,7 @@ An application is a group of plain Quadlet files. Pods shows every application P
 
 ### What files reach on the host
 
-Before you install files, or save them in the Quadlet editor, Pods lists what they reach on the host beyond their containers: folders they bind-mount, commands systemd runs on the host, and arguments passed to Podman unchecked. Read those lines, especially for a repository you don't know.
+Before you install files, or save them in the Quadlet editor, Pods lists what they reach on the host beyond their containers: folders they bind-mount, commands systemd runs on the host, and arguments passed to Podman unchecked. A repository's drop-ins are checked and listed too, once the host has lpod 4.12.0 or newer. Read those lines, especially for a repository you don't know.
 
 To keep Pods (or anyone running lpod) from removing volumes, secrets or other things by mistake, list them under `protect` in lpod's [`lpod.conf`](https://github.com/foxws/lpod/blob/main/docs/configuration.md) on the host. The host's **Settings** page shows what's protected, and Pods shows lpod's refusal when you try. It's a guardrail, not a security boundary: to keep Pods away from your files, give the applications their own user.
 
