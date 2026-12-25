@@ -82,7 +82,6 @@ src/
 │   ├── Lpod/      # LpodClient: typed methods over the lpod JSON contract
 │   └── Ssh/       # SshHostRunner, SshIdentity, host key scanning, FakeHostRunner for tests
 ├── Modules/
-│   ├── Api/       # Versioned API controllers and resources
 │   └── Web/       # Inertia controllers, one module per page
 └── Support/       # Framework glue: CSP presets, Inertia middleware
 ```

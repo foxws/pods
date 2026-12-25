@@ -10,17 +10,12 @@ use Illuminate\Auth\Console\ClearResetsCommand;
 use Illuminate\Cache\Console\PruneStaleTagsCommand;
 use Illuminate\Database\Console\PruneCommand;
 use Illuminate\Support\Facades\Schedule;
-use Laravel\Sanctum\Console\Commands\PruneExpired;
 use Laravel\Telescope\Console\PruneCommand as PruneTelescopeCommand;
 
 Schedule::command(PruneStaleTagsCommand::class)
     ->dailyAt('01:00');
 
 Schedule::command(ClearResetsCommand::class)
-    ->dailyAt('01:00');
-
-Schedule::command(PruneExpired::class, ['--hours=24'])
-    ->withoutOverlapping(10)
     ->dailyAt('01:00');
 
 if (class_exists(PruneTelescopeCommand::class)) {

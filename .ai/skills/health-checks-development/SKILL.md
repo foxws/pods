@@ -27,7 +27,7 @@ Follow `docs/health-checks.md` in this order:
 - Create `Foundation\Providers\HealthServiceProvider` in `src/Foundation/Providers` and register it in `bootstrap/providers.php` (keep the list alphabetical).
 - Define the `viewHealth` gate for super-admins in that provider.
 - Schedule `RunHealthChecksCommand` and prune `HealthCheckResultHistoryItem` in `routes/console.php`.
-- Add the `health` route in `routes/web.php` with the `auth`, `can:viewHealth` and `cache.bypass` middleware.
+- Add the `health` route in `routes/web.php` with the `auth` and `can:viewHealth` middleware.
 - Add the Health item to the super-admin section of `resources/js/components/Ui/UserMenu.vue`, using the Wayfinder `health` route from `@/routes`.
 - Add `# HEALTH_SECRET_TOKEN=` to `.env.example` and `.env.ci`.
 - Add the `/health` row to the endpoints table in `README.md`.

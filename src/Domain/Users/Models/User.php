@@ -24,8 +24,6 @@ use Illuminate\Support\Collection;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
-use Laravel\Sanctum\HasApiTokens;
-use Laravel\Scout\Searchable;
 use Spatie\ModelStates\HasStates;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -34,8 +32,6 @@ use Spatie\Permission\Traits\HasRoles;
 #[UseEloquentBuilder(UserQueryBuilder::class)]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
-    use HasApiTokens;
-
     /** @use HasFactory<UserFactory> */
     use HasFactory;
 
@@ -45,7 +41,6 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     use HasUlid;
     use Notifiable;
     use PasskeyAuthenticatable;
-    use Searchable;
     use SoftDeletes;
     use TwoFactorAuthenticatable;
 
@@ -95,19 +90,6 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function guardName(): array
     {
         return ['api', 'web'];
-    }
-
-    /**
-     * The database engine searches these columns; other engines index them.
-     *
-     * @return array<string, mixed>
-     */
-    public function toSearchableArray(): array
-    {
-        return [
-            'name' => $this->name,
-            'email' => $this->email,
-        ];
     }
 
     public function isAdmin(): bool

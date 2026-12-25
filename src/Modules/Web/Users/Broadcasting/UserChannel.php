@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Api\Users\Broadcasting;
+namespace Modules\Web\Users\Broadcasting;
 
 use Domain\Users\Models\User;
 
