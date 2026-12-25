@@ -26,9 +26,10 @@ ENV APP_COMMAND="${PHP_CLI} octane:frankenphp --host=0.0.0.0 --port=8000 --admin
 WORKDIR /app
 
 # Pods reaches every environment, the local host included, over ssh, and
-# pins host keys with ssh-keyscan
+# pins host keys with ssh-keyscan. Composer extracts packages with unzip, as
+# PHP's zip extension isn't installed.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends openssh-client \
+    && apt-get install -y --no-install-recommends openssh-client unzip \
     && apt-get -y autoremove \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
@@ -36,7 +37,7 @@ RUN apt-get update \
 # The extensions of the production image, plus Xdebug (off until
 # XDEBUG_MODE is set), Redis for the Valkey container and sockets
 # for Pest's browser plugin
-RUN install-php-extensions @composer bcmath intl mbstring opcache pcntl redis sockets xdebug
+RUN install-php-extensions --install-composer bcmath intl mbstring opcache pcntl redis sockets xdebug
 
 # Install additional PHP extensions if specified
 RUN if [ -n "$PHP_EXTENSIONS" ]; then \
