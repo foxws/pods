@@ -70,7 +70,12 @@ COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && npm install -g pnpm@${PNPM_VERSION} \
     && npm cache clean --force \
-    && install-php-extensions @composer
+    && install-php-extensions --install-composer
+
+# Composer unpacks packages with unzip, which the official image doesn't have.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --chown=docker:docker . /app
 
