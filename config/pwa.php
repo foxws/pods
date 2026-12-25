@@ -47,7 +47,6 @@ return [
     'ignore_paths' => env('PWA_IGNORE_PATHS', [
         '/_inertia/',
         '/actions/',
-        '/api/',
         '/app/',
         '/broadcasting/',
         '/telescope/',

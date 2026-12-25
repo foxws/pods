@@ -10,7 +10,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Gate;
-use Modules\Api\Users\Resources\PasskeyResource;
+use Modules\Web\Account\Resources\PasskeyResource;
 
 class PasskeyController implements HasMiddleware
 {

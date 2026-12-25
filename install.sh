@@ -405,7 +405,6 @@ DB_DATABASE=/app/storage/app/private/database.sqlite
 SESSION_DRIVER=database
 CACHE_STORE=database
 QUEUE_CONNECTION=database
-SCOUT_DRIVER=database
 MAIL_MAILER=log
 OCTANE_SERVER=frankenphp
 PODS_LOCAL_SSH_HOST=host.containers.internal

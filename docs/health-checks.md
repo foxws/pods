@@ -145,7 +145,7 @@ In `routes/web.php`:
 use Spatie\Health\Http\Controllers\HealthCheckJsonResultsController;
 
 Route::get('/health', HealthCheckJsonResultsController::class)
-    ->middleware(['auth', 'can:viewHealth', 'cache.bypass'])
+    ->middleware(['auth', 'can:viewHealth'])
     ->name('health');
 ```
 

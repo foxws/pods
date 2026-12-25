@@ -17,14 +17,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Integrations\Lpod\Exceptions\LpodException;
-use Laravel\Sanctum\Http\Middleware\CheckAbilities;
-use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use Spatie\Csp\AddCspHeaders;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
-use Spatie\ResponseCache\Middlewares\CacheResponse;
-use Spatie\ResponseCache\Middlewares\DoNotCacheResponse;
 use Support\Inertia\Middleware\HandleInertiaRequests;
 
 $basePath = $_ENV['APP_BASE_PATH'] ?? dirname(__DIR__);
@@ -32,7 +28,6 @@ $basePath = $_ENV['APP_BASE_PATH'] ?? dirname(__DIR__);
 return Application::configure(basePath: $basePath)
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
-        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
@@ -57,10 +52,7 @@ return Application::configure(basePath: $basePath)
 
         // Global middleware aliases for convenient usage in routes and controllers
         $middleware->alias([
-            'abilities' => CheckAbilities::class,
-            'ability' => CheckForAnyAbility::class,
             'cache' => SetCacheHeaders::class,
-            'cache.bypass' => DoNotCacheResponse::class,
             'csp.telescope' => AddTelescopeCspNonce::class,
             'precognitive' => HandlePrecognitiveRequests::class,
             'permission' => PermissionMiddleware::class,
@@ -87,13 +79,6 @@ return Application::configure(basePath: $basePath)
             prepend: RedirectToOwnerSetup::class,
         );
 
-        // Configure API middleware
-        $middleware->api(append: [
-            CacheResponse::class,
-        ]);
-
-        // Sanctum middleware for API authentication and rate limiting
-        $middleware->statefulApi();
         $middleware->redirectGuestsTo(fn () => route('login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -103,10 +88,6 @@ return Application::configure(basePath: $basePath)
             'value', 'secrets', 'inputs', 'dns_token', 'code', 'recovery_code', 'token',
             'files', 'content', 'source', 'repository', 'repositories',
         ]);
-
-        $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
-        );
 
         // A host error (lpod or SSH failing) already shows on the page or in a toast, and a page polls, so an
         // unreachable host would log the same stack trace every few seconds. The Logging setting (Settings,
