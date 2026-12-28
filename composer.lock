@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2df7ccc2d66daf061e27d2ebd42237b9",
+    "content-hash": "caead418ebd30a28614b93ab25e1bdc9",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -1152,16 +1152,16 @@
         },
         {
             "name": "foxws/laravel-pwa",
-            "version": "3.1.0",
+            "version": "3.1.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/foxws/laravel-pwa.git",
-                "reference": "daf9898500d80d05204239242af4899418109e74"
+                "reference": "8a03245b929a6fa10046e8fe993d7428ff3f9f07"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/foxws/laravel-pwa/zipball/daf9898500d80d05204239242af4899418109e74",
-                "reference": "daf9898500d80d05204239242af4899418109e74",
+                "url": "https://api.github.com/repos/foxws/laravel-pwa/zipball/8a03245b929a6fa10046e8fe993d7428ff3f9f07",
+                "reference": "8a03245b929a6fa10046e8fe993d7428ff3f9f07",
                 "shasum": ""
             },
             "require": {
@@ -1222,7 +1222,7 @@
             ],
             "support": {
                 "issues": "https://github.com/foxws/laravel-pwa/issues",
-                "source": "https://github.com/foxws/laravel-pwa/tree/3.1.0"
+                "source": "https://github.com/foxws/laravel-pwa/tree/3.1.1"
             },
             "funding": [
                 {
@@ -1230,8 +1230,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-24T15:48:51+00:00",
-            "published-time": "2026-12-24T15:59:01+00:00"
+            "time": "2026-12-28T14:03:07+00:00",
+            "published-time": "2026-12-28T14:09:39+00:00"
         },
         {
             "name": "fruitcake/php-cors",

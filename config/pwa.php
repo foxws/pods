@@ -45,13 +45,20 @@ return [
     */
 
     'ignore_paths' => env('PWA_IGNORE_PATHS', [
-        '/_inertia/',
         '/actions/',
-        '/app/',
-        '/broadcasting/',
-        '/telescope/',
-        '/up',
     ]),
+
+    /*
+    |--------------------------------------------------------------------------
+    | PWA Service Worker Cache Size
+    |--------------------------------------------------------------------------
+    |
+    | The number of assets the service worker keeps in its cache. When there
+    | are more, the oldest are removed first. Set to 0 for no limit.
+    |
+    */
+
+    'max_cache_entries' => (int) env('PWA_MAX_CACHE_ENTRIES', 500),
 
     /*
     |--------------------------------------------------------------------------
