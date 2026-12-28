@@ -17,9 +17,9 @@
     "require": {
         "php": "^8.5",
         "foxws/laravel-ddd": "^2.0.2",
-        "foxws/laravel-essentials": "^3.3.0",
+        "foxws/laravel-essentials": "^3.4.0",
         "foxws/laravel-podman": "^8.2",
-        "foxws/laravel-pwa": "^3.0",
+        "foxws/laravel-pwa": "^3.1",
         "inertiajs/inertia-laravel": "^3.8",
         "laravel/fortify": "^1.45.0",
         "laravel/framework": "^13.49.0",
@@ -38,7 +38,7 @@
         "symfony/yaml": "^8.2.2"
     },
     "require-dev": {
-        "barryvdh/laravel-ide-helper": "^3.8",
+        "barryvdh/laravel-ide-helper": "^3.9",
         "fakerphp/faker": "^1.24.1",
         "larastan/larastan": "^3.16.0",
         "laravel/boost": "^2.11.2",
