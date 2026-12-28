@@ -45,12 +45,7 @@ return [
     */
 
     'ignore_paths' => env('PWA_IGNORE_PATHS', [
-        '/_inertia/',
         '/actions/',
-        '/app/',
-        '/broadcasting/',
-        '/telescope/',
-        '/up',
     ]),
 
     /*
