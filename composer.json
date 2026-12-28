@@ -19,7 +19,7 @@
         "foxws/laravel-ddd": "^2.0.2",
         "foxws/laravel-essentials": "^3.4.0",
         "foxws/laravel-podman": "^8.2",
-        "foxws/laravel-pwa": "^3.1",
+        "foxws/laravel-pwa": "^3.1.1",
         "inertiajs/inertia-laravel": "^3.8",
         "laravel/fortify": "^1.45.0",
         "laravel/framework": "^13.49.0",
