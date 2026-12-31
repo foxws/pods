@@ -68,7 +68,7 @@ jobs:
               run: npx playwright install --with-deps chromium
 
             - name: Execute tests
-              run: php artisan test
+              run: php artisan test --parallel
 
             - name: Upload browser test screenshots
               if: failure()
