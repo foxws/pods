@@ -22,7 +22,7 @@
         "foxws/laravel-pwa": "^3.1.1",
         "inertiajs/inertia-laravel": "^3.8",
         "laravel/fortify": "^1.45.0",
-        "laravel/framework": "^13.49.0",
+        "laravel/framework": "^13.50.0",
         "laravel/octane": "^2.28.0",
         "laravel/prompts": "^0.3.29",
         "laravel/reverb": "^1.15",
@@ -105,7 +105,7 @@
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",
             "@lint:check @no_additional_args",
-            "@php artisan test"
+            "@php artisan test --parallel"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
